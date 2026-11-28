@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TEST_ONLY_CREDENTIALS } from '@mumtaz/contracts/fixtures';
-import { choosePeriod, loginStaff, renderApp, useFakeBackend } from '../test/render';
+import { choosePeriod, loginStaff, openAt, renderApp, useFakeBackend } from '../test/render';
 
 const tutorPassword = TEST_ONLY_CREDENTIALS.tutorPassword;
 
@@ -80,5 +80,49 @@ describe('Tutor: panel samping detail & revisi sesi di desktop', () => {
     const confirm2 = await screen.findByRole('dialog', { name: 'Buang perubahan revisi?' });
     await user.click(within(confirm2).getByRole('button', { name: 'Buang perubahan' }));
     await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Revisi sesi' })).not.toBeInTheDocument());
+  });
+});
+
+describe('Tutor: Dashboard (Calm Editorial Workspace)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('baris Sesi terbaru interaktif: membuka DockedSidePanel dan bisa berpindah dengan Berikutnya', async () => {
+    mockDesktopViewport(true);
+    useFakeBackend();
+    renderApp('/login');
+    const user = await loginStaff('farhan', tutorPassword);
+    await screen.findByRole('heading', { name: 'Halo, Farhan!', level: 2 });
+    await choosePeriod('2026-10');
+
+    expect(screen.getByLabelText('Periode')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Isi absensi' })).toBeInTheDocument();
+
+    const recentSection = (await screen.findByRole('heading', { name: 'Sesi terbaru' })).closest('section') as HTMLElement;
+    const rows = await within(recentSection).findAllByRole('listitem');
+    expect(rows).toHaveLength(5);
+
+    const firstButton = within(rows[0]!).getByRole('button');
+    await user.click(firstButton);
+
+    const panel = await screen.findByRole('complementary', { name: 'Detail sesi' });
+    expect(within(panel).getByText('1 / 5')).toBeInTheDocument();
+
+    await user.click(within(panel).getByRole('button', { name: /Berikutnya/ }));
+    expect(await within(panel).findByText('2 / 5')).toBeInTheDocument();
+  });
+
+  it('periode kosong (0 sesi): tidak merender NaN dan Perlu revisi tetap netral', async () => {
+    useFakeBackend();
+    await openAt('/tutor?period=2026-08', 'farhan', tutorPassword);
+    await screen.findByRole('heading', { name: 'Halo, Farhan!', level: 2 });
+
+    const totalLink = await screen.findByRole('link', { name: 'Total sesi' });
+    expect(totalLink.closest('div')).toHaveTextContent('0');
+    expect(document.body.innerHTML).not.toContain('NaN');
+
+    const revisionLink = screen.getByRole('link', { name: 'Perlu revisi' });
+    expect(revisionLink.closest('div')?.className ?? '').not.toContain('border-warning');
   });
 });
