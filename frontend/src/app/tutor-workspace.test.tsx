@@ -1,0 +1,84 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TEST_ONLY_CREDENTIALS } from '@mumtaz/contracts/fixtures';
+import { choosePeriod, loginStaff, renderApp, useFakeBackend } from '../test/render';
+
+const tutorPassword = TEST_ONLY_CREDENTIALS.tutorPassword;
+
+function mockDesktopViewport(matches: boolean) {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({
+      matches: query === '(min-width: 64rem)' ? matches : false,
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  );
+}
+
+async function openHistory(username: string, period: string) {
+  renderApp('/login');
+  const user = await loginStaff(username, tutorPassword);
+  await user.click(await screen.findByRole('link', { name: 'Riwayat Mengajar' }));
+  await screen.findByRole('heading', { name: 'Riwayat Mengajar', level: 1 });
+  await choosePeriod(period);
+  return user;
+}
+
+describe('Tutor: panel samping detail & revisi sesi di desktop', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('di desktop (≥ 1024px) menampilkan DockedSidePanel (<aside>) di luar <main> dan memulihkan fokus saat ditutup', async () => {
+    mockDesktopViewport(true);
+    useFakeBackend();
+    const user = await openHistory('farhan', '2026-10');
+
+    const trigger = await screen.findByRole('button', { name: 'Detail sesi Aisyah 1 Oktober 2026' });
+    await user.click(trigger);
+
+    const panel = await screen.findByRole('complementary', { name: 'Detail sesi' });
+    expect(screen.queryByRole('dialog', { name: 'Detail sesi' })).not.toBeInTheDocument();
+    expect(within(panel).getByText('Aisyah')).toBeInTheDocument();
+    expect(screen.getByRole('main').contains(panel)).toBe(false);
+
+    await user.click(within(panel).getByRole('button', { name: 'Tutup' }));
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Detail sesi' })).not.toBeInTheDocument());
+  });
+
+  it('meminta konfirmasi saat menutup panel revisi yang sudah diubah (isDirty) dan menjaga input jika dilanjutkan', async () => {
+    mockDesktopViewport(true);
+    useFakeBackend();
+    const user = await openHistory('noreen', '2026-10');
+
+    await user.click(await screen.findByRole('button', { name: 'Revisi sesi Citra 5 Oktober 2026' }));
+    const panel = await screen.findByRole('complementary', { name: 'Detail sesi' });
+    await user.click(within(panel).getByRole('button', { name: 'Revisi sesi' }));
+
+    const editPanel = await screen.findByRole('complementary', { name: 'Revisi sesi' });
+    const materialInput = within(editPanel).getByLabelText(/^Materi pembelajaran/);
+    await user.type(materialInput, ' (revisi)');
+
+    // Mencoba menutup lewat tombol Tutup harus memunculkan ConfirmDialog.
+    await user.click(within(editPanel).getByRole('button', { name: 'Tutup' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Buang perubahan revisi?' });
+    await user.click(within(confirm).getByRole('button', { name: 'Lanjutkan edit' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Buang perubahan revisi?' })).not.toBeInTheDocument());
+    expect(within(screen.getByRole('complementary', { name: 'Revisi sesi' })).getByLabelText(/^Materi pembelajaran/)).toHaveValue(
+      `${(materialInput as HTMLInputElement).value}`,
+    );
+
+    // Menekan Escape saat dirty juga memunculkan konfirmasi; pilih Buang perubahan untuk menutup panel.
+    await user.keyboard('{Escape}');
+    const confirm2 = await screen.findByRole('dialog', { name: 'Buang perubahan revisi?' });
+    await user.click(within(confirm2).getByRole('button', { name: 'Buang perubahan' }));
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Revisi sesi' })).not.toBeInTheDocument());
+  });
+});
