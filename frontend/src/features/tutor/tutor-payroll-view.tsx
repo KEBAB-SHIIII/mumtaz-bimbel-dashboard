@@ -20,24 +20,26 @@ export function TutorPayrollView({ payroll }: { payroll: TutorPayrollResponse })
       <PayrollWarnings warnings={payroll.warnings} />
 
       <div className="@container">
-        <dl className="grid grid-cols-1 gap-4 lg:grid-cols-[1.45fr_1fr]">
-          {/* Kartu Utama Kiri: label & nominal berada dalam satu <div> pembungkus langsung */}
-          <div className="flex flex-col justify-between rounded-xl border border-primary/20 bg-primary-subtle/30 p-5 shadow-xs">
-            <dt className="flex items-center gap-2 text-sm font-medium text-text/90">
-              <Wallet aria-hidden className="size-4 shrink-0 text-primary" />
-              Pendapatan bersih bulan ini
-            </dt>
-            <dd className="mt-3">
-              <span className="block text-3xl font-semibold tracking-tight text-text tabular-nums">
-                <CountUp {...rupiahCount(payroll.net_amount)} />
-              </span>
-              <span className="mt-2 block text-meta text-muted">Setelah potongan admin</span>
-            </dd>
-          </div>
+        <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-[1.45fr_1fr]">
+          {/* Kartu Utama Kiri: <dl> valid dengan satu <div> pembungkus langsung label & nominal */}
+          <dl className="flex flex-col justify-between rounded-xl border border-primary/20 bg-primary-subtle/30 p-5 shadow-xs">
+            <div className="flex h-full flex-col justify-between">
+              <dt className="flex items-center gap-2 text-sm font-medium text-text/90">
+                <Wallet aria-hidden className="size-4 shrink-0 text-primary" />
+                Pendapatan bersih bulan ini
+              </dt>
+              <dd className="mt-3">
+                <span className="block text-3xl font-semibold tracking-tight text-text tabular-nums">
+                  <CountUp {...rupiahCount(payroll.net_amount)} />
+                </span>
+                <span className="mt-2 block text-meta text-muted">Setelah potongan admin</span>
+              </dd>
+            </div>
+          </dl>
 
-          {/* Kartu Kanan: Komposisi Sesi (valid vs belum dihitung + bar rasio proporsi) */}
+          {/* Kartu Kanan: Komposisi Sesi (<dl> valid untuk 2 metrik + bar rasio proporsi di luar <dl>) */}
           <div className="flex flex-col justify-between rounded-xl border border-border bg-surface p-5 shadow-xs">
-            <div className="grid grid-cols-2 gap-4">
+            <dl className="grid grid-cols-2 gap-4">
               <div className="min-w-0">
                 <dt className="flex items-center gap-1.5 text-meta font-medium text-muted">
                   <CalendarCheck aria-hidden className="size-3.5 shrink-0 text-success" />
@@ -56,9 +58,9 @@ export function TutorPayrollView({ payroll }: { payroll: TutorPayrollResponse })
                   <CountUp value={payroll.not_counted_sessions} />
                 </dd>
               </div>
-            </div>
+            </dl>
 
-            <div className="mt-4 pt-3 border-t border-border">
+            <div className="mt-4 border-t border-border pt-3">
               <div className="flex items-center justify-between gap-2 text-meta text-muted tabular-nums">
                 <span>
                   {totalSessions > 0
@@ -75,7 +77,7 @@ export function TutorPayrollView({ payroll }: { payroll: TutorPayrollResponse })
               </div>
             </div>
           </div>
-        </dl>
+        </div>
       </div>
 
       {payroll.sessions.length === 0 ? (

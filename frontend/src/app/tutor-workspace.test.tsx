@@ -47,23 +47,40 @@ describe('Tutor: panel samping detail & revisi sesi di desktop', () => {
     expect(screen.queryByRole('dialog', { name: 'Detail sesi' })).not.toBeInTheDocument();
     expect(within(panel).getByText('Aisyah')).toBeInTheDocument();
     expect(screen.getByRole('main').contains(panel)).toBe(false);
+    expect(trigger).toHaveAttribute('aria-controls', panel.id);
 
     await user.click(within(panel).getByRole('button', { name: 'Tutup' }));
     await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Detail sesi' })).not.toBeInTheDocument());
+    await waitFor(() => expect(trigger).toHaveFocus());
   });
 
-  it('meminta konfirmasi saat menutup panel revisi yang sudah diubah (isDirty) dan menjaga input jika dilanjutkan', async () => {
+  it('di mobile/tablet (< 1024px) tidak memasang aria-controls menggantung saat membuka SideDrawer', async () => {
+    mockDesktopViewport(false);
+    useFakeBackend();
+    const user = await openHistory('farhan', '2026-10');
+
+    const trigger = await screen.findByRole('button', { name: 'Detail sesi Aisyah 1 Oktober 2026' });
+    await user.click(trigger);
+
+    await screen.findByRole('dialog', { name: 'Detail sesi' });
+    expect(trigger).not.toHaveAttribute('aria-controls');
+  });
+
+  it('meminta konfirmasi saat menutup panel revisi yang sudah diubah (isDirty), menjaga input jika dilanjutkan, dan memulihkan fokus saat dibuang', async () => {
     mockDesktopViewport(true);
     useFakeBackend();
     const user = await openHistory('noreen', '2026-10');
 
-    await user.click(await screen.findByRole('button', { name: 'Revisi sesi Citra 5 Oktober 2026' }));
+    const trigger = await screen.findByRole('button', { name: 'Revisi sesi Citra 5 Oktober 2026' });
+    await user.click(trigger);
     const panel = await screen.findByRole('complementary', { name: 'Detail sesi' });
     await user.click(within(panel).getByRole('button', { name: 'Revisi sesi' }));
 
     const editPanel = await screen.findByRole('complementary', { name: 'Revisi sesi' });
     const materialInput = within(editPanel).getByLabelText(/^Materi pembelajaran/);
     await user.type(materialInput, ' (revisi)');
+    const expectedValue = (materialInput as HTMLInputElement).value;
+    expect(expectedValue).toMatch(/ \(revisi\)$/);
 
     // Mencoba menutup lewat tombol Tutup harus memunculkan ConfirmDialog.
     await user.click(within(editPanel).getByRole('button', { name: 'Tutup' }));
@@ -71,15 +88,14 @@ describe('Tutor: panel samping detail & revisi sesi di desktop', () => {
     await user.click(within(confirm).getByRole('button', { name: 'Lanjutkan edit' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Buang perubahan revisi?' })).not.toBeInTheDocument());
-    expect(within(screen.getByRole('complementary', { name: 'Revisi sesi' })).getByLabelText(/^Materi pembelajaran/)).toHaveValue(
-      `${(materialInput as HTMLInputElement).value}`,
-    );
+    expect(within(screen.getByRole('complementary', { name: 'Revisi sesi' })).getByLabelText(/^Materi pembelajaran/)).toHaveValue(expectedValue);
 
-    // Menekan Escape saat dirty juga memunculkan konfirmasi; pilih Buang perubahan untuk menutup panel.
+    // Menekan Escape saat dirty juga memunculkan konfirmasi; pilih Buang perubahan untuk menutup panel dan memulihkan fokus.
     await user.keyboard('{Escape}');
     const confirm2 = await screen.findByRole('dialog', { name: 'Buang perubahan revisi?' });
     await user.click(within(confirm2).getByRole('button', { name: 'Buang perubahan' }));
     await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Revisi sesi' })).not.toBeInTheDocument());
+    await waitFor(() => expect(trigger).toHaveFocus());
   });
 });
 
@@ -88,7 +104,7 @@ describe('Tutor: Dashboard (Calm Editorial Workspace)', () => {
     vi.unstubAllGlobals();
   });
 
-  it('baris Sesi terbaru interaktif: membuka DockedSidePanel dan bisa berpindah dengan Berikutnya', async () => {
+  it('baris Sesi terbaru interaktif, CTA memakai token kontras valid, dan kartu metrik memiliki focus-visible valid', async () => {
     mockDesktopViewport(true);
     useFakeBackend();
     renderApp('/login');
@@ -97,7 +113,15 @@ describe('Tutor: Dashboard (Calm Editorial Workspace)', () => {
     await choosePeriod('2026-10');
 
     expect(screen.getByLabelText('Periode')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Isi absensi' })).toBeInTheDocument();
+    const cta = screen.getByRole('link', { name: 'Isi absensi' });
+    expect(cta).toBeInTheDocument();
+    expect(cta.className).toContain('text-primary-foreground');
+    expect(cta.className).not.toContain('text-primary-ink');
+    expect(cta.className).not.toContain('bg-primary-hover');
+
+    const metricLink = screen.getByRole('link', { name: 'Pendapatan bersih' });
+    expect(metricLink.className).not.toContain('after:focus-visible:');
+    expect(metricLink.closest('div')?.className ?? '').toContain('has-[:focus-visible]:outline-2');
 
     const recentSection = (await screen.findByRole('heading', { name: 'Sesi terbaru' })).closest('section') as HTMLElement;
     const rows = await within(recentSection).findAllByRole('listitem');
@@ -134,7 +158,7 @@ describe('Tutor: Riwayat Mengajar (toolbar <search> & auto-close panel)', () => 
     vi.unstubAllGlobals();
   });
 
-  it('memakai landmark <search> terpadu dan menutup panel otomatis saat periode berganti', async () => {
+  it('memakai landmark <search> terpadu, menutup panel saat periode berganti, dan tidak ghost-reopen saat kembali', async () => {
     mockDesktopViewport(true);
     useFakeBackend();
     const user = await openHistory('farhan', '2026-10');
@@ -143,7 +167,9 @@ describe('Tutor: Riwayat Mengajar (toolbar <search> & auto-close panel)', () => 
     expect(within(searchBar).getByLabelText('Periode')).toBeInTheDocument();
     expect(within(searchBar).getByRole('button', { name: /^Status/ })).toBeInTheDocument();
     expect(within(searchBar).getByRole('button', { name: /^Siswa/ })).toBeInTheDocument();
-    expect(within(searchBar).getByRole('link', { name: 'Isi absensi' })).toBeInTheDocument();
+    const cta = within(searchBar).getByRole('link', { name: 'Isi absensi' });
+    expect(cta.className).toContain('text-primary-foreground');
+    expect(cta.className).not.toContain('text-primary-ink');
 
     const trigger = await screen.findByRole('button', { name: 'Detail sesi Aisyah 1 Oktober 2026' });
     await user.click(trigger);
@@ -155,6 +181,11 @@ describe('Tutor: Riwayat Mengajar (toolbar <search> & auto-close panel)', () => 
     // Pindah periode ke November: sesi Oktober tidak ada lagi → panel tertutup otomatis.
     await choosePeriod('2026-11');
     await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Detail sesi' })).not.toBeInTheDocument());
+
+    // Kembali ke Oktober: panel yang sudah tertutup TIDAK boleh terbuka kembali sendiri (no ghost-reopen).
+    await choosePeriod('2026-10');
+    await screen.findByRole('button', { name: 'Detail sesi Aisyah 1 Oktober 2026' });
+    expect(screen.queryByRole('complementary', { name: 'Detail sesi' })).not.toBeInTheDocument();
   });
 
   it('mencegat perpindahan baris saat form revisi dirty, tetapi langsung pindah saat belum diubah (!isDirty)', async () => {
@@ -205,13 +236,22 @@ describe('Tutor: Form Absensi (sectioned form & panduan statis)', () => {
 });
 
 describe('Tutor: Honor Saya & Profil (Calm Editorial Workspace)', () => {
-  it('Honor Saya menampilkan rasio sesi valid tanpa bocoran tarif kotor atau klaim pembayaran', async () => {
+  it('Honor Saya menampilkan struktur <dl> valid dan rasio sesi valid tanpa bocoran tarif kotor atau klaim pembayaran', async () => {
     useFakeBackend();
     await openAt('/tutor/honor?period=2026-10', 'noreen', tutorPassword);
     await screen.findByRole('heading', { name: 'Honor Saya', level: 1 });
 
-    expect((await screen.findByText('Pendapatan bersih bulan ini')).closest('div')).toHaveTextContent(/Rp\s?70\.000/);
-    expect(screen.getByText('1 dari 4 sesi dihitung')).toBeInTheDocument();
+    const netLabel = await screen.findByText('Pendapatan bersih bulan ini');
+    expect(netLabel.closest('div')).toHaveTextContent(/Rp\s?70\.000/);
+
+    // Setiap <dt> berada langsung di bawah <dl> atau <div> anak langsung <dl>, dan teks rasio berada di luar <dl>.
+    const validSessionsDt = screen.getByText('Sesi valid (dihitung)').closest('dt');
+    const rightDl = validSessionsDt?.closest('dl');
+    expect(rightDl).toBeTruthy();
+    expect(validSessionsDt?.parentElement?.parentElement).toBe(rightDl);
+    const ratioText = screen.getByText('1 dari 4 sesi dihitung');
+    expect(ratioText.closest('dl')).toBeNull();
+
     expect(screen.queryByText(/80\.000|kotor|Potongan/)).not.toBeInTheDocument();
     expect(screen.queryByText(/sudah dibayar|lunas/i)).not.toBeInTheDocument();
   });

@@ -37,7 +37,8 @@ export function TutorHistoryPage() {
   const options = useQuery({ queryKey: queryKeys.tutor.attendanceOptions, queryFn: fetchAttendanceOptions });
   const studentOptions = (options.data?.students ?? []).map((student) => [student.id, student.full_name] as const);
   const items = list.data?.items ?? [];
-  const panel = useTutorSessionPanel(items);
+  const scopeKey = `${period}|${status ?? ''}|${values.student_id}|${page}`;
+  const panel = useTutorSessionPanel(items, scopeKey);
 
   const columns: ColumnDef<TutorSession, unknown>[] = [
     {
@@ -127,7 +128,7 @@ export function TutorHistoryPage() {
 
           <Link
             to="/tutor/absensi"
-            className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-3.5 text-sm font-medium whitespace-nowrap text-primary-ink shadow-xs transition-colors duration-150 hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary pointer-coarse:h-11 motion-reduce:transition-none"
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-3.5 text-sm font-medium whitespace-nowrap text-primary-foreground shadow-xs transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring pointer-coarse:h-11 motion-reduce:transition-none"
           >
             <NotebookPen aria-hidden className="size-4" />
             Isi absensi
@@ -165,7 +166,7 @@ export function TutorHistoryPage() {
                         action={
                           <Link
                             to="/tutor/absensi"
-                            className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3.5 text-sm font-medium text-primary-ink shadow-xs transition-colors duration-150 hover:bg-primary-hover pointer-coarse:h-11 motion-reduce:transition-none"
+                            className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3.5 text-sm font-medium text-primary-foreground shadow-xs transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring pointer-coarse:h-11 motion-reduce:transition-none"
                           >
                             Isi Form Absensi
                           </Link>

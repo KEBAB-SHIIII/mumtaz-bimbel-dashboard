@@ -54,19 +54,28 @@ export interface TutorSessionDialogProps {
 }
 
 /**
- * Mengelola state pemilihan sesi, navigasi Sebelumnya/Berikutnya, auto-close saat periode/filter
- * berubah, penjagaan perpindahan baris saat form revisi dirty, dan pemulihan fokus di desktop.
+ * Mengelola state pemilihan sesi, navigasi Sebelumnya/Berikutnya, auto-close & reset state saat
+ * periode/filter/halaman berubah (`scopeKey`), penjagaan perpindahan baris saat form revisi dirty,
+ * dan pemulihan fokus di desktop.
  */
-export function useTutorSessionPanel(items: TutorSession[]) {
+export function useTutorSessionPanel(items: TutorSession[], scopeKey?: string) {
   const isDesktop = useIsDesktop();
   const panelId = useId();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pendingSwitchId, setPendingSwitchId] = useState<string | null>(null);
+  const [prevScopeKey, setPrevScopeKey] = useState(scopeKey);
   const editStateRef = useRef<TutorSessionEditState>({ editing: false, dirty: false, submitting: false });
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const pendingTriggerRef = useRef<HTMLElement | null>(null);
 
-  // Turunkan sesi aktif langsung dari daftar terbaru agar otomatis tertutup saat periode/filter berganti.
+  // Reset seleksi saat konteks daftar (periode, filter, halaman) berubah agar panel tidak ghost-reopen saat kembali.
+  if (scopeKey !== prevScopeKey) {
+    setPrevScopeKey(scopeKey);
+    if (selectedId !== null) setSelectedId(null);
+    if (pendingSwitchId !== null) setPendingSwitchId(null);
+  }
+
+  // Turunkan sesi aktif langsung dari daftar terbaru agar otomatis tertutup bila item sudah tidak ada.
   const selectedIndex = selectedId ? items.findIndex((item) => item.id === selectedId) : -1;
   const selected = selectedIndex >= 0 ? (items[selectedIndex] ?? null) : null;
   const pendingSession = pendingSwitchId ? (items.find((item) => item.id === pendingSwitchId) ?? null) : null;
@@ -104,8 +113,12 @@ export function useTutorSessionPanel(items: TutorSession[]) {
     setPendingSwitchId(null);
     pendingTriggerRef.current = null;
     setSelectedId(null);
-    if (isDesktop && returnFocusRef.current?.isConnected) {
-      returnFocusRef.current.focus();
+    // Tunda ke frame berikutnya agar pemulihan fokus tidak kalah dengan cleanup ConfirmDialog Headless UI.
+    const target = returnFocusRef.current;
+    if (isDesktop && target) {
+      requestAnimationFrame(() => {
+        if (target.isConnected) target.focus();
+      });
     }
   }
 
@@ -125,7 +138,8 @@ export function useTutorSessionPanel(items: TutorSession[]) {
   return {
     selected,
     selectedIndex,
-    panelId,
+    /** Hanya terekspos di desktop (saat `DockedSidePanel` me-render `id={panelId}`) agar tidak ada `aria-controls` menggantung di mobile. */
+    panelId: isDesktop ? panelId : undefined,
     openSession,
     closePanel,
     dialogProps,

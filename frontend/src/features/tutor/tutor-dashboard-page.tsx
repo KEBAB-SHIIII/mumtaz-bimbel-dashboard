@@ -26,7 +26,7 @@ function FillAttendanceCta() {
   return (
     <Link
       to="/tutor/absensi"
-      className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-3.5 text-sm font-medium whitespace-nowrap text-primary-ink shadow-xs transition-colors duration-150 hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary pointer-coarse:h-11 motion-reduce:transition-none"
+      className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-3.5 text-sm font-medium whitespace-nowrap text-primary-foreground shadow-xs transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring pointer-coarse:h-11 motion-reduce:transition-none"
     >
       <NotebookPen aria-hidden className="size-4" />
       Isi absensi
@@ -99,7 +99,7 @@ function StatusMetricTile({
   return (
     <div
       className={cn(
-        'group relative flex items-center justify-between gap-3 rounded-lg border px-4 py-3 shadow-xs transition-[border-color,background-color] duration-150 motion-reduce:transition-none',
+        'group relative flex items-center justify-between gap-3 rounded-lg border px-4 py-3 shadow-xs transition-[border-color,background-color] duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus-ring motion-reduce:transition-none',
         highlighted
           ? 'border-warning/40 bg-warning-subtle/50 hover:border-warning/60'
           : 'border-border bg-surface hover:border-border-strong hover:bg-surface-muted/40',
@@ -109,7 +109,7 @@ function StatusMetricTile({
         <span aria-hidden className={cn('size-2 shrink-0 rounded-full', dotClass)} />
         <Link
           to={to}
-          className="truncate text-text/85 transition-colors group-hover:text-text after:absolute after:inset-0 focus-visible:outline-none after:focus-visible:rounded-lg after:focus-visible:outline-2 after:focus-visible:outline-offset-2 after:focus-visible:outline-primary"
+          className="truncate text-text/85 transition-colors group-hover:text-text after:absolute after:inset-0 after:rounded-[inherit] focus-visible:outline-none"
         >
           {label}
         </Link>
@@ -130,7 +130,7 @@ export function TutorDashboardPage() {
   const recentFilters = { period, page: 1, page_size: 5 };
   const recent = useQuery({ queryKey: queryKeys.tutor.attendance(recentFilters), queryFn: () => fetchTutorAttendance(recentFilters) });
   const recentItems = recent.data?.items ?? [];
-  const panel = useTutorSessionPanel(recentItems);
+  const panel = useTutorSessionPanel(recentItems, period);
 
   return (
     <>
@@ -164,13 +164,13 @@ export function TutorDashboardPage() {
               <div className="@container flex flex-col gap-3 sm:gap-4">
                 {/* Blok Utama: 2 kartu fokus setara (Pendapatan bersih & Total sesi) */}
                 <dl className="grid grid-cols-1 gap-3 @xl:grid-cols-2 sm:gap-4">
-                  <div className="group relative flex flex-col justify-between rounded-xl border border-primary/20 bg-primary-subtle/25 p-5 shadow-xs transition-[border-color,box-shadow] duration-150 hover:border-primary/35 hover:shadow-sm motion-reduce:transition-none">
+                  <div className="group relative flex flex-col justify-between rounded-xl border border-primary/20 bg-primary-subtle/25 p-5 shadow-xs transition-[border-color,box-shadow] duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus-ring hover:border-primary/35 hover:shadow-sm motion-reduce:transition-none">
                     <dt className="flex items-center justify-between gap-3 text-sm font-medium text-muted">
                       <span className="flex items-center gap-2">
                         <Wallet aria-hidden className="size-4 shrink-0 text-primary" />
                         <Link
                           to={`/tutor/honor?period=${period}`}
-                          className="text-text/90 after:absolute after:inset-0 focus-visible:outline-none after:focus-visible:rounded-xl after:focus-visible:outline-2 after:focus-visible:outline-offset-2 after:focus-visible:outline-primary"
+                          className="text-text/90 after:absolute after:inset-0 after:rounded-[inherit] focus-visible:outline-none"
                         >
                           Pendapatan bersih
                         </Link>
@@ -188,13 +188,13 @@ export function TutorDashboardPage() {
                     </dd>
                   </div>
 
-                  <div className="group relative flex flex-col justify-between rounded-xl border border-border bg-surface p-5 shadow-xs transition-[border-color,box-shadow] duration-150 hover:border-border-strong hover:shadow-sm motion-reduce:transition-none">
+                  <div className="group relative flex flex-col justify-between rounded-xl border border-border bg-surface p-5 shadow-xs transition-[border-color,box-shadow] duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus-ring hover:border-border-strong hover:shadow-sm motion-reduce:transition-none">
                     <dt className="flex items-center justify-between gap-3 text-sm font-medium text-muted">
                       <span className="flex items-center gap-2">
                         <CalendarCheck aria-hidden className="size-4 shrink-0 text-primary" />
                         <Link
                           to={`/tutor/riwayat?period=${period}`}
-                          className="text-text/90 after:absolute after:inset-0 focus-visible:outline-none after:focus-visible:rounded-xl after:focus-visible:outline-2 after:focus-visible:outline-offset-2 after:focus-visible:outline-primary"
+                          className="text-text/90 after:absolute after:inset-0 after:rounded-[inherit] focus-visible:outline-none"
                         >
                           Total sesi
                         </Link>
