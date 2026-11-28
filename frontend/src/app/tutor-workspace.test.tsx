@@ -163,7 +163,7 @@ describe('Tutor: Riwayat Mengajar (toolbar <search> & auto-close panel)', () => 
     await user.click(await screen.findByRole('button', { name: 'Revisi sesi Citra 5 Oktober 2026' }));
     const panel = await screen.findByRole('complementary', { name: 'Detail sesi' });
     await user.click(within(panel).getByRole('button', { name: 'Revisi sesi' }));
-    const editPanel = await screen.findByRole('complementary', { name: 'Revisi sesi' });
+    await screen.findByRole('complementary', { name: 'Revisi sesi' });
 
     // Belum mengetik (!isDirty) → klik baris lain langsung pindah ke mode baca tanpa konfirmasi.
     const otherButton = screen.getAllByRole('button', { name: /^Detail sesi / })[0]!;
@@ -182,5 +182,21 @@ describe('Tutor: Riwayat Mengajar (toolbar <search> & auto-close panel)', () => 
     await user.click(within(confirm).getByRole('button', { name: 'Buang perubahan' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Buang perubahan revisi?' })).not.toBeInTheDocument());
     await screen.findByRole('complementary', { name: 'Detail sesi' });
+  });
+});
+
+describe('Tutor: Form Absensi (sectioned form & panduan statis)', () => {
+  it('menampilkan 2 grup fieldset berlabel dan kartu Panduan singkat 3 poin', async () => {
+    useFakeBackend();
+    await openAt('/tutor/absensi', 'farhan', tutorPassword);
+
+    await screen.findByRole('heading', { name: 'Form Absensi', level: 1 });
+    expect(screen.getByText('Catat sesi les yang sudah berlangsung untuk validasi dan pencatatan honor.')).toBeInTheDocument();
+
+    expect(await screen.findByRole('group', { name: '1. Siswa & jadwal' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: '2. Materi & catatan belajar' })).toBeInTheDocument();
+
+    const guide = screen.getByRole('complementary', { name: 'Panduan singkat' });
+    expect(within(guide).getAllByRole('listitem')).toHaveLength(3);
   });
 });
