@@ -126,3 +126,61 @@ describe('Tutor: Dashboard (Calm Editorial Workspace)', () => {
     expect(revisionLink.closest('div')?.className ?? '').not.toContain('border-warning');
   });
 });
+
+describe('Tutor: Riwayat Mengajar (toolbar <search> & auto-close panel)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('memakai landmark <search> terpadu dan menutup panel otomatis saat periode berganti', async () => {
+    mockDesktopViewport(true);
+    useFakeBackend();
+    const user = await openHistory('farhan', '2026-10');
+
+    const searchBar = screen.getByRole('search', { name: 'Filter riwayat mengajar' });
+    expect(within(searchBar).getByLabelText('Periode')).toBeInTheDocument();
+    expect(within(searchBar).getByRole('button', { name: /^Status/ })).toBeInTheDocument();
+    expect(within(searchBar).getByRole('button', { name: /^Siswa/ })).toBeInTheDocument();
+    expect(within(searchBar).getByRole('link', { name: 'Isi absensi' })).toBeInTheDocument();
+
+    const trigger = await screen.findByRole('button', { name: 'Detail sesi Aisyah 1 Oktober 2026' });
+    await user.click(trigger);
+
+    const panel = await screen.findByRole('complementary', { name: 'Detail sesi' });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(within(panel).getByText('Aisyah')).toBeInTheDocument();
+
+    // Pindah periode ke November: sesi Oktober tidak ada lagi → panel tertutup otomatis.
+    await choosePeriod('2026-11');
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Detail sesi' })).not.toBeInTheDocument());
+  });
+
+  it('mencegat perpindahan baris saat form revisi dirty, tetapi langsung pindah saat belum diubah (!isDirty)', async () => {
+    mockDesktopViewport(true);
+    useFakeBackend();
+    const user = await openHistory('noreen', '2026-10');
+
+    await user.click(await screen.findByRole('button', { name: 'Revisi sesi Citra 5 Oktober 2026' }));
+    const panel = await screen.findByRole('complementary', { name: 'Detail sesi' });
+    await user.click(within(panel).getByRole('button', { name: 'Revisi sesi' }));
+    const editPanel = await screen.findByRole('complementary', { name: 'Revisi sesi' });
+
+    // Belum mengetik (!isDirty) → klik baris lain langsung pindah ke mode baca tanpa konfirmasi.
+    const otherButton = screen.getAllByRole('button', { name: /^Detail sesi / })[0]!;
+    await user.click(otherButton);
+    expect(screen.queryByRole('dialog', { name: 'Buang perubahan revisi?' })).not.toBeInTheDocument();
+    await screen.findByRole('complementary', { name: 'Detail sesi' });
+
+    // Buka lagi mode revisi, ketik perubahan (isDirty) → klik baris lain harus memunculkan ConfirmDialog.
+    await user.click(screen.getByRole('button', { name: 'Revisi sesi Citra 5 Oktober 2026' }));
+    await user.click(within(await screen.findByRole('complementary', { name: 'Detail sesi' })).getByRole('button', { name: 'Revisi sesi' }));
+    const editAgain = await screen.findByRole('complementary', { name: 'Revisi sesi' });
+    await user.type(within(editAgain).getByLabelText(/^Materi pembelajaran/), ' tambahan');
+
+    await user.click(otherButton);
+    const confirm = await screen.findByRole('dialog', { name: 'Buang perubahan revisi?' });
+    await user.click(within(confirm).getByRole('button', { name: 'Buang perubahan' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Buang perubahan revisi?' })).not.toBeInTheDocument());
+    await screen.findByRole('complementary', { name: 'Detail sesi' });
+  });
+});
