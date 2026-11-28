@@ -69,6 +69,7 @@ interface ConfirmDialogProps {
   title: string;
   description: string;
   confirmLabel: string;
+  cancelLabel?: string;
   tone?: 'primary' | 'danger';
   loading?: boolean;
   /** Konten tambahan, mis. field alasan wajib. */
@@ -84,6 +85,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  cancelLabel = 'Batal',
   tone = 'primary',
   loading = false,
   children,
@@ -98,7 +100,7 @@ export function ConfirmDialog({
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={loading}>
-            Batal
+            {cancelLabel}
           </Button>
           <Button variant={tone === 'danger' ? 'danger' : 'primary'} onClick={onConfirm} loading={loading} disabled={confirmDisabled}>
             {confirmLabel}

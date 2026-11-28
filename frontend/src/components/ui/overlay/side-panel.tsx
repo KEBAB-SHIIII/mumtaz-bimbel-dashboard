@@ -47,6 +47,8 @@ export interface SidePanelSharedProps {
   onClose: () => void;
   /** Label tombol tutup untuk screen reader. */
   closeLabel?: string;
+  /** Menahan penutupan panel (tombol `×`, `Esc`, backdrop) saat mutasi berlangsung. */
+  closeDisabled?: boolean;
 }
 
 export interface SideDrawerProps extends SidePanelSharedProps {
@@ -72,9 +74,10 @@ export function SideDrawer({
   footer,
   size = 'md',
   closeLabel = 'Tutup panel',
+  closeDisabled = false,
 }: SideDrawerProps) {
   return (
-    <Dialog open={open} onClose={onClose} className="relative z-50">
+    <Dialog open={open} onClose={closeDisabled ? () => undefined : onClose} className="relative z-50">
       <DialogBackdrop
         transition
         className="fixed inset-0 bg-overlay transition-opacity duration-200 ease-out data-closed:opacity-0 motion-reduce:transition-none"
@@ -105,6 +108,7 @@ export function SideDrawer({
               size="icon-sm"
               aria-label={closeLabel}
               className="-me-1.5 -mt-1 shrink-0"
+              disabled={closeDisabled}
               onClick={onClose}
             >
               <X aria-hidden className="size-4" />
@@ -144,7 +148,7 @@ export interface DockedSidePanelProps extends SidePanelSharedProps {
  *   sehingga pengguna bebas mengklik kartu sesi lain untuk langsung mengganti isi panel.
  *
  * Mendukung penutupan via tombol `Esc` dengan ref handler stabil agar listener tidak
- * dipasang-lepas setiap render.
+ * dipasang-lepas setiap render, serta menghormati `event.defaultPrevented` (mis. Combobox).
  */
 export function DockedSidePanel({
   id,
@@ -154,18 +158,25 @@ export function DockedSidePanel({
   footer,
   onClose,
   closeLabel = 'Tutup panel',
+  closeDisabled = false,
   className,
 }: DockedSidePanelProps) {
   const titleId = useId();
   const rightPanelSlot = useHeaderSlots()?.rightPanel ?? null;
   const onCloseRef = useRef(onClose);
+  const closeDisabledRef = useRef(closeDisabled);
+
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
 
   useEffect(() => {
+    closeDisabledRef.current = closeDisabled;
+  }, [closeDisabled]);
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !event.defaultPrevented && !closeDisabledRef.current) {
         onCloseRef.current();
       }
     };
@@ -204,6 +215,7 @@ export function DockedSidePanel({
           size="icon-sm"
           aria-label={closeLabel}
           className="-me-1.5 -mt-0.5 shrink-0"
+          disabled={closeDisabled}
           onClick={onClose}
         >
           <X aria-hidden className="size-4" />

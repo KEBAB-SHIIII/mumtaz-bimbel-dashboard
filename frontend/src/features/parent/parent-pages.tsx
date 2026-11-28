@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useLocation } from 'react-router';
 import { m } from 'motion/react';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import type {
   LearningSummaryView,
   ParentLearningSummariesResponse,
@@ -21,6 +21,7 @@ import { LoadingSwitch, SkeletonCardList, SkeletonProfile, SkeletonStatCards } f
 import { useIsDesktop } from '../../components/ui/overlay/side-panel';
 import { formatDuration, formatLessonDate, formatPeriod, formatRelativeLessonDate } from '../../lib/format';
 import { usePeriodParam } from '../../hooks/use-period-param';
+import { useRealtimeDate } from '../../hooks/use-realtime-date';
 import { queryKeys } from '../../lib/query-keys';
 import { useSearchState } from '../../hooks/use-search-state';
 import {
@@ -36,27 +37,6 @@ import {
   SessionSummaryPanel,
 } from './learning-summary-card';
 import { sessionCardStyle, subjectStyle } from './subject-style';
-
-/**
- * Waktu saat ini yang diperbarui berkala (tiap menit & saat tab aktif kembali) agar
- * label relatif ("Hari ini", "Kemarin", "2 hari lalu") selalu sesuai tanggal berjalan.
- */
-function useRealtimeDate(): Date {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const refresh = () => setNow(new Date());
-    const id = window.setInterval(refresh, 60_000);
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') refresh();
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => {
-      window.clearInterval(id);
-      document.removeEventListener('visibilitychange', onVisibility);
-    };
-  }, []);
-  return now;
-}
 
 /** Anak terpilih dari URL; default anak pertama yang terhubung. */
 function useSelectedStudent() {
