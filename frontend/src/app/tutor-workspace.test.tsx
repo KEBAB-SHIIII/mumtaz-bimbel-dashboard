@@ -103,7 +103,9 @@ describe('Tutor: Dashboard (Calm Editorial Workspace)', () => {
     const rows = await within(recentSection).findAllByRole('listitem');
     expect(rows).toHaveLength(5);
 
-    const firstButton = within(rows[0]!).getByRole('button');
+    const firstRow = rows[0];
+    if (!firstRow) throw new Error('Expected at least one recent session row');
+    const firstButton = within(firstRow).getByRole('button');
     await user.click(firstButton);
 
     const panel = await screen.findByRole('complementary', { name: 'Detail sesi' });
@@ -166,7 +168,8 @@ describe('Tutor: Riwayat Mengajar (toolbar <search> & auto-close panel)', () => 
     await screen.findByRole('complementary', { name: 'Revisi sesi' });
 
     // Belum mengetik (!isDirty) → klik baris lain langsung pindah ke mode baca tanpa konfirmasi.
-    const otherButton = screen.getAllByRole('button', { name: /^Detail sesi / })[0]!;
+    const otherButton = screen.getAllByRole('button', { name: /^Detail sesi / })[0];
+    if (!otherButton) throw new Error('Expected another detail session button');
     await user.click(otherButton);
     expect(screen.queryByRole('dialog', { name: 'Buang perubahan revisi?' })).not.toBeInTheDocument();
     await screen.findByRole('complementary', { name: 'Detail sesi' });
@@ -198,5 +201,42 @@ describe('Tutor: Form Absensi (sectioned form & panduan statis)', () => {
 
     const guide = screen.getByRole('complementary', { name: 'Panduan singkat' });
     expect(within(guide).getAllByRole('listitem')).toHaveLength(3);
+  });
+});
+
+describe('Tutor: Honor Saya & Profil (Calm Editorial Workspace)', () => {
+  it('Honor Saya menampilkan rasio sesi valid tanpa bocoran tarif kotor atau klaim pembayaran', async () => {
+    useFakeBackend();
+    await openAt('/tutor/honor?period=2026-10', 'noreen', tutorPassword);
+    await screen.findByRole('heading', { name: 'Honor Saya', level: 1 });
+
+    expect((await screen.findByText('Pendapatan bersih bulan ini')).closest('div')).toHaveTextContent(/Rp\s?70\.000/);
+    expect(screen.getByText('1 dari 4 sesi dihitung')).toBeInTheDocument();
+    expect(screen.queryByText(/80\.000|kotor|Potongan/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/sudah dibayar|lunas/i)).not.toBeInTheDocument();
+  });
+
+  it('Honor Saya aman pada periode kosong (0 sesi, tanpa NaN atau bocoran tarif kotor)', async () => {
+    useFakeBackend();
+    await openAt('/tutor/honor?period=2026-08', 'farhan', tutorPassword);
+    await screen.findByRole('heading', { name: 'Honor Saya', level: 1 });
+
+    expect((await screen.findByText('Pendapatan bersih bulan ini')).closest('div')).toHaveTextContent(/Rp\s?0/);
+    expect(screen.getByText('Belum ada sesi')).toBeInTheDocument();
+    expect(document.body.innerHTML).not.toContain('NaN');
+    expect(screen.queryByText(/kotor|Potongan/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/sudah dibayar|lunas/i)).not.toBeInTheDocument();
+  });
+
+  it('Profil Tutor menampilkan kartu identitas berimbang di samping form Ganti password', async () => {
+    useFakeBackend();
+    await openAt('/tutor/profil', 'farhan', tutorPassword);
+    await screen.findByRole('heading', { name: 'Profil', level: 1 });
+
+    const accountCard = (await screen.findByRole('heading', { name: 'Data akun' })).closest('section') as HTMLElement;
+    expect(within(accountCard).getByText('Farhan')).toBeInTheDocument();
+    expect(within(accountCard).getByText('Tutor')).toBeInTheDocument();
+    expect(within(accountCard).getByText(/Perubahan data akun dilakukan oleh Admin/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Ganti password' })).toBeInTheDocument();
   });
 });

@@ -154,7 +154,7 @@ export function AttendanceFields({
     'aria-invalid': Boolean(errors[name]),
     'aria-describedby': describedBy(id(name), errors[name]?.message, hint),
   });
-  const spanFull = layout === 'grid' ? 'md:col-span-2' : undefined;
+  const spanFull = layout === 'grid' ? 'md:col-span-2' : '';
 
   const sessionDetailsFields = (
     <>

@@ -1,8 +1,8 @@
 import { PaginatedReportList } from './paginated-report-list';
-import { CalendarCheck, CalendarClock, HandCoins, Landmark, Wallet } from 'lucide-react';
+import { HandCoins, Landmark, Wallet } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { SessionDisclosure } from './session-disclosure';
-import type { PayrollPreviewResponse, PayrollTutorSummary, TutorPayrollResponse } from '@mumtaz/contracts';
+import type { PayrollPreviewResponse, PayrollTutorSummary } from '@mumtaz/contracts';
 import { Avatar } from '../../components/ui/data-display/avatar';
 import { ValidityBadge } from '../../components/ui/data-display/status-badge';
 import { EmptyState, InlineAlert } from '../../components/ui/feedback/states';
@@ -16,7 +16,7 @@ function AmountCell({ amount, counted }: { amount: string | null; counted: boole
   return <span className="text-meta text-muted">{counted ? 'Tarif belum terkunci' : 'Tidak dihitung'}</span>;
 }
 
-interface SessionRow {
+export interface PayrollSessionRow {
   session_id: string;
   lesson_date: string;
   student_name: string;
@@ -31,7 +31,7 @@ interface SessionRow {
 }
 
 /** Rincian sesi untuk crosscheck dengan tutor. `amountLabel`: tarif kotor (Admin) atau honor bersih (Tutor). */
-function SessionLines({ caption, rows, amountLabel }: { caption: string; rows: SessionRow[]; amountLabel: string }) {
+export function PayrollSessionLines({ caption, rows, amountLabel }: { caption: string; rows: PayrollSessionRow[]; amountLabel: string }) {
   return (
     // Di layar sempit tabel digeser; wadah dapat difokus agar bisa digulir dengan keyboard.
     <div tabIndex={0} role="region" aria-label={caption} className="overflow-x-auto focus-visible:-outline-offset-2">
@@ -67,10 +67,9 @@ function SessionLines({ caption, rows, amountLabel }: { caption: string; rows: S
 }
 
 /** Nominal Rupiah (string desimal dari backend) untuk CountUp; tampilan tetap `formatRupiah`. */
-function rupiahCount(amount: string) {
+export function rupiahCount(amount: string) {
   return { value: Number(amount), format: (value: number) => formatRupiah(String(value)) };
 }
-
 
 function Breakdown({ items }: { items: { label: string; value: ReactNode; strong?: boolean }[] }) {
   return (
@@ -110,7 +109,7 @@ function TutorPayrollCard({ tutor }: { tutor: PayrollTutorSummary }) {
         ]}
       />
       <SessionDisclosure count={tutor.sessions.length} defaultOpen={false}>
-        <SessionLines
+        <PayrollSessionLines
           caption={`Rincian sesi ${tutor.tutor_name}`}
           amountLabel="Tarif (kotor)"
           rows={tutor.sessions.map((line) => ({ ...line, amount: line.gross_amount }))}
@@ -120,7 +119,7 @@ function TutorPayrollCard({ tutor }: { tutor: PayrollTutorSummary }) {
   );
 }
 
-function Warnings({ warnings }: { warnings: string[] }) {
+export function PayrollWarnings({ warnings }: { warnings: string[] }) {
   return warnings.map((warning) => (
     <InlineAlert key={warning} tone="warning" title="Tarif belum tersedia">
       {warning}
@@ -136,7 +135,7 @@ export function AdminPayrollView({ payroll, tutorId = '' }: { payroll: PayrollPr
   const tutors = tutorId ? payroll.tutors.filter((tutor) => tutor.tutor_id === tutorId) : payroll.tutors;
   return (
     <>
-      <Warnings warnings={payroll.warnings} />
+      <PayrollWarnings warnings={payroll.warnings} />
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
         <StatCard index={0} icon={Wallet} accent="blue" label="Total pendapatan kotor" count={rupiahCount(payroll.totals.gross_amount)} hint="Total tarif les sesi valid" />
         <StatCard index={1} icon={Landmark} accent="green" label="Total pendapatan bersih" count={rupiahCount(payroll.totals.admin_fee_amount)} hint="Potongan admin untuk bimbel" />
@@ -148,29 +147,6 @@ export function AdminPayrollView({ payroll, tutorId = '' }: { payroll: PayrollPr
         </Card>
       ) : (
         <PaginatedReportList items={tutors} renderItem={(tutor) => <TutorPayrollCard key={tutor.tutor_id} tutor={tutor} />} />
-      )}
-    </>
-  );
-}
-
-/** Honor Saya (Tutor; revisi PM): hanya pendapatan bersih setelah potongan admin. */
-export function TutorPayrollView({ payroll }: { payroll: TutorPayrollResponse }) {
-  return (
-    <>
-      <Warnings warnings={payroll.warnings} />
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-        <StatCard index={0} className="col-span-2 sm:col-span-1" icon={Wallet} accent="green" label="Pendapatan bersih bulan ini" count={rupiahCount(payroll.net_amount)} hint="Setelah potongan admin" />
-        <StatCard index={1} icon={CalendarCheck} accent="blue" label="Sesi valid (dihitung)" count={{ value: payroll.counted_sessions }} />
-        <StatCard index={2} icon={CalendarClock} accent="orange" label="Sesi belum dihitung" count={{ value: payroll.not_counted_sessions }} />
-      </dl>
-      {payroll.sessions.length === 0 ? (
-        <Card>
-          <EmptyState title="Belum ada sesi" description={`Tidak ada sesi pada ${formatPeriod(payroll.period)}.`} />
-        </Card>
-      ) : (
-        <Card title="Rincian honor">
-          <SessionLines caption="Rincian honor per sesi" amountLabel="Honor (bersih)" rows={payroll.sessions.map((line) => ({ ...line, amount: line.net_amount }))} />
-        </Card>
       )}
     </>
   );
