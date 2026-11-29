@@ -1,13 +1,18 @@
 import { useNotification } from '../../../components/ui/feedback/notification-provider';
 import { Tab, TabGroup, TabList, TabPanel, TabPanels } from '@headlessui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Calendar, Clock, PencilLine, Trash2, UserRound } from 'lucide-react';
+import { Calendar, ChevronLeft, ChevronRight, Clock, PencilLine, Trash2, UserRound } from 'lucide-react';
 import { useState } from 'react';
-import { setValidityRequestSchema, type AdminAttendanceDetail, type SessionValidity } from '@mumtaz/contracts';
+import {
+  setValidityRequestSchema,
+  type AdminAttendanceDetail,
+  type AdminAttendanceListItem,
+  type SessionValidity,
+} from '@mumtaz/contracts';
 import { ValidityBadge } from '../../../components/ui/data-display/status-badge';
 import { Chip } from '../../../components/ui/data-display/chip';
 import { Button } from '../../../components/ui/actions/button';
-import { Modal } from '../../../components/ui/overlay/dialog';
+import { DockedSidePanel, SideDrawer, useIsDesktop } from '../../../components/ui/overlay/side-panel';
 import { ErrorState, InlineAlert } from '../../../components/ui/feedback/states';
 import { FormField, Textarea } from '../../../components/ui/forms/field';
 import { SessionDetailSkeleton } from '../../../components/ui/feedback/skeleton';
@@ -20,7 +25,7 @@ import { ANALYSIS_POLL_MS } from './analysis-polling';
 import { FINDING_LABEL } from './finding-list';
 import { AiText, aiProviderLabel } from '../../shared/ai-reason';
 
-/** Nada latar & batas sangat lembut untuk kartu ringkasan status di atas modal detail. */
+/** Nada latar & batas sangat lembut untuk kartu ringkasan status di atas panel detail. */
 function detailHeroTone(validity: SessionValidity | null | undefined): string {
   if (!validity) return 'border-info/20 bg-info-subtle/45';
   if (validity === 'valid') return 'border-success/20 bg-success-subtle/45';
@@ -255,14 +260,14 @@ function FindingsPanel({ detail, onBusy }: { detail: AdminAttendanceDetail; onBu
               </div>
             </form>
           ) : (
-            <div className="flex flex-col gap-3 rounded-xl border border-border/75 bg-surface px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+            <div className="flex flex-col gap-3 rounded-xl border border-border/75 bg-surface px-3.5 py-3">
               <p className="text-sm text-pretty text-muted">Minta tutor memperbaiki atau mengonfirmasi data sesi.</p>
               <Button
                 onClick={() => {
                   mutation.reset();
                   setEditing(true);
                 }}
-                className="w-full shrink-0 sm:w-auto"
+                className="w-full"
               >
                 {requested ? 'Ubah pesan revisi' : 'Minta revisi'}
               </Button>
@@ -274,17 +279,42 @@ function FindingsPanel({ detail, onBusy }: { detail: AdminAttendanceDetail; onBu
   );
 }
 
-export function AttendanceDetailDialog({
-  sessionId,
-  onClose,
-  onEdit,
-  onDelete,
-}: {
+export interface AttendanceDetailDialogProps {
   sessionId: string | null;
+  /** Ringkasan baris aktif untuk subjudul instan sebelum query detail selesai. */
+  summary?: Pick<AdminAttendanceListItem, 'lesson_date' | 'student_name'> | null | undefined;
+  /** ID HTML untuk `aria-controls` dari tombol pemicu di desktop. */
+  panelId?: string | undefined;
+  /** Indeks 0-based sesi aktif pada halaman daftar saat ini. */
+  currentIndex?: number | undefined;
+  /** Total sesi pada halaman daftar saat ini. */
+  totalCount?: number | undefined;
+  onPrev?: (() => void) | undefined;
+  onNext?: (() => void) | undefined;
   onClose: () => void;
   onEdit: (detail: AdminAttendanceDetail) => void;
   onDelete: (detail: AdminAttendanceDetail) => void;
-}) {
+}
+
+/**
+ * Panel samping Detail sesi Admin — pola persis seperti panel Detail sesi Tutor:
+ * - Desktop (`≥ 1024px`): `DockedSidePanel` non-blocking di slot kanan `AppShell` sehingga Admin
+ *   bebas berpindah antar baris absensi tanpa buka-tutup modal.
+ * - Mobile/Tablet (`< 1024px`): `SideDrawer` dari tepi kanan dengan `role="dialog"`.
+ */
+export function AttendanceDetailDialog({
+  sessionId,
+  summary,
+  panelId,
+  currentIndex,
+  totalCount,
+  onPrev,
+  onNext,
+  onClose,
+  onEdit,
+  onDelete,
+}: AttendanceDetailDialogProps) {
+  const isDesktop = useIsDesktop();
   const [tab, setTab] = useState(0);
   const [busy, setBusy] = useState(false);
   const [previousId, setPreviousId] = useState(sessionId);
@@ -303,64 +333,135 @@ export function AttendanceDetailDialog({
     placeholderData: (previous) => (sessionId === null ? previous : undefined),
     refetchInterval: (query) => (sessionId !== null && query.state.data?.anomaly_analysis_status === 'pending' ? ANALYSIS_POLL_MS : false),
   });
+  const open = sessionId !== null;
   const data = detail.data;
   const count = data?.findings.filter((item) => item.review_status !== 'superseded').length ?? 0;
 
-  return (
-    <Modal
-      open={sessionId !== null}
-      onClose={() => {
-        if (!busy) onClose();
-      }}
-      size="lg"
-      stableHeight="compact"
-      title="Detail sesi"
-      footer={
-        data && tab === 0 ? (
-          <>
-            <Button variant="danger-ghost" className="sm:me-auto" disabled={busy} icon={<Trash2 aria-hidden className="size-4" />} onClick={() => onDelete(data)}>
+  const headerDate = data?.lesson_date ?? summary?.lesson_date;
+  const headerStudent = data?.student_name ?? summary?.student_name;
+  const description = headerDate && headerStudent ? `${formatLessonDate(headerDate)} · ${headerStudent}` : undefined;
+
+  const showActions = Boolean(data && tab === 0);
+  const showNavigation = typeof currentIndex === 'number' && typeof totalCount === 'number' && totalCount > 1;
+
+  const handleClose = () => {
+    if (!busy) onClose();
+  };
+
+  const body = !data ? (
+    detail.isError ? (
+      <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />
+    ) : (
+      <SessionDetailSkeleton />
+    )
+  ) : (
+    <TabGroup selectedIndex={tab} onChange={setTab} key={`${data.id}-${generation}`} className="space-y-4">
+      <TabList aria-label="Informasi sesi" className="sticky top-0 z-10 flex gap-1 rounded-lg bg-surface-muted/90 p-1 backdrop-blur-xs">
+        {['Detail sesi', 'Temuan anomali'].map((label, index) => (
+          <Tab
+            key={label}
+            className="flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-medium text-muted transition-[background-color,color,box-shadow] duration-150 ease-out motion-reduce:transition-none data-selected:bg-surface data-selected:text-text data-selected:shadow-xs"
+          >
+            {label}
+            {index === 1 && count > 0 && (
+              <Chip variant="caption" color="yellow">
+                {count}
+              </Chip>
+            )}
+          </Tab>
+        ))}
+      </TabList>
+      <TabPanels>
+        <TabPanel unmount={false} className="data-selected:animate-fade-up motion-reduce:animate-none">
+          <SessionDetails detail={data} />
+        </TabPanel>
+        <TabPanel unmount={false} className="data-selected:animate-fade-up motion-reduce:animate-none">
+          <FindingsPanel detail={data} onBusy={setBusy} />
+        </TabPanel>
+      </TabPanels>
+    </TabGroup>
+  );
+
+  const footer =
+    showActions || showNavigation ? (
+      <div className="flex flex-col gap-2.5">
+        {showActions && data && (
+          <div className="flex items-center justify-between gap-2">
+            <Button
+              variant="danger-ghost"
+              size="sm"
+              disabled={busy}
+              icon={<Trash2 aria-hidden className="size-4" />}
+              onClick={() => onDelete(data)}
+            >
               Hapus
             </Button>
-            <Button variant="secondary" disabled={busy} icon={<PencilLine aria-hidden className="size-4" />} onClick={() => onEdit(data)}>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={busy}
+              icon={<PencilLine aria-hidden className="size-4" />}
+              onClick={() => onEdit(data)}
+            >
               Ubah data
             </Button>
-          </>
-        ) : undefined
-      }
+          </div>
+        )}
+        {showNavigation && (
+          <div className="flex items-center justify-between gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!onPrev || busy}
+              icon={<ChevronLeft aria-hidden className="size-4" />}
+              onClick={onPrev}
+            >
+              Sebelumnya
+            </Button>
+            <span className="shrink-0 text-meta text-muted tabular-nums">
+              {currentIndex + 1} / {totalCount}
+            </span>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!onNext || busy}
+              onClick={onNext}
+            >
+              Berikutnya
+              <ChevronRight aria-hidden className="size-4" />
+            </Button>
+          </div>
+        )}
+      </div>
+    ) : undefined;
+
+  if (isDesktop) {
+    return open ? (
+      <DockedSidePanel
+        id={panelId}
+        title="Detail sesi"
+        description={description}
+        closeLabel="Tutup"
+        closeDisabled={busy}
+        onClose={handleClose}
+        footer={footer}
+      >
+        {body}
+      </DockedSidePanel>
+    ) : null;
+  }
+
+  return (
+    <SideDrawer
+      open={open}
+      title="Detail sesi"
+      description={description}
+      closeLabel="Tutup"
+      closeDisabled={busy}
+      onClose={handleClose}
+      footer={footer}
     >
-      {!data ? (
-        detail.isError ? (
-          <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />
-        ) : (
-          <SessionDetailSkeleton />
-        )
-      ) : (
-        <TabGroup selectedIndex={tab} onChange={setTab} key={`${data.id}-${generation}`} className="space-y-4">
-          <TabList aria-label="Informasi sesi" className="sticky top-0 z-10 flex gap-1 rounded-lg bg-surface-muted/85 p-1">
-            {['Detail sesi', 'Temuan anomali'].map((label, index) => (
-              <Tab
-                key={label}
-                className="flex min-h-10 flex-1 items-center justify-center gap-2 rounded-md px-2 text-sm font-medium text-muted transition-[background-color,color,box-shadow] duration-150 ease-out motion-reduce:transition-none data-selected:bg-surface data-selected:text-text data-selected:shadow-xs"
-              >
-                {label}
-                {index === 1 && count > 0 && (
-                  <Chip variant="caption" color="yellow">
-                    {count}
-                  </Chip>
-                )}
-              </Tab>
-            ))}
-          </TabList>
-          <TabPanels>
-            <TabPanel unmount={false} className="data-selected:animate-fade-up motion-reduce:animate-none">
-              <SessionDetails detail={data} />
-            </TabPanel>
-            <TabPanel unmount={false} className="data-selected:animate-fade-up motion-reduce:animate-none">
-              <FindingsPanel detail={data} onBusy={setBusy} />
-            </TabPanel>
-          </TabPanels>
-        </TabGroup>
-      )}
-    </Modal>
+      {body}
+    </SideDrawer>
   );
 }

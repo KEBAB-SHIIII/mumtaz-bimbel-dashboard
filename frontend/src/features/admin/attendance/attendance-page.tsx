@@ -2,7 +2,7 @@ import { useNotification } from '../../../components/ui/feedback/notification-pr
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Eye, Plus, RotateCcw, SlidersHorizontal, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import {
   sessionValiditySchema,
   type AdminAttendanceDetail,
@@ -12,6 +12,7 @@ import { ValidityBadge, VALIDITY_LABELS } from '../../../components/ui/data-disp
 import { Button } from '../../../components/ui/actions/button';
 import { DataTable, rowNumber } from '../../../components/ui/data-display/data-table';
 import { ConfirmDialog } from '../../../components/ui/overlay/dialog';
+import { useIsDesktop } from '../../../components/ui/overlay/side-panel';
 import { EmptyState, ErrorState, InlineAlert, NoResultsState } from '../../../components/ui/feedback/states';
 import { Card, PageHeader } from '../../../components/ui/surfaces/layout-primitives';
 import { FilterSelect } from '../../../components/ui/forms/filter-select';
@@ -38,6 +39,9 @@ const TABLE_HEADERS = ['No', 'Tanggal & jam', 'Nama tutor', 'Nama murid', 'Mata 
 export function AttendancePage() {
   const queryClient = useQueryClient();
   const notify = useNotification();
+  const isDesktop = useIsDesktop();
+  const detailPanelId = useId();
+  const returnFocusRef = useRef<HTMLElement | null>(null);
   const [period, setPeriod] = usePeriodParam();
   const { values, page, update } = useSearchState(FILTER_KEYS);
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -45,6 +49,13 @@ export function AttendancePage() {
   const [deleting, setDeleting] = useState<{ id: string; label: string } | null>(null);
   const exporter = useSheetsExport();
   const options = useQuery({ queryKey: queryKeys.admin.attendanceOptions, queryFn: fetchAdminAttendanceOptions });
+
+  const scopeKey = `${period}|${values.validity}|${values.tutor_id}|${values.student_id}|${values.subject_id}|${values.search}|${page}`;
+  const [prevScopeKey, setPrevScopeKey] = useState(scopeKey);
+  if (scopeKey !== prevScopeKey) {
+    setPrevScopeKey(scopeKey);
+    if (detailId !== null) setDetailId(null);
+  }
 
   const validity = VALIDITY_FILTERS.find((option) => option === values.validity);
   const filters: AttendanceFilters = {
@@ -76,6 +87,27 @@ export function AttendancePage() {
       setDeleting(null);
     },
   });
+
+  const items = list.data?.items ?? [];
+  const activeIndex = detailId ? items.findIndex((item) => item.id === detailId) : -1;
+  const activeItem = activeIndex >= 0 ? items[activeIndex] : null;
+  const prevItem = activeIndex > 0 ? items[activeIndex - 1] : undefined;
+  const nextItem = activeIndex >= 0 && activeIndex < items.length - 1 ? items[activeIndex + 1] : undefined;
+
+  const openDetail = (id: string, trigger?: HTMLElement | null) => {
+    if (trigger) returnFocusRef.current = trigger;
+    setDetailId(id);
+  };
+
+  const closeDetail = () => {
+    setDetailId(null);
+    const target = returnFocusRef.current;
+    if (isDesktop && target) {
+      requestAnimationFrame(() => {
+        if (target.isConnected) target.focus();
+      });
+    }
+  };
 
   const hasFilters = FILTER_KEYS.some((key) => values[key]);
   const resetFilters = () => update({ validity: '', tutor_id: '', student_id: '', subject_id: '', search: '' });
@@ -122,31 +154,36 @@ export function AttendancePage() {
       id: 'actions',
       header: () => <span className="sr-only">Aksi</span>,
       meta: { stickyRight: true },
-      cell: ({ row }) => (
-        <div className="flex items-center gap-1.5">
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={<Eye aria-hidden className="size-4" />}
-            title="Detail sesi"
-            aria-label={`Detail sesi ${sessionLabel(row.original)}`}
-            onClick={() => setDetailId(row.original.id)}
-          >
-            Detail
-          </Button>
-          {row.original.validity === 'rejected' && (
+      cell: ({ row }) => {
+        const isActive = detailId === row.original.id;
+        return (
+          <div className="flex items-center gap-1.5">
             <Button
-              variant="danger-ghost"
-              size="icon-sm"
-              title="Hapus sesi"
-              aria-label={`Hapus sesi ${sessionLabel(row.original)}`}
-              onClick={() => setDeleting({ id: row.original.id, label: sessionLabel(row.original) })}
+              variant={isActive ? 'primary' : 'secondary'}
+              size="sm"
+              icon={<Eye aria-hidden className="size-4" />}
+              title="Detail sesi"
+              aria-label={`Detail sesi ${sessionLabel(row.original)}`}
+              aria-expanded={isActive}
+              aria-controls={isActive && isDesktop ? detailPanelId : undefined}
+              onClick={(event) => openDetail(row.original.id, event.currentTarget)}
             >
-              <Trash2 aria-hidden className="size-4" />
+              Detail
             </Button>
-          )}
-        </div>
-      ),
+            {row.original.validity === 'rejected' && (
+              <Button
+                variant="danger-ghost"
+                size="icon-sm"
+                title="Hapus sesi"
+                aria-label={`Hapus sesi ${sessionLabel(row.original)}`}
+                onClick={() => setDeleting({ id: row.original.id, label: sessionLabel(row.original) })}
+              >
+                <Trash2 aria-hidden className="size-4" />
+              </Button>
+            )}
+          </div>
+        );
+      },
     },
   ];
 
@@ -269,7 +306,13 @@ export function AttendancePage() {
 
       <AttendanceDetailDialog
         sessionId={detailId}
-        onClose={() => setDetailId(null)}
+        summary={activeItem}
+        panelId={isDesktop ? detailPanelId : undefined}
+        currentIndex={activeIndex >= 0 ? activeIndex : undefined}
+        totalCount={items.length}
+        onPrev={prevItem ? () => openDetail(prevItem.id) : undefined}
+        onNext={nextItem ? () => openDetail(nextItem.id) : undefined}
+        onClose={closeDetail}
         onEdit={(detail) => setForm({ session: detail })}
         onDelete={(detail) => setDeleting({ id: detail.id, label: sessionLabel(detail) })}
       />
