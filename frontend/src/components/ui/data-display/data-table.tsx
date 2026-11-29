@@ -49,6 +49,10 @@ interface DataTableProps<T> {
   footer?: ReactNode[];
   /** Kustomisasi tampilan kartu tiap baris khusus mobile (`< 640px`). Bila tidak diisi, memakai `CardList` bawaan. */
   renderMobileCard?: (row: T, index: number) => ReactNode;
+  /** Kustomisasi ringkasan/footer khusus mobile saat `renderMobileCard` aktif. */
+  renderMobileFooter?: () => ReactNode;
+  /** Kelas wadah tambahan untuk daftar kartu mobile kustom (mis. latar lembut di dalam panel disclosure). */
+  mobileContainerClassName?: string;
 }
 
 /** Deteksi apakah konten scroller masih bisa digeser ke kiri/kanan (untuk isyarat visual). */
@@ -111,6 +115,8 @@ export function DataTable<T>({
   isFetching = false,
   footer,
   renderMobileCard,
+  renderMobileFooter,
+  mobileContainerClassName,
 }: DataTableProps<T>) {
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table mengelola memoisasi sendiri.
   const table = useReactTable({ data, columns, getRowId, getCoreRowModel: getCoreRowModel(), manualPagination: true });
@@ -124,13 +130,16 @@ export function DataTable<T>({
       <FetchingBar active={isFetching} />
       <div className={cn('transition-opacity duration-200 motion-reduce:transition-none', isFetching && 'opacity-60')}>
         {isCustomMobile && renderMobileCard ? (
-          <AnimatedList
-            aria-label={caption}
-            className="gap-3"
-            items={table.getRowModel().rows}
-            getKey={(row) => row.id}
-            renderItem={(row, index) => renderMobileCard(row.original, index)}
-          />
+          <div className={mobileContainerClassName}>
+            <AnimatedList
+              aria-label={caption}
+              className="gap-3"
+              items={table.getRowModel().rows}
+              getKey={(row) => row.id}
+              renderItem={(row, index) => renderMobileCard(row.original, index)}
+            />
+            {renderMobileFooter?.()}
+          </div>
         ) : isMobile ? (
           <CardList table={table} caption={caption} footer={footer} />
         ) : (

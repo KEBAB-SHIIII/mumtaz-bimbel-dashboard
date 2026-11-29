@@ -21,6 +21,7 @@ import { usePeriodParam } from '../../../hooks/use-period-param';
 import { queryKeys } from '../../../lib/query-keys';
 import { useSearchState } from '../../../hooks/use-search-state';
 import { downloadInvoice, fetchAdminAttendanceOptions, fetchBilling } from '../api';
+import { BillingMobileCard, BillingMobileSummary } from './billing-mobile-card';
 
 /** Simpan blob sebagai file lewat tautan sementara (unduhan dipicu tombol, bukan navigasi). */
 function saveBlob(blob: Blob, fileName: string) {
@@ -113,6 +114,9 @@ function StudentInvoice({ student, period }: { student: BillingStudent; period: 
           data={student.lines}
           getRowId={(row) => row.session_id}
           footer={['', 'Total', '', '', '', `${student.sessions} sesi`, <span key="total" className="block text-right tabular-nums">{formatRupiah(student.total_amount)}</span>]}
+          mobileContainerClassName="bg-surface-muted/50 p-3"
+          renderMobileCard={(line, index) => <BillingMobileCard line={line} number={index + 1} />}
+          renderMobileFooter={() => <BillingMobileSummary sessions={student.sessions} totalAmount={student.total_amount} />}
         />
       </SessionDisclosure>
     </section>
