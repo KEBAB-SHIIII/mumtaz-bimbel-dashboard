@@ -216,7 +216,7 @@ export function AttendanceFields({
         <Input type="date" max={todayInBusinessTimeZone()} {...control('lesson_date', HINTS.lesson_date)} {...form.register('lesson_date')} />
       </FormField>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 items-start gap-3">
         <FormField id={id('start_time')} label="Jam mulai" required hint={HINTS.time} error={errors.start_time?.message}>
           <Input type="time" {...control('start_time', HINTS.time)} {...form.register('start_time')} />
         </FormField>
@@ -225,7 +225,7 @@ export function AttendanceFields({
         </FormField>
       </div>
 
-      <div className={cn('flex items-center gap-2 rounded-md bg-surface-muted px-3 py-2 text-sm', spanFull)} aria-live="polite">
+      <div className={cn('flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md bg-surface-muted px-3 py-2 text-sm', spanFull)} aria-live="polite">
         <span className="text-muted">Durasi les (otomatis):</span>
         <span className="font-medium text-text tabular-nums">
           {duration !== null ? formatDuration(duration) : startTime && endTime ? 'Jam selesai harus setelah jam mulai' : '—'}
@@ -234,9 +234,10 @@ export function AttendanceFields({
     </>
   );
 
+  const learningFieldSpan = grouped ? '' : spanFull;
   const learningRecordFields = (
     <>
-      <FormField id={id('learning_material')} label="Materi pembelajaran" required className={spanFull} error={errors.learning_material?.message}>
+      <FormField id={id('learning_material')} label="Materi pembelajaran" required className={learningFieldSpan} error={errors.learning_material?.message}>
         <Input
           placeholder="Contoh: Persamaan linear satu variabel & latihan soal cerita"
           {...control('learning_material')}
@@ -248,7 +249,7 @@ export function AttendanceFields({
         label="Catatan pembelajaran"
         required
         hint={learningNotesHint}
-        className={spanFull}
+        className={learningFieldSpan}
         error={errors.learning_notes?.message}
       >
         <Textarea
@@ -277,7 +278,7 @@ export function AttendanceFields({
           <legend className="w-full border-b border-border pb-2 text-sm font-semibold text-text">
             2. Materi & catatan belajar
           </legend>
-          <div className="grid grid-cols-1 gap-y-4 pt-1">
+          <div className="flex flex-col gap-4 pt-1">
             {learningRecordFields}
           </div>
         </fieldset>

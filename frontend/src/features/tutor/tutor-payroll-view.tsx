@@ -20,47 +20,47 @@ export function TutorPayrollView({ payroll }: { payroll: TutorPayrollResponse })
       <PayrollWarnings warnings={payroll.warnings} />
 
       <div className="@container">
-        <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-[1.45fr_1fr]">
+        <div className="grid grid-cols-1 gap-3 @2xl:grid-cols-[1.45fr_1fr] sm:gap-4">
           {/* Kartu Utama Kiri: <dl> valid dengan satu <div> pembungkus langsung label & nominal */}
-          <dl className="flex flex-col justify-between rounded-xl border border-primary/20 bg-primary-subtle/30 p-5 shadow-xs">
+          <dl className="flex flex-col justify-between rounded-xl border border-primary/20 bg-primary-subtle/30 p-4 shadow-xs sm:p-5">
             <div className="flex h-full flex-col justify-between">
               <dt className="flex items-center gap-2 text-sm font-medium text-text/90">
                 <Wallet aria-hidden className="size-4 shrink-0 text-primary" />
                 Pendapatan bersih bulan ini
               </dt>
-              <dd className="mt-3">
-                <span className="block text-3xl font-semibold tracking-tight text-text tabular-nums">
+              <dd className="mt-2 sm:mt-3">
+                <span className="block text-2xl font-semibold tracking-tight text-text tabular-nums sm:text-3xl">
                   <CountUp {...rupiahCount(payroll.net_amount)} />
                 </span>
-                <span className="mt-2 block text-meta text-muted">Setelah potongan admin</span>
+                <span className="mt-1.5 block text-meta text-muted sm:mt-2">Setelah potongan admin</span>
               </dd>
             </div>
           </dl>
 
           {/* Kartu Kanan: Komposisi Sesi (<dl> valid untuk 2 metrik + bar rasio proporsi di luar <dl>) */}
-          <div className="flex flex-col justify-between rounded-xl border border-border bg-surface p-5 shadow-xs">
-            <dl className="grid grid-cols-2 gap-4">
+          <div className="flex flex-col justify-between rounded-xl border border-border bg-surface p-4 shadow-xs sm:p-5">
+            <dl className="grid grid-cols-2 gap-3 sm:gap-4">
               <div className="min-w-0">
-                <dt className="flex items-center gap-1.5 text-meta font-medium text-muted">
-                  <CalendarCheck aria-hidden className="size-3.5 shrink-0 text-success" />
-                  <span className="truncate">Sesi valid (dihitung)</span>
+                <dt className="flex items-start gap-1.5 text-meta font-medium leading-snug text-muted sm:items-center">
+                  <CalendarCheck aria-hidden className="hidden size-3.5 shrink-0 text-success sm:block" />
+                  <span className="break-words">Sesi valid (dihitung)</span>
                 </dt>
-                <dd className="mt-1.5 text-2xl font-semibold text-text tabular-nums">
+                <dd className="mt-1.5 text-xl font-semibold text-text tabular-nums sm:text-2xl">
                   <CountUp value={payroll.counted_sessions} />
                 </dd>
               </div>
-              <div className="min-w-0 border-s border-border ps-4">
-                <dt className="flex items-center gap-1.5 text-meta font-medium text-muted">
-                  <CalendarClock aria-hidden className="size-3.5 shrink-0 text-muted" />
-                  <span className="truncate">Sesi belum dihitung</span>
+              <div className="min-w-0 border-s border-border ps-3 sm:ps-4">
+                <dt className="flex items-start gap-1.5 text-meta font-medium leading-snug text-muted sm:items-center">
+                  <CalendarClock aria-hidden className="hidden size-3.5 shrink-0 text-muted sm:block" />
+                  <span className="break-words">Sesi belum dihitung</span>
                 </dt>
-                <dd className="mt-1.5 text-2xl font-semibold text-text tabular-nums">
+                <dd className="mt-1.5 text-xl font-semibold text-text tabular-nums sm:text-2xl">
                   <CountUp value={payroll.not_counted_sessions} />
                 </dd>
               </div>
             </dl>
 
-            <div className="mt-4 border-t border-border pt-3">
+            <div className="mt-3.5 border-t border-border pt-3 sm:mt-4">
               <div className="flex items-center justify-between gap-2 text-meta text-muted tabular-nums">
                 <span>
                   {totalSessions > 0

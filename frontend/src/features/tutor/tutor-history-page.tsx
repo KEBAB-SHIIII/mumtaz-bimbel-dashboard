@@ -45,11 +45,12 @@ export function TutorHistoryPage() {
       id: 'date',
       header: 'Tanggal les',
       cell: ({ row }) => (
-        <div className="whitespace-nowrap">
-          <time dateTime={row.original.lesson_date} className="block font-medium text-text tabular-nums">
+        <div className="flex flex-wrap items-baseline gap-x-1.5 whitespace-nowrap sm:block">
+          <time dateTime={row.original.lesson_date} className="font-medium text-text tabular-nums sm:block">
             {formatShortDate(row.original.lesson_date)}
           </time>
-          <span className="block text-meta text-muted">{formatRelativeLessonDate(row.original.lesson_date, now)}</span>
+          <span aria-hidden className="text-meta text-muted sm:hidden">·</span>
+          <span className="text-meta text-muted sm:block">{formatRelativeLessonDate(row.original.lesson_date, now)}</span>
         </div>
       ),
     },
@@ -58,7 +59,7 @@ export function TutorHistoryPage() {
     { accessorKey: 'subject_name', header: 'Mata pelajaran' },
     { id: 'duration', header: 'Durasi', cell: ({ row }) => <span className="whitespace-nowrap tabular-nums">{formatDuration(row.original.duration_minutes)}</span> },
     { id: 'validity', header: 'Validitas data', cell: ({ row }) => <ValidityBadge validity={row.original.validity} /> },
-    { id: 'material', header: 'Materi', meta: { grow: true }, cell: ({ row }) => <p className="line-clamp-2 max-w-xs min-w-48">{row.original.learning_material}</p> },
+    { id: 'material', header: 'Materi', meta: { grow: true }, cell: ({ row }) => <p className="line-clamp-2 sm:max-w-xs sm:min-w-48">{row.original.learning_material}</p> },
     {
       id: 'actions',
       meta: { stickyRight: true },
@@ -94,17 +95,18 @@ export function TutorHistoryPage() {
         <search
           role="search"
           aria-label="Filter riwayat mengajar"
-          className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface-muted/40 px-4 py-3 sm:px-5"
+          className="flex flex-col gap-2.5 border-b border-border bg-surface-muted/40 p-3.5 sm:px-5 sm:py-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-3"
         >
-          <div className="flex flex-wrap items-center gap-2.5">
-            <PeriodSelector value={period} onChange={setPeriod} hideLabel />
-            <div role="group" aria-label="Filter sesi" className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2.5">
+            <PeriodSelector value={period} onChange={setPeriod} hideLabel fullWidthOnMobile />
+            <div role="group" aria-label="Filter sesi" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
               <FilterSelect
                 label="Status"
                 allLabel="Semua status"
                 value={values.status}
                 onChange={(next) => update({ status: next })}
                 options={sessionStatusSchema.options.map((option) => ({ value: option, label: SESSION_STATUS_LABELS[option] }))}
+                className="w-full justify-between sm:w-auto sm:justify-start"
               />
               <FilterSelect
                 label="Siswa"
@@ -112,12 +114,13 @@ export function TutorHistoryPage() {
                 value={values.student_id}
                 onChange={(next) => update({ student_id: next })}
                 options={studentOptions.map(([id, name]) => ({ value: id, label: name }))}
+                className="w-full justify-between sm:w-auto sm:justify-start"
               />
               {hasFilters && (
                 <button
                   type="button"
                   onClick={() => update({ status: '', student_id: '' })}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-primary transition-colors duration-150 animate-pop-in hover:bg-primary-subtle pointer-coarse:h-11 motion-reduce:animate-none motion-reduce:transition-none"
+                  className="col-span-2 inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-primary/25 bg-primary-subtle/50 px-3 py-1.5 text-sm font-medium text-primary transition-colors duration-150 animate-pop-in hover:bg-primary-subtle sm:col-span-1 sm:min-h-8 sm:rounded-full sm:border-0 sm:bg-transparent sm:px-2.5 pointer-coarse:min-h-11 motion-reduce:animate-none motion-reduce:transition-none"
                 >
                   <RotateCcw aria-hidden className="size-3.5" />
                   Reset filter
@@ -128,7 +131,7 @@ export function TutorHistoryPage() {
 
           <Link
             to="/tutor/absensi"
-            className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-3.5 text-sm font-medium whitespace-nowrap text-primary-foreground shadow-xs transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring pointer-coarse:h-11 motion-reduce:transition-none"
+            className="inline-flex min-h-9 w-full shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-3.5 py-2 text-sm font-medium whitespace-nowrap text-primary-foreground shadow-xs transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring sm:w-auto pointer-coarse:min-h-11 motion-reduce:transition-none"
           >
             <NotebookPen aria-hidden className="size-4" />
             Isi absensi
@@ -166,7 +169,7 @@ export function TutorHistoryPage() {
                         action={
                           <Link
                             to="/tutor/absensi"
-                            className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3.5 text-sm font-medium text-primary-foreground shadow-xs transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring pointer-coarse:h-11 motion-reduce:transition-none"
+                            className="inline-flex min-h-9 items-center gap-2 rounded-md bg-primary px-3.5 py-2 text-sm font-medium text-primary-foreground shadow-xs transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring pointer-coarse:min-h-11 motion-reduce:transition-none"
                           >
                             Isi Form Absensi
                           </Link>

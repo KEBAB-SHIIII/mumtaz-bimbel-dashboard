@@ -12,7 +12,18 @@ import { useCurrentUser } from '../../../features/auth/session';
  * ("Oktober 2026") di panel Listbox beranimasi — konsisten di semua browser, berbeda dengan
  * `type="month"` yang mengikuti bahasa browser dan tidak didukung Safari desktop.
  */
-export function PeriodSelector({ value, onChange, hideLabel = false }: { value: string; onChange: (period: string) => void; hideLabel?: boolean }) {
+export function PeriodSelector({
+  value,
+  onChange,
+  hideLabel = false,
+  fullWidthOnMobile = false,
+}: {
+  value: string;
+  onChange: (period: string) => void;
+  hideLabel?: boolean;
+  /** Bila `true`, kontrol melebar penuh pada `< sm` agar sejajar simetris dengan tombol aksi mobile. */
+  fullWidthOnMobile?: boolean;
+}) {
   const stepClass =
     'disabled:opacity-40 disabled:cursor-not-allowed grid w-9 shrink-0 place-items-center text-muted transition-[background-color,color] duration-150 hover:bg-surface-muted hover:text-text active:bg-surface-muted pointer-coarse:w-11 focus-visible:-outline-offset-2 motion-reduce:transition-none';
   const user = useCurrentUser();
@@ -27,10 +38,15 @@ export function PeriodSelector({ value, onChange, hideLabel = false }: { value: 
   const previous = options.find((period) => period < value);
   const next = options.filter((period) => period > value).at(-1);
   return (
-    <Field className="flex flex-col gap-1.5">
+    <Field className={cn('flex flex-col gap-1.5', fullWidthOnMobile && 'w-full sm:w-auto')}>
       <Label className={cn('text-sm font-medium text-text', hideLabel && 'sr-only')}>Periode</Label>
       {/* Satu kontrol tersegmentasi (Ref 2): ‹ bulan › dengan batas bersama. */}
-      <div className="flex h-9 w-fit items-stretch overflow-hidden rounded-md border border-border-strong bg-surface shadow-xs pointer-coarse:h-[2.875rem]">
+      <div
+        className={cn(
+          'flex h-9 items-stretch overflow-hidden rounded-md border border-border-strong bg-surface shadow-xs pointer-coarse:h-[2.875rem]',
+          fullWidthOnMobile ? 'w-full sm:w-fit' : 'w-fit',
+        )}
+      >
         <button type="button" aria-label="Bulan sebelumnya" className={stepClass} disabled={!previous} onClick={() => previous && onChange(previous)}>
           <ChevronLeft aria-hidden className="size-4" />
         </button>
@@ -40,7 +56,12 @@ export function PeriodSelector({ value, onChange, hideLabel = false }: { value: 
             if (periodSchema.safeParse(next).success) onChange(next);
           }}
         >
-          <ListboxButton className="group flex w-32 items-center justify-center gap-2 border-x border-border px-2.5 text-sm font-medium whitespace-nowrap text-text tabular-nums transition-colors duration-150 hover:bg-surface-muted focus-visible:-outline-offset-2 data-open:bg-surface-muted sm:w-40 sm:justify-between sm:px-3 motion-reduce:transition-none">
+          <ListboxButton
+            className={cn(
+              'group flex items-center justify-center gap-2 border-x border-border px-2.5 text-sm font-medium whitespace-nowrap text-text tabular-nums transition-colors duration-150 hover:bg-surface-muted focus-visible:-outline-offset-2 data-open:bg-surface-muted sm:w-40 sm:flex-none sm:justify-between sm:px-3 motion-reduce:transition-none',
+              fullWidthOnMobile ? 'min-w-0 flex-1' : 'w-32',
+            )}
+          >
             <span key={value} className="animate-pop-in motion-reduce:animate-none">{formatPeriod(value)}</span>
             <ChevronDown aria-hidden className="size-3.5 shrink-0 text-muted max-sm:hidden transition-transform duration-200 group-data-open:rotate-180 motion-reduce:transition-none" />
           </ListboxButton>

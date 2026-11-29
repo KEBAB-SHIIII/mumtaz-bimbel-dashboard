@@ -11,15 +11,15 @@ import { TutorPayrollView } from './tutor-payroll-view';
 
 function TutorPayrollSkeleton() {
   return (
-    <SkeletonRegion label="Memuat data honor…" className="flex flex-col gap-4">
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.45fr_1fr]">
-        <div className="rounded-xl border border-border bg-surface p-5 shadow-xs">
+    <SkeletonRegion label="Memuat data honor…" className="@container flex flex-col gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 gap-3 @2xl:grid-cols-[1.45fr_1fr] sm:gap-4">
+        <div className="rounded-xl border border-border bg-surface p-4 shadow-xs sm:p-5">
           <Skeleton className="h-3.5 w-40" />
-          <Skeleton className="mt-3 h-9 w-44" />
-          <Skeleton className="mt-3 h-3 w-36" />
+          <Skeleton className="mt-2.5 h-8 w-44 sm:mt-3 sm:h-9" />
+          <Skeleton className="mt-2.5 h-3 w-36 sm:mt-3" />
         </div>
-        <div className="rounded-xl border border-border bg-surface p-5 shadow-xs">
-          <div className="grid grid-cols-2 gap-4">
+        <div className="rounded-xl border border-border bg-surface p-4 shadow-xs sm:p-5">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
             <div>
               <Skeleton className="h-3.5 w-24" />
               <Skeleton className="mt-2 h-7 w-12" />
@@ -29,7 +29,7 @@ function TutorPayrollSkeleton() {
               <Skeleton className="mt-2 h-7 w-12" />
             </div>
           </div>
-          <Skeleton className="mt-5 h-1.5 w-full" />
+          <Skeleton className="mt-4 h-1.5 w-full sm:mt-5" />
         </div>
       </div>
       <div className="rounded-lg border border-border bg-surface shadow-sm">
@@ -48,7 +48,11 @@ export function TutorPayrollPage() {
       <PageHeader
         title="Honor Saya"
         description={`Pendapatan bersih ${formatPeriod(period)} dari sesi yang valid, setelah potongan admin.`}
-        actions={<PeriodSelector value={period} onChange={setPeriod} hideLabel />}
+        actions={
+          <div className="w-full sm:w-auto">
+            <PeriodSelector value={period} onChange={setPeriod} hideLabel fullWidthOnMobile />
+          </div>
+        }
       />
       <QueryView query={payroll} skeleton={<TutorPayrollSkeleton />}>
         {(data) => <TutorPayrollView payroll={data} />}

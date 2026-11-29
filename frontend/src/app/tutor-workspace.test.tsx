@@ -104,7 +104,7 @@ describe('Tutor: Dashboard (Calm Editorial Workspace)', () => {
     vi.unstubAllGlobals();
   });
 
-  it('baris Sesi terbaru interaktif, CTA memakai token kontras valid, dan kartu metrik memiliki focus-visible valid', async () => {
+  it('baris Sesi terbaru interaktif, CTA & metrik mobile-friendly, dan markup tombol phrasing valid', async () => {
     mockDesktopViewport(true);
     useFakeBackend();
     renderApp('/login');
@@ -116,12 +116,20 @@ describe('Tutor: Dashboard (Calm Editorial Workspace)', () => {
     const cta = screen.getByRole('link', { name: 'Isi absensi' });
     expect(cta).toBeInTheDocument();
     expect(cta.className).toContain('text-primary-foreground');
+    expect(cta.className).toContain('w-full');
+    expect(cta.className).toContain('min-h-9');
     expect(cta.className).not.toContain('text-primary-ink');
     expect(cta.className).not.toContain('bg-primary-hover');
 
     const metricLink = screen.getByRole('link', { name: 'Pendapatan bersih' });
     expect(metricLink.className).not.toContain('after:focus-visible:');
     expect(metricLink.closest('div')?.className ?? '').toContain('has-[:focus-visible]:outline-2');
+
+    // Baris 3 status sejajar ringkas di mobile tanpa CSS order terbalik (source order DOM utuh).
+    const approvedLink = screen.getByRole('link', { name: 'Disetujui' });
+    const statusDl = approvedLink.closest('dl');
+    expect(statusDl?.className ?? '').toContain('grid-cols-3');
+    expect(approvedLink.closest('div')?.className ?? '').not.toContain('flex-col-reverse');
 
     const recentSection = (await screen.findByRole('heading', { name: 'Sesi terbaru' })).closest('section') as HTMLElement;
     const rows = await within(recentSection).findAllByRole('listitem');
@@ -130,6 +138,8 @@ describe('Tutor: Dashboard (Calm Editorial Workspace)', () => {
     const firstRow = rows[0];
     if (!firstRow) throw new Error('Expected at least one recent session row');
     const firstButton = within(firstRow).getByRole('button');
+    // HTML5 phrasing content: tidak ada <div> atau <p> di dalam <button>.
+    expect(firstButton.querySelector('div, p')).toBeNull();
     await user.click(firstButton);
 
     const panel = await screen.findByRole('complementary', { name: 'Detail sesi' });
@@ -158,17 +168,20 @@ describe('Tutor: Riwayat Mengajar (toolbar <search> & auto-close panel)', () => 
     vi.unstubAllGlobals();
   });
 
-  it('memakai landmark <search> terpadu, menutup panel saat periode berganti, dan tidak ghost-reopen saat kembali', async () => {
+  it('memakai landmark <search> terpadu dengan filter 2-kolom mobile, menutup panel saat periode berganti, dan tidak ghost-reopen saat kembali', async () => {
     mockDesktopViewport(true);
     useFakeBackend();
     const user = await openHistory('farhan', '2026-10');
 
     const searchBar = screen.getByRole('search', { name: 'Filter riwayat mengajar' });
     expect(within(searchBar).getByLabelText('Periode')).toBeInTheDocument();
-    expect(within(searchBar).getByRole('button', { name: /^Status/ })).toBeInTheDocument();
-    expect(within(searchBar).getByRole('button', { name: /^Siswa/ })).toBeInTheDocument();
+    const filterGroup = within(searchBar).getByRole('group', { name: 'Filter sesi' });
+    expect(filterGroup.className).toContain('grid-cols-2');
+    expect(within(filterGroup).getByRole('button', { name: /^Status/ })).toBeInTheDocument();
+    expect(within(filterGroup).getByRole('button', { name: /^Siswa/ })).toBeInTheDocument();
     const cta = within(searchBar).getByRole('link', { name: 'Isi absensi' });
     expect(cta.className).toContain('text-primary-foreground');
+    expect(cta.className).toContain('w-full');
     expect(cta.className).not.toContain('text-primary-ink');
 
     const trigger = await screen.findByRole('button', { name: 'Detail sesi Aisyah 1 Oktober 2026' });
@@ -220,7 +233,7 @@ describe('Tutor: Riwayat Mengajar (toolbar <search> & auto-close panel)', () => 
 });
 
 describe('Tutor: Form Absensi (sectioned form & panduan statis)', () => {
-  it('menampilkan 2 grup fieldset berlabel dan kartu Panduan singkat 3 poin', async () => {
+  it('menampilkan 2 grup fieldset berlabel, tombol submit mobile full-width tanpa sticky overlap, dan kartu Panduan singkat 3 poin', async () => {
     useFakeBackend();
     await openAt('/tutor/absensi', 'farhan', tutorPassword);
 
@@ -230,13 +243,17 @@ describe('Tutor: Form Absensi (sectioned form & panduan statis)', () => {
     expect(await screen.findByRole('group', { name: '1. Siswa & jadwal' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: '2. Materi & catatan belajar' })).toBeInTheDocument();
 
+    const submitButton = screen.getByRole('button', { name: 'Kirim absensi' });
+    expect(submitButton.className).toContain('w-full');
+    expect(submitButton.parentElement?.className ?? '').not.toContain('sticky');
+
     const guide = screen.getByRole('complementary', { name: 'Panduan singkat' });
     expect(within(guide).getAllByRole('listitem')).toHaveLength(3);
   });
 });
 
 describe('Tutor: Honor Saya & Profil (Calm Editorial Workspace)', () => {
-  it('Honor Saya menampilkan struktur <dl> valid dan rasio sesi valid tanpa bocoran tarif kotor atau klaim pembayaran', async () => {
+  it('Honor Saya menampilkan struktur <dl> valid tanpa truncate terpotong dan tanpa bocoran tarif kotor atau klaim pembayaran', async () => {
     useFakeBackend();
     await openAt('/tutor/honor?period=2026-10', 'noreen', tutorPassword);
     await screen.findByRole('heading', { name: 'Honor Saya', level: 1 });
@@ -244,8 +261,10 @@ describe('Tutor: Honor Saya & Profil (Calm Editorial Workspace)', () => {
     const netLabel = await screen.findByText('Pendapatan bersih bulan ini');
     expect(netLabel.closest('div')).toHaveTextContent(/Rp\s?70\.000/);
 
-    // Setiap <dt> berada langsung di bawah <dl> atau <div> anak langsung <dl>, dan teks rasio berada di luar <dl>.
-    const validSessionsDt = screen.getByText('Sesi valid (dihitung)').closest('dt');
+    // Setiap <dt> berada langsung di bawah <dl> atau <div> anak langsung <dl>, tidak terpotong truncate, dan teks rasio di luar <dl>.
+    const validLabel = screen.getByText('Sesi valid (dihitung)');
+    expect(validLabel.className).not.toContain('truncate');
+    const validSessionsDt = validLabel.closest('dt');
     const rightDl = validSessionsDt?.closest('dl');
     expect(rightDl).toBeTruthy();
     expect(validSessionsDt?.parentElement?.parentElement).toBe(rightDl);
@@ -268,7 +287,7 @@ describe('Tutor: Honor Saya & Profil (Calm Editorial Workspace)', () => {
     expect(screen.queryByText(/sudah dibayar|lunas/i)).not.toBeInTheDocument();
   });
 
-  it('Profil Tutor menampilkan kartu identitas berimbang di samping form Ganti password', async () => {
+  it('Profil Tutor menampilkan kartu identitas ringkas mobile + form Ganti password dengan submit full-width di HP', async () => {
     useFakeBackend();
     await openAt('/tutor/profil', 'farhan', tutorPassword);
     await screen.findByRole('heading', { name: 'Profil', level: 1 });
@@ -276,7 +295,9 @@ describe('Tutor: Honor Saya & Profil (Calm Editorial Workspace)', () => {
     const accountCard = (await screen.findByRole('heading', { name: 'Data akun' })).closest('section') as HTMLElement;
     expect(within(accountCard).getByText('Farhan')).toBeInTheDocument();
     expect(within(accountCard).getByText('Tutor')).toBeInTheDocument();
+    expect(within(accountCard).getByText('Username').closest('dl')?.className ?? '').toContain('grid-cols-2');
     expect(within(accountCard).getByText(/Perubahan data akun dilakukan oleh Admin/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Ganti password' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Simpan password' }).className).toContain('w-full');
   });
 });

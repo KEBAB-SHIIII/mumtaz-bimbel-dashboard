@@ -39,18 +39,18 @@ const CHECKLIST_ITEMS = [
   },
 ] as const;
 
-/** Panduan statis di kolom kanan desktop untuk membantu mencegah revisi tanpa state tambahan. */
+/** Panduan statis di kolom kanan desktop (atau ringkas di bawah form pada mobile) untuk membantu mencegah revisi. */
 function AttendanceGuideCard() {
   const titleId = useId();
   return (
-    <aside aria-labelledby={titleId} className="rounded-xl border border-border bg-surface p-5 shadow-xs lg:sticky lg:top-20">
-      <div className="flex items-center gap-2 border-b border-border pb-3">
+    <aside aria-labelledby={titleId} className="rounded-xl border border-border bg-surface p-4 shadow-xs sm:p-5 lg:sticky lg:top-20">
+      <div className="flex items-center gap-2 border-b border-border pb-2.5 sm:pb-3">
         <BookOpenCheck aria-hidden className="size-4 shrink-0 text-primary" />
-        <h2 id={titleId} className="text-sm font-semibold text-text">
+        <h2 id={titleId} className="text-sm font-semibold text-balance text-text">
           Panduan singkat
         </h2>
       </div>
-      <ol className="mt-4 space-y-3.5 text-sm">
+      <ol className="mt-3 space-y-2.5 text-sm sm:mt-4 sm:space-y-3.5">
         {CHECKLIST_ITEMS.map((item, index) => (
           <li key={item.title} className="flex items-start gap-2.5">
             <span
@@ -133,14 +133,14 @@ export function AttendanceFormPage() {
         <LoadingSwitch
           loading
           skeleton={
-            <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_20rem]">
+            <div className="grid grid-cols-1 items-start gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_20rem]">
               <Card className="p-4 sm:p-6">
                 <SkeletonForm fields={6} />
               </Card>
-              <div className="rounded-xl border border-border bg-surface p-5 shadow-xs">
+              <div className="rounded-xl border border-border bg-surface p-4 shadow-xs sm:p-5">
                 <Skeleton className="h-4 w-32" />
-                <Skeleton className="mt-4 h-12 w-full" />
-                <Skeleton className="mt-3 h-12 w-full" />
+                <Skeleton className="mt-3 h-12 w-full sm:mt-4" />
+                <Skeleton className="mt-2.5 h-12 w-full sm:mt-3" />
               </div>
             </div>
           }
@@ -163,9 +163,9 @@ export function AttendanceFormPage() {
           />
         </Card>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="grid grid-cols-1 items-start gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_20rem]">
           <Card className="min-w-0">
-            <form noValidate className="flex flex-col gap-6 p-4 sm:p-6" onSubmit={(event) => void onSubmit(event)}>
+            <form noValidate className="flex flex-col gap-5 p-4 sm:gap-6 sm:p-6" onSubmit={(event) => void onSubmit(event)}>
               {mutation.isError && !hasFieldErrors(mutation.error, ATTENDANCE_SERVER_FIELDS) && (
                 <InlineAlert tone="danger" title="Absensi belum tersimpan">
                   {toApiError(mutation.error).message}
@@ -180,13 +180,13 @@ export function AttendanceFormPage() {
                 grouped
               />
 
-              {/* HP: tombol kirim menempel di bawah layar (di atas safe area) agar selalu terjangkau ibu jari. */}
-              <div className="-mx-4 -mb-4 flex justify-end border-t border-border bg-surface/95 px-4 py-3 backdrop-blur-sm max-sm:sticky max-sm:bottom-0 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:mx-0 sm:mb-0 sm:bg-transparent sm:px-0 sm:pt-4 sm:pb-0">
+              {/* Footer submit bersih di akhir form (penuh lebar di HP, tanpa bar sticky yang menutupi input fokus/keyboard virtual). */}
+              <div className="flex justify-end border-t border-border pt-4">
                 <Button
                   type="submit"
                   loading={mutation.isPending}
                   icon={<Send aria-hidden className="size-4" />}
-                  className="max-sm:w-full"
+                  className="w-full sm:w-auto"
                 >
                   Kirim absensi
                 </Button>
