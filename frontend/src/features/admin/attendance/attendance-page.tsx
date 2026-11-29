@@ -12,7 +12,7 @@ import { ValidityBadge, VALIDITY_LABELS } from '../../../components/ui/data-disp
 import { Button } from '../../../components/ui/actions/button';
 import { DataTable, rowNumber } from '../../../components/ui/data-display/data-table';
 import { ConfirmDialog } from '../../../components/ui/overlay/dialog';
-import { useIsDesktop } from '../../../components/ui/overlay/side-panel';
+import { useCanDockWidePanel } from '../../../components/ui/overlay/side-panel';
 import { EmptyState, ErrorState, InlineAlert, NoResultsState } from '../../../components/ui/feedback/states';
 import { Card, PageHeader } from '../../../components/ui/surfaces/layout-primitives';
 import { FilterSelect } from '../../../components/ui/forms/filter-select';
@@ -39,7 +39,7 @@ const TABLE_HEADERS = ['No', 'Tanggal & jam', 'Nama tutor', 'Nama murid', 'Mata 
 export function AttendancePage() {
   const queryClient = useQueryClient();
   const notify = useNotification();
-  const isDesktop = useIsDesktop();
+  const canDock = useCanDockWidePanel();
   const detailPanelId = useId();
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const [period, setPeriod] = usePeriodParam();
@@ -94,6 +94,10 @@ export function AttendancePage() {
   const prevItem = activeIndex > 0 ? items[activeIndex - 1] : undefined;
   const nextItem = activeIndex >= 0 && activeIndex < items.length - 1 ? items[activeIndex + 1] : undefined;
 
+  /** Di desktop 1280–1535px saat panel detail terbuka berdampingan, kolom sekunder yang sudah tampil di panel detail diringkas agar tabel utama pas tanpa terpotong. */
+  const isDockedOpen = canDock && detailId !== null;
+  const compactSecondaryCol = isDockedOpen ? 'hidden 2xl:table-cell' : undefined;
+
   const openDetail = (id: string, trigger?: HTMLElement | null) => {
     if (trigger) returnFocusRef.current = trigger;
     setDetailId(id);
@@ -102,7 +106,7 @@ export function AttendancePage() {
   const closeDetail = () => {
     setDetailId(null);
     const target = returnFocusRef.current;
-    if (isDesktop && target) {
+    if (canDock && target) {
       requestAnimationFrame(() => {
         if (target.isConnected) target.focus();
       });
@@ -114,24 +118,24 @@ export function AttendancePage() {
   const sessionLabel = (row: { student_name: string; lesson_date: string }) => `${row.student_name} ${formatLessonDate(row.lesson_date)}`;
 
   const columns: ColumnDef<AdminAttendanceListItem, unknown>[] = [
-    { id: 'no', header: 'No', cell: ({ row }) => rowNumber(row.index, page, PAGE_SIZE) },
+    { id: 'no', header: 'No', cell: ({ row }) => <span className="tabular-nums">{rowNumber(row.index, page, PAGE_SIZE)}</span> },
     {
       id: 'lesson_date',
       header: 'Tanggal & jam',
       cell: ({ row }) => (
         <div className="flex flex-wrap items-baseline gap-x-1.5 sm:block">
           <p className="whitespace-nowrap">{formatShortDate(row.original.lesson_date)}</p>
-          <p className="text-meta text-muted tabular-nums">{formatLessonTime(row.original.start_time, row.original.end_time)}</p>
+          <p className="whitespace-nowrap text-meta text-muted tabular-nums">{formatLessonTime(row.original.start_time, row.original.end_time)}</p>
         </div>
       ),
     },
-    { accessorKey: 'tutor_name', header: 'Nama tutor' },
+    { accessorKey: 'tutor_name', header: 'Nama tutor', cell: ({ row }) => <span className="whitespace-nowrap">{row.original.tutor_name}</span> },
     {
       id: 'student',
       header: 'Nama murid',
       meta: { cardTitle: true },
       cell: ({ row }) => (
-        <div className="min-w-0 sm:max-w-52">
+        <div className="min-w-0 sm:max-w-44">
           <p className="truncate font-medium text-text sm:font-normal" title={row.original.student_name}>{row.original.student_name}</p>
           <p className="truncate text-meta text-muted" title={`${row.original.grade} · ${row.original.school_name}`}>
             {row.original.grade} · {row.original.school_name}
@@ -139,15 +143,30 @@ export function AttendancePage() {
         </div>
       ),
     },
-    { accessorKey: 'subject_name', header: 'Mata pelajaran' },
-    { id: 'duration', header: 'Durasi', cell: ({ row }) => <span className="whitespace-nowrap tabular-nums">{formatDuration(row.original.duration_minutes)}</span> },
+    {
+      accessorKey: 'subject_name',
+      header: 'Mata pelajaran',
+      meta: { headerClassName: compactSecondaryCol, cellClassName: compactSecondaryCol },
+      cell: ({ row }) => (
+        <p className="line-clamp-2 max-w-44" title={row.original.subject_name}>
+          {row.original.subject_name}
+        </p>
+      ),
+    },
+    {
+      id: 'duration',
+      header: 'Durasi',
+      meta: { headerClassName: compactSecondaryCol, cellClassName: compactSecondaryCol },
+      cell: ({ row }) => <span className="whitespace-nowrap tabular-nums">{formatDuration(row.original.duration_minutes)}</span>,
+    },
     { id: 'validity', header: 'Validitas data', cell: ({ row }) => <ValidityBadge validity={row.original.validity} /> },
     {
       id: 'findings',
       header: 'Temuan',
+      meta: { headerClassName: compactSecondaryCol, cellClassName: compactSecondaryCol },
       cell: ({ row }) => {
         const labels = [...new Set(row.original.findings.filter((f) => f.review_status !== 'superseded').map((f) => FINDING_LABEL[f.finding_type]))];
-        return labels.length === 0 ? <span className="text-meta text-muted">—</span> : <p className="text-meta text-text sm:max-w-48 sm:min-w-32">{labels.join(', ')}</p>;
+        return labels.length === 0 ? <span className="text-meta text-muted">—</span> : <p className="line-clamp-2 text-meta text-text sm:max-w-44">{labels.join(', ')}</p>;
       },
     },
     {
@@ -157,7 +176,7 @@ export function AttendancePage() {
       cell: ({ row }) => {
         const isActive = detailId === row.original.id;
         return (
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center justify-end gap-1.5">
             <Button
               variant={isActive ? 'primary' : 'secondary'}
               size="sm"
@@ -165,7 +184,7 @@ export function AttendancePage() {
               title="Detail sesi"
               aria-label={`Detail sesi ${sessionLabel(row.original)}`}
               aria-expanded={isActive}
-              aria-controls={isActive && isDesktop ? detailPanelId : undefined}
+              aria-controls={isActive && canDock ? detailPanelId : undefined}
               onClick={(event) => openDetail(row.original.id, event.currentTarget)}
             >
               Detail
@@ -198,40 +217,44 @@ export function AttendancePage() {
         totalSessions={!hasFilters && list.data && exporter.dialog?.period === period ? list.data.total : undefined}
       />
 
-      {/* Toolbar terpadu: rapi bertingkat di mobile (search → periode → 2x2 filter → aksi), ringkas sejajar di desktop. */}
+      {/* Toolbar adaptif berbasis @container: tidak pernah bertabrakan baik di mobile, tablet, maupun desktop saat panel detail terbuka. */}
       <div
         role="search"
         aria-label="Filter data absensi"
-        className="flex flex-col gap-2.5 rounded-xl border border-border bg-surface p-3 shadow-xs sm:gap-3 sm:p-4"
+        className="@container flex flex-col gap-2.5 rounded-xl border border-border bg-surface p-3 shadow-xs sm:gap-3 sm:p-4"
       >
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2.5">
-          <div className="w-full sm:min-w-48 sm:flex-1 lg:max-w-sm">
+        <div className="flex flex-col gap-2.5 @3xl:flex-row @3xl:items-center">
+          <div className="min-w-0 flex-1">
             <label htmlFor="filter-search" className="sr-only">Cari sesi</label>
             <SearchInput
               id="filter-search"
               value={values.search}
               onChange={(search) => update({ search })}
               placeholder="Cari tutor, siswa, mapel, materi"
-              className="w-full"
+              className="w-full sm:w-full"
             />
           </div>
-          <PeriodSelector value={period} onChange={setPeriod} hideLabel fullWidthOnMobile />
-          <div className="grid grid-cols-2 gap-2 sm:ms-auto sm:flex sm:shrink-0 sm:items-center">
-            <SheetsExportButton exporter={exporter} period={period} className="w-full sm:w-auto" />
-            <Button icon={<Plus aria-hidden className="size-4" />} onClick={() => setForm({ session: null })} className="w-full sm:w-auto">
-              Tambah sesi
-            </Button>
+          <div className="flex flex-col gap-2 @lg:flex-row @lg:items-center @lg:justify-between @3xl:shrink-0 @3xl:gap-2.5">
+            <div className="w-full shrink-0 @lg:w-auto">
+              <PeriodSelector value={period} onChange={setPeriod} hideLabel fullWidthOnMobile />
+            </div>
+            <div className="grid grid-cols-2 gap-2 @lg:flex @lg:shrink-0 @lg:items-center">
+              <SheetsExportButton exporter={exporter} period={period} className="w-full @lg:w-auto" />
+              <Button icon={<Plus aria-hidden className="size-4" />} onClick={() => setForm({ session: null })} className="w-full @lg:w-auto">
+                Tambah sesi
+              </Button>
+            </div>
           </div>
         </div>
-        <div role="group" aria-label="Filter sesi" className="grid grid-cols-2 gap-2 border-t border-border/70 pt-2.5 sm:flex sm:flex-wrap sm:items-center sm:pt-3">
-          <SlidersHorizontal aria-hidden className="me-0.5 hidden size-4 shrink-0 text-muted sm:block" />
+        <div role="group" aria-label="Filter sesi" className="grid grid-cols-2 gap-2 border-t border-border/70 pt-2.5 @lg:flex @lg:flex-wrap @lg:items-center sm:pt-3">
+          <SlidersHorizontal aria-hidden className="me-0.5 hidden size-4 shrink-0 text-muted @lg:block" />
           <FilterSelect
             label="Validitas"
             allLabel="Semua validitas"
             value={values.validity}
             onChange={(next) => update({ validity: next })}
             options={VALIDITY_FILTERS.map((option) => ({ value: option, label: VALIDITY_LABELS[option] }))}
-            className="w-full justify-between sm:w-auto sm:justify-start"
+            className="w-full justify-between @lg:w-auto @lg:justify-start"
           />
           <FilterSelect
             label="Tutor"
@@ -239,7 +262,7 @@ export function AttendancePage() {
             value={values.tutor_id}
             onChange={(next) => update({ tutor_id: next })}
             options={(options.data?.tutors ?? []).map((o) => ({ value: o.id, label: o.full_name }))}
-            className="w-full justify-between sm:w-auto sm:justify-start"
+            className="w-full justify-between @lg:w-auto @lg:justify-start"
           />
           <FilterSelect
             label="Siswa"
@@ -247,7 +270,7 @@ export function AttendancePage() {
             value={values.student_id}
             onChange={(next) => update({ student_id: next })}
             options={(options.data?.students ?? []).map((o) => ({ value: o.id, label: o.full_name }))}
-            className="w-full justify-between sm:w-auto sm:justify-start"
+            className="w-full justify-between @lg:w-auto @lg:justify-start"
           />
           <FilterSelect
             label="Mapel"
@@ -255,13 +278,13 @@ export function AttendancePage() {
             value={values.subject_id}
             onChange={(next) => update({ subject_id: next })}
             options={(options.data?.subjects ?? []).map((o) => ({ value: o.id, label: o.name }))}
-            className="w-full justify-between sm:w-auto sm:justify-start"
+            className="w-full justify-between @lg:w-auto @lg:justify-start"
           />
           {hasFilters && (
             <button
               type="button"
               onClick={resetFilters}
-              className="col-span-2 inline-flex min-h-8 items-center justify-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-primary transition-colors duration-150 animate-pop-in hover:bg-primary-subtle sm:col-span-1 sm:justify-start pointer-coarse:min-h-11 motion-reduce:animate-none motion-reduce:transition-none"
+              className="col-span-2 inline-flex min-h-8 items-center justify-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-primary transition-colors duration-150 animate-pop-in hover:bg-primary-subtle @lg:col-span-1 @lg:justify-start pointer-coarse:min-h-11 motion-reduce:animate-none motion-reduce:transition-none"
             >
               <RotateCcw aria-hidden className="size-3.5" />
               Reset filter
@@ -307,7 +330,7 @@ export function AttendancePage() {
       <AttendanceDetailDialog
         sessionId={detailId}
         summary={activeItem}
-        panelId={isDesktop ? detailPanelId : undefined}
+        panelId={canDock ? detailPanelId : undefined}
         currentIndex={activeIndex >= 0 ? activeIndex : undefined}
         totalCount={items.length}
         onPrev={prevItem ? () => openDetail(prevItem.id) : undefined}

@@ -9,21 +9,27 @@ import { Button } from '../actions/button';
 
 /** Breakpoint desktop yang sama dengan AppShell (`lg` = 1024px). */
 const DESKTOP_PANEL_QUERY = '(min-width: 64rem)';
+/** Breakpoint desktop lega (`xl` = 1280px) untuk halaman bertabel lebar agar tabel tidak terjepit saat panel kanan dibuka. */
+const WIDE_DOCK_PANEL_QUERY = '(min-width: 80rem)';
 
-function subscribeDesktopQuery(onChange: () => void): () => void {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return () => undefined;
-  }
-  const media = window.matchMedia(DESKTOP_PANEL_QUERY);
-  media.addEventListener('change', onChange);
-  return () => media.removeEventListener('change', onChange);
-}
-
-function getDesktopSnapshot(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return false;
-  }
-  return window.matchMedia(DESKTOP_PANEL_QUERY).matches;
+function useMediaMatch(query: string): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+        return () => undefined;
+      }
+      const media = window.matchMedia(query);
+      media.addEventListener('change', onChange);
+      return () => media.removeEventListener('change', onChange);
+    },
+    () => {
+      if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+        return false;
+      }
+      return window.matchMedia(query).matches;
+    },
+    () => false,
+  );
 }
 
 /**
@@ -31,7 +37,15 @@ function getDesktopSnapshot(): boolean {
  * Memakai `useSyncExternalStore` agar sinkron dengan resize layar tanpa flicker state awal.
  */
 export function useIsDesktop(): boolean {
-  return useSyncExternalStore(subscribeDesktopQuery, getDesktopSnapshot, () => false);
+  return useMediaMatch(DESKTOP_PANEL_QUERY);
+}
+
+/**
+ * Mengembalikan `true` saat lebar viewport ≥ 1280px (`xl`) — ruang cukup untuk menampung
+ * sidebar kiri, tabel multi-kolom di tengah, dan `DockedSidePanel` di kanan tanpa saling tumpang tindih.
+ */
+export function useCanDockWidePanel(): boolean {
+  return useMediaMatch(WIDE_DOCK_PANEL_QUERY);
 }
 
 export interface SidePanelSharedProps {
@@ -49,6 +63,11 @@ export interface SidePanelSharedProps {
   closeLabel?: string;
   /** Menahan penutupan panel (tombol `×`, `Esc`, backdrop) saat mutasi berlangsung. */
   closeDisabled?: boolean;
+  /**
+   * Bila `true` (default), wadah badan panel otomatis scrollable dengan padding standar.
+   * Set `false` bila anak mengelola sub-header tetap (mis. TabList) + area scroll sendiri.
+   */
+  bodyScrollable?: boolean;
 }
 
 export interface SideDrawerProps extends SidePanelSharedProps {
@@ -60,8 +79,8 @@ export interface SideDrawerProps extends SidePanelSharedProps {
 /**
  * Drawer geser dari tepi kanan berbasis Headless UI `Dialog`.
  *
- * Dipakai pada layar < 1024px (mobile/tablet) ketika ruang horizontal belum cukup untuk
- * menempatkan sidebar kanan berdampingan dengan area konten utama.
+ * Dipakai pada layar < 1024px (atau < 1280px untuk halaman bertabel lebar) ketika ruang horizontal
+ * belum cukup untuk menempatkan sidebar kanan berdampingan dengan area konten utama.
  * `overscroll-contain` pada area konten mencegah scroll di dalam drawer ikut menggulir
  * halaman di belakangnya.
  */
@@ -75,6 +94,7 @@ export function SideDrawer({
   size = 'md',
   closeLabel = 'Tutup panel',
   closeDisabled = false,
+  bodyScrollable = true,
 }: SideDrawerProps) {
   return (
     <Dialog open={open} onClose={closeDisabled ? () => undefined : onClose} className="relative z-50">
@@ -115,9 +135,15 @@ export function SideDrawer({
             </Button>
           </header>
 
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
-            {children}
-          </div>
+          {bodyScrollable ? (
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
+              {children}
+            </div>
+          ) : (
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+              {children}
+            </div>
+          )}
 
           {footer && (
             <footer className="shrink-0 border-t border-border bg-surface-muted/40 px-5 py-3">
@@ -138,7 +164,7 @@ export interface DockedSidePanelProps extends SidePanelSharedProps {
 }
 
 /**
- * Panel samping non-modal (`<aside>`) di slot kanan `AppShell` untuk desktop (`≥ 1024px`).
+ * Panel samping non-modal (`<aside>`) di slot kanan `AppShell` untuk desktop.
  *
  * Dirender lewat React Portal ke slot `rightPanel` tepat di bawah header dashboard sehingga:
  * - Tepi atas dan gaya bingkai (`rounded-xl border shadow-sm`) sejajar persis dengan frame utama,
@@ -159,6 +185,7 @@ export function DockedSidePanel({
   onClose,
   closeLabel = 'Tutup panel',
   closeDisabled = false,
+  bodyScrollable = true,
   className,
 }: DockedSidePanelProps) {
   const titleId = useId();
@@ -194,8 +221,8 @@ export function DockedSidePanel({
       className={cn(
         'flex flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-sm',
         rightPanelSlot
-          ? // Mode utama (di bawah header AppShell): tinggi penuh mengikuti slot sejajar frame utama.
-            'h-full w-[25rem] xl:w-[27rem]'
+          ? // Mode utama (di bawah header AppShell): lebar proporsional agar frame tengah tetap lega.
+            'h-full w-[22.5rem] xl:w-[24rem] 2xl:w-[26rem]'
           : // Fallback aman bila komponen dipakai di luar AppShell (mis. unit test terisolasi).
             'lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6.5rem)]',
         className,
@@ -222,9 +249,15 @@ export function DockedSidePanel({
         </Button>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
-        {children}
-      </div>
+      {bodyScrollable ? (
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
+          {children}
+        </div>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          {children}
+        </div>
+      )}
 
       {footer && (
         <footer className="shrink-0 border-t border-border bg-surface-muted/40 px-5 py-3">

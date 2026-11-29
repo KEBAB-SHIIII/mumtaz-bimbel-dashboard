@@ -12,7 +12,7 @@ import {
 import { ValidityBadge } from '../../../components/ui/data-display/status-badge';
 import { Chip } from '../../../components/ui/data-display/chip';
 import { Button } from '../../../components/ui/actions/button';
-import { DockedSidePanel, SideDrawer, useIsDesktop } from '../../../components/ui/overlay/side-panel';
+import { DockedSidePanel, SideDrawer, useCanDockWidePanel } from '../../../components/ui/overlay/side-panel';
 import { ErrorState, InlineAlert } from '../../../components/ui/feedback/states';
 import { FormField, Textarea } from '../../../components/ui/forms/field';
 import { SessionDetailSkeleton } from '../../../components/ui/feedback/skeleton';
@@ -298,9 +298,10 @@ export interface AttendanceDetailDialogProps {
 
 /**
  * Panel samping Detail sesi Admin — pola persis seperti panel Detail sesi Tutor:
- * - Desktop (`≥ 1024px`): `DockedSidePanel` non-blocking di slot kanan `AppShell` sehingga Admin
- *   bebas berpindah antar baris absensi tanpa buka-tutup modal.
- * - Mobile/Tablet (`< 1024px`): `SideDrawer` dari tepi kanan dengan `role="dialog"`.
+ * - Desktop lega (`≥ 1280px`): `DockedSidePanel` non-blocking di slot kanan `AppShell` sehingga Admin
+ *   bebas berpindah antar baris absensi tanpa buka-tutup modal maupun menjepit tabel.
+ * - Mobile/Tablet/Laptop ringkas (`< 1280px`): `SideDrawer` geser dari tepi kanan (`role="dialog"`).
+ * - Tab `Detail sesi` / `Temuan anomali` tersemat statis di sub-header sehingga tidak pernah menimpa isi saat di-scroll.
  */
 export function AttendanceDetailDialog({
   sessionId,
@@ -314,7 +315,7 @@ export function AttendanceDetailDialog({
   onEdit,
   onDelete,
 }: AttendanceDetailDialogProps) {
-  const isDesktop = useIsDesktop();
+  const canDock = useCanDockWidePanel();
   const [tab, setTab] = useState(0);
   const [busy, setBusy] = useState(false);
   const [previousId, setPreviousId] = useState(sessionId);
@@ -349,29 +350,33 @@ export function AttendanceDetailDialog({
   };
 
   const body = !data ? (
-    detail.isError ? (
-      <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />
-    ) : (
-      <SessionDetailSkeleton />
-    )
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
+      {detail.isError ? (
+        <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />
+      ) : (
+        <SessionDetailSkeleton />
+      )}
+    </div>
   ) : (
-    <TabGroup selectedIndex={tab} onChange={setTab} key={`${data.id}-${generation}`} className="space-y-4">
-      <TabList aria-label="Informasi sesi" className="sticky top-0 z-10 flex gap-1 rounded-lg bg-surface-muted/90 p-1 backdrop-blur-xs">
-        {['Detail sesi', 'Temuan anomali'].map((label, index) => (
-          <Tab
-            key={label}
-            className="flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-medium text-muted transition-[background-color,color,box-shadow] duration-150 ease-out motion-reduce:transition-none data-selected:bg-surface data-selected:text-text data-selected:shadow-xs"
-          >
-            {label}
-            {index === 1 && count > 0 && (
-              <Chip variant="caption" color="yellow">
-                {count}
-              </Chip>
-            )}
-          </Tab>
-        ))}
-      </TabList>
-      <TabPanels>
+    <TabGroup selectedIndex={tab} onChange={setTab} key={`${data.id}-${generation}`} className="flex min-h-0 flex-1 flex-col">
+      <div className="shrink-0 border-b border-border/75 bg-surface px-5 py-2.5">
+        <TabList aria-label="Informasi sesi" className="flex gap-1 rounded-lg bg-surface-muted p-1">
+          {['Detail sesi', 'Temuan anomali'].map((label, index) => (
+            <Tab
+              key={label}
+              className="flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-medium text-muted transition-[background-color,color,box-shadow] duration-150 ease-out motion-reduce:transition-none data-selected:bg-surface data-selected:text-text data-selected:shadow-xs"
+            >
+              {label}
+              {index === 1 && count > 0 && (
+                <Chip variant="caption" color="yellow">
+                  {count}
+                </Chip>
+              )}
+            </Tab>
+          ))}
+        </TabList>
+      </div>
+      <TabPanels className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
         <TabPanel unmount={false} className="data-selected:animate-fade-up motion-reduce:animate-none">
           <SessionDetails detail={data} />
         </TabPanel>
@@ -435,7 +440,7 @@ export function AttendanceDetailDialog({
       </div>
     ) : undefined;
 
-  if (isDesktop) {
+  if (canDock) {
     return open ? (
       <DockedSidePanel
         id={panelId}
@@ -443,6 +448,7 @@ export function AttendanceDetailDialog({
         description={description}
         closeLabel="Tutup"
         closeDisabled={busy}
+        bodyScrollable={false}
         onClose={handleClose}
         footer={footer}
       >
@@ -458,6 +464,7 @@ export function AttendanceDetailDialog({
       description={description}
       closeLabel="Tutup"
       closeDisabled={busy}
+      bodyScrollable={false}
       onClose={handleClose}
       footer={footer}
     >
