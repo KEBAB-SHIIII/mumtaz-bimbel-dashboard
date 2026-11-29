@@ -5,7 +5,7 @@ import {
   formatShortDate,
   formatTimestamp,
   humanizeAiText,
-} from './format';
+} from '../../lib/format';
 
 describe('format tanggal & teks AI', () => {
   it('tanggal ISO → tanggal Indonesia dengan bulan lengkap', () => {

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { renderApp, useFakeBackend } from '../../test/render';
+import { renderApp, useFakeBackend } from '../render';
 
 async function loginParent(route = '/login/orang-tua') {
   renderApp(route);

@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { TEST_ONLY_CREDENTIALS } from '@mumtaz/contracts/fixtures';
-import { choosePeriod, loginStaff, renderApp, useFakeBackend } from '../test/render';
+import { choosePeriod, loginStaff, renderApp, useFakeBackend } from '../render';
 
 async function openAs(username: string, password: string, menu: string, period: string) {
   renderApp(username === 'admin.demo' ? '/login/admin' : '/login/tutor');

@@ -2,7 +2,7 @@ import userEvent from '@testing-library/user-event';
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { TEST_ONLY_CREDENTIALS } from '@mumtaz/contracts/fixtures';
-import { choosePeriod, loginStaff, renderApp, useFakeBackend } from '../test/render';
+import { choosePeriod, loginStaff, renderApp, useFakeBackend } from '../render';
 
 describe('dashboard mengarahkan ke data di balik angka', () => {
   it('Admin: empat kartu metrik (omzet kotor per jenjang); kartu sesi membuka Data Absensi periode itu', async () => {

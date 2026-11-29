@@ -63,6 +63,7 @@ docker run -d --env-file backend/.env -p 3001:3001 \
 - Data: feature API functions → satu Axios client (`src/lib/api-client.ts`) → TanStack Query. Setiap respons divalidasi dengan schema `@mumtaz/contracts`. Periode dan filter disimpan di URL (`?period=YYYY-MM`) sehingga menjadi bagian query key.
 - CSRF token di memory; `403 CSRF_INVALID` → token diambil ulang lalu request diulang sekali; `401` → cache dibersihkan dan kembali ke login. Cache dibersihkan total saat login/logout.
 - Test UI memakai fake API in-memory (`frontend/src/test/fake-api/`, data sintetis) — hanya untuk test, tidak ikut build aplikasi.
+- Semua file test frontend ada di `frontend/src/test/`, dikelompokkan per area: `auth/`, `admin/`, `tutor/`, `parent/`, `components/`, `lib/`, `fake-api/`. Helper bersama: `render.tsx`, `setup.ts`. Jangan menaruh `*.test.ts(x)` di folder kode aplikasi.
 - Code splitting per halaman + chunk vendor terpisah (cache jangka panjang).
 
 ### Modul anomali

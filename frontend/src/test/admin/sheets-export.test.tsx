@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { TEST_ONLY_CREDENTIALS } from '@mumtaz/contracts/fixtures';
-import { choosePeriod, loginStaff, openAt, renderApp, useFakeBackend } from '../test/render';
+import { choosePeriod, loginStaff, openAt, renderApp, useFakeBackend } from '../render';
 
 /** Ekspor Sheets ada di halaman Data Absensi (revisi PM; sebelumnya di Rekap). */
 async function openAttendance(period: string) {

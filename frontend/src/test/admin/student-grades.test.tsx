@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { GRADE_OPTIONS } from '@mumtaz/contracts';
 import { TEST_ONLY_CREDENTIALS } from '@mumtaz/contracts/fixtures';
-import { loginStaff, renderApp, useFakeBackend } from '../test/render';
+import { loginStaff, renderApp, useFakeBackend } from '../render';
 
 describe('pilihan jenjang siswa', () => {
   it('menampilkan PAUD sampai SMA dan menyimpan siswa SMA', async () => {

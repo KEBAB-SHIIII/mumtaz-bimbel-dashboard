@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TEST_ONLY_CREDENTIALS } from '@mumtaz/contracts/fixtures';
-import { loginStaff, renderApp, useFakeBackend } from '../../test/render';
+import { loginStaff, renderApp, useFakeBackend } from '../render';
 
 async function loginAdmin() {
   renderApp('/login/admin');

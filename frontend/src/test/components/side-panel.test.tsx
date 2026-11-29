@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { MotionConfig } from 'motion/react';
-import { ConfirmDialog } from './dialog';
-import { DockedSidePanel } from './side-panel';
+import { ConfirmDialog } from '../../components/ui/overlay/dialog';
+import { DockedSidePanel } from '../../components/ui/overlay/side-panel';
 
 describe('DockedSidePanel guards', () => {
   it('does not call onClose when Escape event was already defaultPrevented by inner Combobox', () => {

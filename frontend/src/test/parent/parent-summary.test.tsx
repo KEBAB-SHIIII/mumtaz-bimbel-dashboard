@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { STUDENT_IDS, SUBJECT_IDS } from '@mumtaz/contracts/fixtures';
-import { choosePeriod, renderApp, useFakeBackend } from '../test/render';
+import { choosePeriod, renderApp, useFakeBackend } from '../render';
 
 async function loginParentA(route = '/login/orang-tua') {
   renderApp(route);

@@ -3,9 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TEST_ONLY_CREDENTIALS } from '@mumtaz/contracts/fixtures';
 import { apiClient, getCsrfToken } from '../../lib/api-client';
 import { createQueryClient } from '../../lib/query-client';
-import type { FakeBackend } from '../../test/fake-api/fake-backend';
-import { loginStaff, renderApp, useFakeBackend } from '../../test/render';
-import { broadcastAuthChange } from './auth-sync';
+import type { FakeBackend } from '../fake-api/fake-backend';
+import { loginStaff, renderApp, useFakeBackend } from '../render';
+import { broadcastAuthChange } from '../../features/auth/auth-sync';
 
 function switchServerSessionToTutor(backend: FakeBackend) {
   const res = backend.handle({

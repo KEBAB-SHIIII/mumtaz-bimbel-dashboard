@@ -2,7 +2,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { TEST_ONLY_CREDENTIALS } from '@mumtaz/contracts/fixtures';
-import { chooseFilter, choosePeriod, loginStaff, openAt, renderApp, useFakeBackend } from '../test/render';
+import { chooseFilter, choosePeriod, loginStaff, openAt, renderApp, useFakeBackend } from '../render';
 
 const navLinks = async () =>
   within(await screen.findByRole('navigation', { name: 'Navigasi utama' }))

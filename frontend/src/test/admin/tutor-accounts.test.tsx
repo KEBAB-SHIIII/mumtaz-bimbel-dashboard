@@ -1,8 +1,8 @@
-import { createFakeBackend } from '../test/fake-api/fake-backend';
+import { createFakeBackend } from '../fake-api/fake-backend';
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { TEST_ONLY_CREDENTIALS } from '@mumtaz/contracts/fixtures';
-import { loginStaff, renderApp, useFakeBackend } from '../test/render';
+import { loginStaff, renderApp, useFakeBackend } from '../render';
 
 async function openTutors() {
   renderApp('/login/admin');

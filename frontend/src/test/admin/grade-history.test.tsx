@@ -1,8 +1,8 @@
 import { screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import * as api from '../features/admin/api';
+import * as api from '../../features/admin/api';
 import { TEST_ONLY_CREDENTIALS, STUDENT_IDS } from '@mumtaz/contracts/fixtures';
-import { loginStaff, renderApp, useFakeBackend } from '../test/render';
+import { loginStaff, renderApp, useFakeBackend } from '../render';
 
 afterEach(()=>vi.restoreAllMocks());
 it('class changes require preview before saving and keep history collapsed',async()=>{

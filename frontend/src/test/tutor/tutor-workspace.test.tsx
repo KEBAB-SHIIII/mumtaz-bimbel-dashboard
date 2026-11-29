@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TEST_ONLY_CREDENTIALS } from '@mumtaz/contracts/fixtures';
-import { choosePeriod, loginStaff, openAt, renderApp, useFakeBackend } from '../test/render';
+import { choosePeriod, loginStaff, openAt, renderApp, useFakeBackend } from '../render';
 
 const tutorPassword = TEST_ONLY_CREDENTIALS.tutorPassword;
 

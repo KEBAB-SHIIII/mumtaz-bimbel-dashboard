@@ -2,10 +2,10 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { AxiosError, type AxiosAdapter } from 'axios';
 import { describe, expect, it } from 'vitest';
 import { TEST_ONLY_CREDENTIALS } from '@mumtaz/contracts/fixtures';
-import { createFakeAdapter } from '../test/fake-api/fake-adapter';
-import { createFakeBackend } from '../test/fake-api/fake-backend';
-import { apiClient } from '../lib/api-client';
-import { chooseFilter, choosePeriod, loginStaff, openAt, renderApp, useFakeBackend } from '../test/render';
+import { createFakeAdapter } from '../fake-api/fake-adapter';
+import { createFakeBackend } from '../fake-api/fake-backend';
+import { apiClient } from '../../lib/api-client';
+import { chooseFilter, choosePeriod, loginStaff, openAt, renderApp, useFakeBackend } from '../render';
 
 const tutorPassword = TEST_ONLY_CREDENTIALS.tutorPassword;
 const rowsOf = () => within(screen.getByRole('table')).getAllByRole('row').slice(1);

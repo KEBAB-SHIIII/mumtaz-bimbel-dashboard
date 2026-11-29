@@ -7,7 +7,7 @@ import {
   onForbidden,
   onUnauthenticated,
   setCsrfToken,
-} from './api-client';
+} from '../../lib/api-client';
 
 function reply(config: InternalAxiosRequestConfig, status: number, data: unknown) {
   const response = { data, status, statusText: String(status), headers: {}, config };
