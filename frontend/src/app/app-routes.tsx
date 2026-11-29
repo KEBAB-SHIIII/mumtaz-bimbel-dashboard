@@ -2,7 +2,7 @@ import { Navigate, Route, Routes } from 'react-router';
 import { AppShell } from '../components/layout/app-shell';
 import { AdminLoginPage, ParentLoginPage, TutorLoginPage } from '../features/auth/login-pages';
 import { HomeRedirect, RequireRole } from '../features/auth/require-role';
-import { NotFoundPage } from './not-found-page';
+import { NotFoundPage } from '../features/not-found/not-found-page';
 
 // Halaman tersedia langsung agar loading modul tidak mendahului skeleton data.
 import { AttendancePage } from '../features/admin/attendance/attendance-page';
