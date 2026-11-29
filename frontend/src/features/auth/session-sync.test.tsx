@@ -10,7 +10,7 @@ import { broadcastAuthChange } from './auth-sync';
 function switchServerSessionToTutor(backend: FakeBackend) {
   const res = backend.handle({
     method: 'post',
-    path: '/auth/login',
+    path: '/auth/login/tutor',
     params: {},
     body: { username: 'farhan', password: TEST_ONLY_CREDENTIALS.tutorPassword },
     csrfHeader: getCsrfToken() ?? undefined,
@@ -32,7 +32,7 @@ describe('Sinkronisasi sesi lintas tab & safety net 403', () => {
 
   it('sinyal logged_out dari tab lain langsung mengarahkan tab aktif ke halaman login', async () => {
     const backend = useFakeBackend();
-    renderApp('/login');
+    renderApp('/login/admin');
     await loginStaff('admin.demo', TEST_ONLY_CREDENTIALS.adminPassword);
     await screen.findByRole('heading', { name: 'Dashboard' });
 
@@ -42,12 +42,12 @@ describe('Sinkronisasi sesi lintas tab & safety net 403', () => {
       broadcastAuthChange('logged_out', 'other-tab-id');
     });
 
-    await screen.findByRole('heading', { name: 'Masuk Admin / Tutor' });
+    await screen.findByRole('heading', { name: 'Selamat Datang, Admin!' });
   });
 
   it('sinyal session_changed saat role berpindah ke Tutor di tab lain langsung mengarahkan tab ini ke /tutor', async () => {
     const backend = useFakeBackend();
-    renderApp('/login');
+    renderApp('/login/admin');
     await loginStaff('admin.demo', TEST_ONLY_CREDENTIALS.adminPassword);
     await screen.findByRole('heading', { name: 'Dashboard' });
 
@@ -62,7 +62,7 @@ describe('Sinkronisasi sesi lintas tab & safety net 403', () => {
 
   it('403 FORBIDDEN saat sesi di server sudah berganti role langsung menyinkronkan ke role terbaru', async () => {
     const backend = useFakeBackend();
-    renderApp('/login');
+    renderApp('/login/admin');
     await loginStaff('admin.demo', TEST_ONLY_CREDENTIALS.adminPassword);
     await screen.findByRole('heading', { name: 'Dashboard' });
 
@@ -77,7 +77,7 @@ describe('Sinkronisasi sesi lintas tab & safety net 403', () => {
 
   it('403 FORBIDDEN pada sesi yang sama tidak me-logout atau mengusir pengguna', async () => {
     useFakeBackend();
-    renderApp('/login');
+    renderApp('/login/admin');
     await loginStaff('admin.demo', TEST_ONLY_CREDENTIALS.adminPassword);
     await screen.findByRole('heading', { name: 'Dashboard' });
 

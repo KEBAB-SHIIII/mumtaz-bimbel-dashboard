@@ -5,7 +5,7 @@ import { TEST_ONLY_CREDENTIALS } from '@mumtaz/contracts/fixtures';
 import { choosePeriod, loginStaff, openAt, renderApp, useFakeBackend } from '../test/render';
 
 async function openBilling(period: string) {
-  renderApp('/login');
+  renderApp('/login/admin');
   const user = await loginStaff('admin.demo', TEST_ONLY_CREDENTIALS.adminPassword);
   await user.click(await screen.findByRole('link', { name: 'Penagihan' }));
   await screen.findByRole('heading', { name: 'Penagihan Orang Tua', level: 1 });
@@ -74,7 +74,7 @@ describe('Penagihan Orang Tua', () => {
 
   it('kartu Total omzet kotor di Dashboard membuka Penagihan periode yang sama', async () => {
     useFakeBackend();
-    renderApp('/login');
+    renderApp('/login/admin');
     const user = await loginStaff('admin.demo', TEST_ONLY_CREDENTIALS.adminPassword);
     await screen.findByRole('heading', { name: 'Dashboard', level: 1 });
     await choosePeriod('2026-10');

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   loginRequestSchema,
   parentAccessRequestSchema,
+  staffPortalSchema,
   type CsrfResponse,
   type LoginResponse,
   type MeResponse,
@@ -26,13 +27,19 @@ export function authRouter(ctx: ServiceContext, limiters: AuthRateLimiters, sess
     res.set('Cache-Control', 'no-store').json(body);
   });
 
-  router.post('/auth/login', ...limiters.login, async (req, res) => {
-    const input = parseInput(loginRequestSchema, req.body);
-    const identity = await authenticateStaff(ctx, input);
-    const csrfToken = await establishSession(req, identity);
-    const body: LoginResponse = { user: identity.user, csrf_token: csrfToken };
-    res.set('Cache-Control', 'no-store').json(body);
-  });
+  /**
+   * Login per portal: `/auth/login/admin` hanya menerima akun admin, `/auth/login/tutor` hanya tutor.
+   * Limiter dipakai bersama kedua portal agar memisah portal tidak menggandakan jatah percobaan per IP.
+   */
+  for (const portal of staffPortalSchema.options) {
+    router.post(`/auth/login/${portal}`, ...limiters.login, async (req, res) => {
+      const input = parseInput(loginRequestSchema, req.body);
+      const identity = await authenticateStaff(ctx, input, portal);
+      const csrfToken = await establishSession(req, identity);
+      const body: LoginResponse = { user: identity.user, csrf_token: csrfToken };
+      res.set('Cache-Control', 'no-store').json(body);
+    });
+  }
 
   router.post('/auth/parent-access', ...limiters.parentAccess, async (req, res) => {
     const input = parseInput(parentAccessRequestSchema, req.body);

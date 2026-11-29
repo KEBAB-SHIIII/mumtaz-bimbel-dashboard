@@ -59,7 +59,7 @@ docker run -d --env-file backend/.env -p 3001:3001 \
 
 ### Frontend
 
-- Route per role: `/admin` (Dashboard, Data Absensi, Rekap, Honor Tutor, Master Data), `/tutor` (Dashboard, Form Absensi, Riwayat Mengajar, Honor Saya, Profil), `/orang-tua-murid` (Progress Anak, Riwayat Pembelajaran); login di `/login` dan `/login/orang-tua`. Guard route hanya untuk UI — backend tetap otoritas izin.
+- Route per role: `/admin` (Dashboard, Data Absensi, Rekap, Honor Tutor, Master Data), `/tutor` (Dashboard, Form Absensi, Riwayat Mengajar, Honor Saya, Profil), `/orang-tua-murid` (Progress Anak, Riwayat Pembelajaran); login terpisah di `/login/admin`, `/login/tutor`, dan `/login/orang-tua` (`/login` lama → Orang Tua). Guard route hanya untuk UI — backend tetap otoritas izin.
 - Data: feature API functions → satu Axios client (`src/lib/api-client.ts`) → TanStack Query. Setiap respons divalidasi dengan schema `@mumtaz/contracts`. Periode dan filter disimpan di URL (`?period=YYYY-MM`) sehingga menjadi bagian query key.
 - CSRF token di memory; `403 CSRF_INVALID` → token diambil ulang lalu request diulang sekali; `401` → cache dibersihkan dan kembali ke login. Cache dibersihkan total saat login/logout.
 - Test UI memakai fake API in-memory (`frontend/src/test/fake-api/`, data sintetis) — hanya untuk test, tidak ikut build aplikasi.

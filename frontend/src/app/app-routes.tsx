@@ -1,6 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router';
 import { AppShell } from '../components/layout/app-shell';
-import { ParentLoginPage, StaffLoginPage } from '../features/auth/login-pages';
+import { AdminLoginPage, ParentLoginPage, TutorLoginPage } from '../features/auth/login-pages';
 import { HomeRedirect, RequireRole } from '../features/auth/require-role';
 import { NotFoundPage } from './not-found-page';
 
@@ -30,7 +30,10 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route index element={<HomeRedirect />} />
-      <Route path="login" element={<StaffLoginPage />} />
+      {/* Login terpisah per role. `/login` lama → Orang Tua (pintu masuk publik dari landing page). */}
+      <Route path="login" element={<Navigate to="/login/orang-tua" replace />} />
+      <Route path="login/admin" element={<AdminLoginPage />} />
+      <Route path="login/tutor" element={<TutorLoginPage />} />
       <Route path="login/orang-tua" element={<ParentLoginPage />} />
 
       <Route path="admin" element={<RequireRole role="admin"><AppShell /></RequireRole>}>

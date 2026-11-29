@@ -5,7 +5,7 @@ import { TEST_ONLY_CREDENTIALS } from '@mumtaz/contracts/fixtures';
 import { loginStaff, renderApp, useFakeBackend } from '../test/render';
 
 async function openTutors() {
-  renderApp('/login');
+  renderApp('/login/admin');
   const user = await loginStaff('admin.demo', TEST_ONLY_CREDENTIALS.adminPassword);
   await user.click(await screen.findByRole('link', { name: 'Master Data' }));
   await screen.findByRole('heading', { name: 'Master Data', level: 1 });
@@ -60,14 +60,14 @@ describe('Master Data Tutor: akun login tanpa password dari Admin', () => {
 describe('Sesi dicabut di tengah pemakaian', () => {
   it('Tutor diarahkan ke halaman login (bukan macet "Memuat data…") saat password direset Admin', async () => {
     const backend = useFakeBackend();
-    renderApp('/login');
+    renderApp('/login/tutor');
     const user = await loginStaff('farhan', TEST_ONLY_CREDENTIALS.tutorPassword);
     await screen.findByRole('heading', { name: 'Halo, Farhan!', level: 2 });
 
     backend.revokeSession();
     await user.click(screen.getByRole('link', { name: 'Riwayat Mengajar' }));
 
-    expect(await screen.findByRole('heading', { name: 'Masuk Admin / Tutor' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Selamat Datang, Tutor!' })).toBeInTheDocument();
     expect(screen.queryByText('Memuat data…')).not.toBeInTheDocument();
   });
 });
@@ -76,7 +76,7 @@ describe('Sesi dicabut di tengah pemakaian', () => {
 describe('Wajib ganti password melalui Profil', () => {
   it('login mengunci menu dan membuka dashboard setelah password pribadi disimpan', async () => {
     useFakeBackend(createFakeBackend({ passwordRequired: true }));
-    renderApp('/login');
+    renderApp('/login/tutor');
     const user = await loginStaff('farhan', TEST_ONLY_CREDENTIALS.tutorPassword);
     expect(await screen.findByText('Ganti password untuk melanjutkan')).toBeInTheDocument();
     for (const name of ['Dashboard', 'Form Absensi', 'Riwayat Mengajar', 'Honor Saya', 'Cari menu']) {
@@ -104,7 +104,7 @@ describe('Wajib ganti password melalui Profil', () => {
 describe('Validasi password tidak mengeluarkan tutor', () => {
   it('password pendek dan password saat ini salah tetap di Profil; sesi dicabut kembali ke login', async () => {
     const backend = useFakeBackend(createFakeBackend({ passwordRequired: true }));
-    renderApp('/login');
+    renderApp('/login/tutor');
     const user = await loginStaff('farhan', TEST_ONLY_CREDENTIALS.tutorPassword);
     await screen.findByText('Ganti password untuk melanjutkan');
     await user.type(screen.getByLabelText(/^Password saat ini/), 'password-lama-salah');
@@ -113,7 +113,7 @@ describe('Validasi password tidak mengeluarkan tutor', () => {
     const submit = screen.getByRole('button', { name: 'Simpan dan lanjutkan ke Dashboard' });
     await user.click(submit);
     expect(await screen.findByText('Password baru minimal 6 karakter')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Masuk Admin / Tutor' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Selamat Datang, Tutor!' })).not.toBeInTheDocument();
     await user.clear(screen.getByLabelText(/^Password baru/));
     await user.clear(screen.getByLabelText(/^Konfirmasi password baru/));
     await user.type(screen.getByLabelText(/^Password baru/), 'password-baru-valid');
@@ -121,9 +121,9 @@ describe('Validasi password tidak mengeluarkan tutor', () => {
     await user.click(submit);
     expect(await screen.findByText('Password saat ini tidak sesuai')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Dashboard' })).toBeDisabled();
-    expect(screen.queryByRole('heading', { name: 'Masuk Admin / Tutor' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Selamat Datang, Tutor!' })).not.toBeInTheDocument();
     backend.revokeSession();
     await user.click(submit);
-    expect(await screen.findByRole('heading', { name: 'Masuk Admin / Tutor' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Selamat Datang, Tutor!' })).toBeInTheDocument();
   });
 });

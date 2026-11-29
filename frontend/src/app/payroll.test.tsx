@@ -4,7 +4,7 @@ import { TEST_ONLY_CREDENTIALS } from '@mumtaz/contracts/fixtures';
 import { choosePeriod, loginStaff, renderApp, useFakeBackend } from '../test/render';
 
 async function openAs(username: string, password: string, menu: string, period: string) {
-  renderApp('/login');
+  renderApp(username === 'admin.demo' ? '/login/admin' : '/login/tutor');
   const user = await loginStaff(username, password);
   await user.click(await screen.findByRole('link', { name: menu }));
   // Tunggu halaman tujuan (lazy route) agar dropdown Periode bukan milik Dashboard.

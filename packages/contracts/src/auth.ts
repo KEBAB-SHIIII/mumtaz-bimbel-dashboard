@@ -16,7 +16,14 @@ export const usernameSchema = z
   .max(64)
   .regex(/^[a-z0-9._-]+$/, 'Username hanya huruf kecil, angka, titik, garis bawah, atau tanda hubung');
 
-/** `POST /auth/login` — Admin & Tutor. Pesan gagal tetap generik di backend. */
+/**
+ * Portal login staf. Tiap portal punya endpoint sendiri (`POST /auth/login/admin`,
+ * `POST /auth/login/tutor`) dan hanya menerima akun dengan role yang sama.
+ */
+export const staffPortalSchema = z.enum(['admin', 'tutor']);
+export type StaffPortal = z.infer<typeof staffPortalSchema>;
+
+/** Body `POST /auth/login/{admin|tutor}`. Pesan gagal tetap generik di backend. */
 export const loginRequestSchema = z.strictObject({
   username: z.string().trim().min(1).max(64),
   password: z.string().min(1).max(PASSWORD_MAX_LENGTH),

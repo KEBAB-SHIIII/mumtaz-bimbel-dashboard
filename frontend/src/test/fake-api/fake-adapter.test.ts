@@ -15,7 +15,7 @@ describe('fake API adapter mengikuti kontrak (data sintetis)', () => {
   it('Admin: semua endpoint baca lolos schema kontrak', async () => {
     useFakeBackend();
     expect(await fetchSession()).toBeNull();
-    await login({ username: 'admin.demo', password: TEST_ONLY_CREDENTIALS.adminPassword });
+    await login('admin', { username: 'admin.demo', password: TEST_ONLY_CREDENTIALS.adminPassword });
 
     const dashboard = await admin.fetchAdminDashboard('2026-10');
     expect(dashboard.total_sessions).toBe(9);
@@ -41,7 +41,7 @@ describe('fake API adapter mengikuti kontrak (data sintetis)', () => {
 
   it('Tutor: endpoint milik sendiri lolos schema; submit idempoten', async () => {
     useFakeBackend();
-    await login({ username: 'farhan', password: TEST_ONLY_CREDENTIALS.tutorPassword });
+    await login('tutor', { username: 'farhan', password: TEST_ONLY_CREDENTIALS.tutorPassword });
     await tutor.fetchTutorDashboard('2026-10');
     const options = await tutor.fetchAttendanceOptions();
     expect(options.students).toHaveLength(12);
@@ -81,7 +81,7 @@ describe('fake API adapter mengikuti kontrak (data sintetis)', () => {
 
   it('meniru role guard dan CSRF backend', async () => {
     useFakeBackend();
-    await login({ username: 'farhan', password: TEST_ONLY_CREDENTIALS.tutorPassword });
+    await login('tutor', { username: 'farhan', password: TEST_ONLY_CREDENTIALS.tutorPassword });
     const forbidden = await admin.fetchAdminDashboard('2026-10').catch((e: unknown) => e);
     expect(toApiError(forbidden).status).toBe(403);
 

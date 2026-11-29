@@ -7,6 +7,7 @@ import {
   type ChangePasswordRequest,
   type LoginRequest,
   type ParentAccessRequest,
+  type StaffPortal,
 } from '@mumtaz/contracts';
 import { apiClient, refreshCsrfToken, setCsrfToken } from '../../lib/api-client';
 
@@ -22,8 +23,9 @@ export async function fetchSession(): Promise<AuthUser | null> {
   }
 }
 
-export async function login(input: LoginRequest): Promise<AuthUser> {
-  const { data } = await apiClient.post<unknown>('/auth/login', input);
+/** Login staf lewat portalnya; backend menolak akun dengan role lain secara generik. */
+export async function login(portal: StaffPortal, input: LoginRequest): Promise<AuthUser> {
+  const { data } = await apiClient.post<unknown>(`/auth/login/${portal}`, input);
   const body = loginResponseSchema.parse(data);
   // Token baru terikat ke session terautentikasi (session ID diregenerasi server).
   setCsrfToken(body.csrf_token);

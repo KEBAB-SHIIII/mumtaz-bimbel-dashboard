@@ -7,7 +7,7 @@ import { choosePeriod, loginStaff, renderApp, useFakeBackend } from '../test/ren
 describe('dashboard mengarahkan ke data di balik angka', () => {
   it('Admin: empat kartu metrik (omzet kotor per jenjang); kartu sesi membuka Data Absensi periode itu', async () => {
     useFakeBackend();
-    renderApp('/login');
+    renderApp('/login/admin');
     const user = await loginStaff('admin.demo', TEST_ONLY_CREDENTIALS.adminPassword);
     await screen.findByRole('heading', { name: 'Dashboard', level: 1 });
     await choosePeriod('2026-10');
@@ -49,7 +49,7 @@ describe('dashboard mengarahkan ke data di balik angka', () => {
 
   it('Tutor: dashboard menampilkan sesi terbaru dan kartu status membuka riwayat terfilter', async () => {
     useFakeBackend();
-    renderApp('/login');
+    renderApp('/login/tutor');
     const user = await loginStaff('farhan', TEST_ONLY_CREDENTIALS.tutorPassword);
     await screen.findByRole('heading', { name: 'Halo, Farhan!', level: 2 });
     await choosePeriod('2026-10');
@@ -65,7 +65,7 @@ describe('dashboard mengarahkan ke data di balik angka', () => {
 
   it('periode tampil dalam bahasa Indonesia di semua browser (bukan input bulan bawaan)', async () => {
     useFakeBackend();
-    renderApp('/login');
+    renderApp('/login/admin');
     await loginStaff('admin.demo', TEST_ONLY_CREDENTIALS.adminPassword);
     await choosePeriod('2026-10');
     // Bukan <input type="month"> bawaan (bahasa mengikuti browser): daftar bulan Listbox berbahasa Indonesia.

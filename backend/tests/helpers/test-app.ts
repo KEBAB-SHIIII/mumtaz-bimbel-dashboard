@@ -105,10 +105,10 @@ export class TestClient {
     return req.set('Origin', ORIGIN).set('X-CSRF-Token', this.csrf);
   }
 
-  /** Login dan pakai CSRF token baru dari session terautentikasi. */
-  async login(username: string, password: string): Promise<this> {
+  /** Login lewat portal staf dan pakai CSRF token baru dari session terautentikasi. */
+  async login(username: string, password: string, portal: 'admin' | 'tutor' = 'tutor'): Promise<this> {
     await this.init();
-    const res = await this.post('/auth/login', { username, password }).expect(200);
+    const res = await this.post(`/auth/login/${portal}`, { username, password }).expect(200);
     this.csrf = (res.body as { csrf_token: string }).csrf_token;
     return this;
   }
@@ -123,7 +123,7 @@ export class TestClient {
 
 export const as = {
   admin: (app: TestApp['app']) =>
-    new TestClient(app).login(TEST_ONLY_CREDENTIALS.adminUsername, TEST_ONLY_CREDENTIALS.adminPassword),
+    new TestClient(app).login(TEST_ONLY_CREDENTIALS.adminUsername, TEST_ONLY_CREDENTIALS.adminPassword, 'admin'),
   tutorA: (app: TestApp['app']) => new TestClient(app).login('farhan', TEST_ONLY_CREDENTIALS.tutorPassword),
   tutorB: (app: TestApp['app']) => new TestClient(app).login('noreen', TEST_ONLY_CREDENTIALS.tutorPassword),
   parentA: (app: TestApp['app']) => new TestClient(app).loginParent('MUMTAZ-DEMO-PARENT-ACCESS-ONLY'),

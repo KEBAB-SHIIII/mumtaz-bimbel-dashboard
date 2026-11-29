@@ -2,7 +2,7 @@ import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/re
 import { Menu } from 'lucide-react';
 import { Suspense, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
-import { ROLE_LABEL, useLogoutMutation, useSession } from '../../features/auth/session';
+import { ROLE_LABEL, ROLE_LOGIN, useLogoutMutation, useSession } from '../../features/auth/session';
 import { cn } from '../../lib/cn';
 import { PageSkeleton } from '../ui/feedback/skeleton';
 import { RouteSkeletonContent } from './route-skeleton';
@@ -55,7 +55,7 @@ export function AppShell() {
   }, []);
 
   const handleLogout = () => {
-    const loginPath = user?.role === 'parent' ? '/login/orang-tua' : '/login';
+    const loginPath = ROLE_LOGIN[user?.role ?? 'parent'];
     logout.mutate(undefined, { onSettled: () => navigate(loginPath, { replace: true }) });
   };
 

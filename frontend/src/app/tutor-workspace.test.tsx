@@ -22,7 +22,7 @@ function mockDesktopViewport(matches: boolean) {
 }
 
 async function openHistory(username: string, period: string) {
-  renderApp('/login');
+  renderApp('/login/tutor');
   const user = await loginStaff(username, tutorPassword);
   await user.click(await screen.findByRole('link', { name: 'Riwayat Mengajar' }));
   await screen.findByRole('heading', { name: 'Riwayat Mengajar', level: 1 });
@@ -117,7 +117,7 @@ describe('Tutor: Dashboard (Calm Editorial Workspace)', () => {
   it('baris Sesi terbaru interaktif, CTA & metrik mobile-friendly, dan markup tombol phrasing valid', async () => {
     mockDesktopViewport(true);
     useFakeBackend();
-    renderApp('/login');
+    renderApp('/login/tutor');
     const user = await loginStaff('farhan', tutorPassword);
     await screen.findByRole('heading', { name: 'Halo, Farhan!', level: 2 });
     await choosePeriod('2026-10');

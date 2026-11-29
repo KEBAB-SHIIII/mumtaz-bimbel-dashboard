@@ -2,11 +2,13 @@ import { LoaderCircle } from 'lucide-react';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { cn } from '../../../lib/cn';
 
-type Variant = 'primary' | 'secondary' | 'danger' | 'danger-ghost' | 'ghost';
-type Size = 'sm' | 'md' | 'icon' | 'icon-sm';
+type Variant = 'primary' | 'solid' | 'secondary' | 'danger' | 'danger-ghost' | 'ghost';
+type Size = 'sm' | 'md' | 'lg' | 'icon' | 'icon-sm';
 
 const VARIANTS: Record<Variant, string> = {
   primary: 'bg-linear-to-r from-brand-gradient-from/65 via-brand-gradient-via/50 to-brand-gradient-to/45 text-brand-ink shadow-sm ring-1 ring-inset ring-brand-border/60 hover:brightness-95',
+  /** Isian penuh warna primary (CTA halaman login, gaya tombol landing page). */
+  solid: 'bg-primary text-primary-foreground shadow-md shadow-primary/30 hover:brightness-90',
   secondary: 'border border-border bg-surface text-text shadow-sm hover:bg-surface-muted',
   danger: 'bg-danger text-danger-foreground shadow-sm hover:bg-danger/90',
   'danger-ghost': 'text-danger hover:bg-danger-subtle focus-visible:outline-danger',
@@ -27,6 +29,8 @@ const GLARE =
 const SIZES: Record<Size, string> = {
   sm: 'h-8 gap-1.5 px-3 text-sm pointer-coarse:h-11',
   md: 'h-9 gap-2 px-3.5 text-sm pointer-coarse:h-11',
+  /** 48px: CTA tunggal halaman login. */
+  lg: 'h-12 gap-2 rounded-lg px-5 text-base font-semibold',
   icon: 'size-9 pointer-coarse:size-11',
   'icon-sm': 'size-8 pointer-coarse:size-11',
 };
@@ -67,7 +71,7 @@ export function Button({
         !isStatic && 'enabled:active:scale-[0.96]',
         'disabled:cursor-not-allowed disabled:opacity-60',
         VARIANTS[variant],
-        variant === 'primary' && !isStatic && GLARE,
+        (variant === 'primary' || variant === 'solid') && !isStatic && GLARE,
         SIZES[size],
         className,
       )}

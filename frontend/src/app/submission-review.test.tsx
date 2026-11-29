@@ -11,7 +11,7 @@ const tutorPassword = TEST_ONLY_CREDENTIALS.tutorPassword;
 const rowsOf = () => within(screen.getByRole('table')).getAllByRole('row').slice(1);
 
 async function openHistory(username: string, period: string) {
-  renderApp('/login');
+  renderApp('/login/tutor');
   const user = await loginStaff(username, tutorPassword);
   await user.click(await screen.findByRole('link', { name: 'Riwayat Mengajar' }));
   await screen.findByRole('heading', { name: 'Riwayat Mengajar', level: 1 });
@@ -119,7 +119,7 @@ describe('Tutor: Riwayat Mengajar', () => {
 describe('Admin: status analisis tidak ditampilkan', () => {
   it('tidak ada kolom/filter/badge status analisis; validitas tetap terlihat', async () => {
     useFakeBackend();
-    renderApp('/login');
+    renderApp('/login/admin');
     const user = await loginStaff('admin.demo', TEST_ONLY_CREDENTIALS.adminPassword);
     await user.click(await screen.findByRole('link', { name: 'Data Absensi' }));
     await screen.findByRole('heading', { name: 'Data Absensi', level: 1 });
@@ -136,7 +136,7 @@ describe('Admin: status analisis tidak ditampilkan', () => {
 describe('Admin: tab detail dan permintaan revisi', () => {
   it('mempertahankan draft antar-tab, menolak pesan kosong, dan mengirim permintaan revisi', async () => {
     useFakeBackend();
-    renderApp('/login');
+    renderApp('/login/admin');
     const user = await loginStaff('admin.demo', TEST_ONLY_CREDENTIALS.adminPassword);
     await user.click(await screen.findByRole('link', { name: 'Data Absensi' }));
     await choosePeriod('2026-10');
@@ -169,7 +169,7 @@ describe('Admin: tab detail dan permintaan revisi', () => {
 describe('Admin: notifikasi hapus data', () => {
   it('batal tidak menampilkan toast; hapus berhasil menampilkan satu toast', async () => {
     useFakeBackend();
-    renderApp('/login');
+    renderApp('/login/admin');
     const user = await loginStaff('admin.demo', TEST_ONLY_CREDENTIALS.adminPassword);
     await user.click(await screen.findByRole('link', { name: 'Data Absensi' }));
     await choosePeriod('2026-10');

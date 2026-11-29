@@ -5,7 +5,7 @@ import { choosePeriod, loginStaff, openAt, renderApp, useFakeBackend } from '../
 
 /** Ekspor Sheets ada di halaman Data Absensi (revisi PM; sebelumnya di Rekap). */
 async function openAttendance(period: string) {
-  renderApp('/login');
+  renderApp('/login/admin');
   const user = await loginStaff('admin.demo', TEST_ONLY_CREDENTIALS.adminPassword);
   await user.click(await screen.findByRole('link', { name: 'Data Absensi' }));
   await screen.findByRole('heading', { name: 'Data Absensi', level: 1 });

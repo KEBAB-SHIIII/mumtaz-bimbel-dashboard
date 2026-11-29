@@ -453,9 +453,10 @@ export function createFakeBackend(options: { now?: () => Date; passwordRequired?
     ['get', /^\/auth\/me$/, () => ok({ user: requireUser() })],
     [
       'post',
-      /^\/auth\/login$/,
-      (req) => {
-        const user = users.find((u) => u.username === String(req.body.username ?? '').toLowerCase() && u.role !== 'parent');
+      /^\/auth\/login\/(admin|tutor)$/,
+      (req, match) => {
+        // Portal dikunci per role, seperti backend: akun role lain → pesan generik yang sama.
+        const user = users.find((u) => u.username === String(req.body.username ?? '').toLowerCase() && u.role === match[0]);
         if (!user || passwords.get(user.id) !== req.body.password || !user.is_active) {
           throw new FakeError(401, 'UNAUTHENTICATED', 'Kredensial tidak valid');
         }

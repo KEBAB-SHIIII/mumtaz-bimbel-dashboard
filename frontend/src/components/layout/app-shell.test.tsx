@@ -4,7 +4,7 @@ import { TEST_ONLY_CREDENTIALS } from '@mumtaz/contracts/fixtures';
 import { loginStaff, renderApp, useFakeBackend } from '../../test/render';
 
 async function loginAdmin() {
-  renderApp('/login');
+  renderApp('/login/admin');
   const user = await loginStaff('admin.demo', TEST_ONLY_CREDENTIALS.adminPassword);
   await screen.findByRole('heading', { name: 'Dashboard' });
   return user;
@@ -34,7 +34,7 @@ describe('AppShell: sidebar berkelompok', () => {
   });
 
   it('menampilkan logo Mumtaz pada sidebar tutor', async () => {
-    renderApp('/login');
+    renderApp('/login/tutor');
     await loginStaff('farhan', TEST_ONLY_CREDENTIALS.tutorPassword);
     await screen.findByRole('heading', { name: 'Halo, Farhan!' });
 
@@ -134,13 +134,13 @@ describe('AppShell: header', () => {
   });
 
   it('menu akun Tutor berisi Profil dan Keluar', async () => {
-    renderApp('/login');
+    renderApp('/login/tutor');
     const user = await loginStaff('farhan', TEST_ONLY_CREDENTIALS.tutorPassword);
     await screen.findByRole('heading', { name: 'Halo, Farhan!' });
     await user.click(screen.getByRole('button', { name: /^Menu akun/ }));
     const menu = await screen.findByRole('menu');
     expect(within(menu).getByRole('menuitem', { name: 'Profil' })).toBeInTheDocument();
     await user.click(within(menu).getByRole('menuitem', { name: 'Keluar' }));
-    expect(await screen.findByRole('heading', { name: 'Masuk Admin / Tutor' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Selamat Datang, Tutor!' })).toBeInTheDocument();
   });
 });
