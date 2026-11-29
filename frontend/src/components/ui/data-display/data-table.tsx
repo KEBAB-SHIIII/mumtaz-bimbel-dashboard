@@ -47,6 +47,8 @@ interface DataTableProps<T> {
   isFetching?: boolean;
   /** Satu baris ringkasan (mis. total dari backend); sel harus sejajar dengan kolom. */
   footer?: ReactNode[];
+  /** Kustomisasi tampilan kartu tiap baris khusus mobile (`< 640px`). Bila tidak diisi, memakai `CardList` bawaan. */
+  renderMobileCard?: (row: T, index: number) => ReactNode;
 }
 
 /** Deteksi apakah konten scroller masih bisa digeser ke kiri/kanan (untuk isyarat visual). */
@@ -97,12 +99,23 @@ function FetchingBar({ active }: { active: boolean }) {
 /**
  * Tabel berbasis TanStack Table dengan pagination server-side.
  * ≥ 640px: tabel; bila lebih lebar dari kartunya, tabel digeser di dalam kartu dengan bayangan tepi sebagai
- * isyarat, dan kolom `meta.stickyRight` (aksi) selalu terlihat. < 640px: daftar kartu (judul + label–nilai).
+ * isyarat, dan kolom `meta.stickyRight` (aksi) selalu terlihat. < 640px: daftar kartu (judul + label–nilai, atau kustom lewat `renderMobileCard`).
  */
-export function DataTable<T>({ caption, columns, data, getRowId, pagination, empty, isFetching = false, footer }: DataTableProps<T>) {
+export function DataTable<T>({
+  caption,
+  columns,
+  data,
+  getRowId,
+  pagination,
+  empty,
+  isFetching = false,
+  footer,
+  renderMobileCard,
+}: DataTableProps<T>) {
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table mengelola memoisasi sendiri.
   const table = useReactTable({ data, columns, getRowId, getCoreRowModel: getCoreRowModel(), manualPagination: true });
   const isMobile = useMediaQuery(MOBILE_QUERY);
+  const isCustomMobile = isMobile && Boolean(renderMobileCard);
 
   if (data.length === 0 && empty) return <>{empty}</>;
 
@@ -110,9 +123,21 @@ export function DataTable<T>({ caption, columns, data, getRowId, pagination, emp
     <div className="relative" aria-busy={isFetching || undefined}>
       <FetchingBar active={isFetching} />
       <div className={cn('transition-opacity duration-200 motion-reduce:transition-none', isFetching && 'opacity-60')}>
-        {isMobile ? <CardList table={table} caption={caption} footer={footer} /> : <Table table={table} caption={caption} footer={footer} />}
+        {isCustomMobile && renderMobileCard ? (
+          <AnimatedList
+            aria-label={caption}
+            className="gap-3"
+            items={table.getRowModel().rows}
+            getKey={(row) => row.id}
+            renderItem={(row, index) => renderMobileCard(row.original, index)}
+          />
+        ) : isMobile ? (
+          <CardList table={table} caption={caption} footer={footer} />
+        ) : (
+          <Table table={table} caption={caption} footer={footer} />
+        )}
       </div>
-      {pagination && <Pagination {...pagination} />}
+      {pagination && <Pagination {...pagination} standalone={isCustomMobile} />}
     </div>
   );
 }
@@ -273,12 +298,24 @@ function CardList<T>({ table, caption, footer }: { table: TableInstance<T>; capt
   );
 }
 
-export function Pagination({ page, pageSize, total, onPageChange }: ServerPagination) {
+export function Pagination({
+  page,
+  pageSize,
+  total,
+  onPageChange,
+  standalone = false,
+}: ServerPagination & { standalone?: boolean }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, total);
   return (
-    <nav aria-label="Pagination" className="flex items-center justify-between gap-2 border-t border-border px-4 py-2 text-sm text-muted">
+    <nav
+      aria-label="Pagination"
+      className={cn(
+        'flex items-center justify-between gap-2 px-4 py-2 text-sm text-muted',
+        standalone ? 'mt-3 rounded-xl border border-border bg-surface shadow-xs' : 'border-t border-border',
+      )}
+    >
       <span className="tabular-nums">
         {from}–{to} dari {total}
       </span>

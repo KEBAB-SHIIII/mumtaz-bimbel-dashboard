@@ -20,6 +20,7 @@ import { PeriodSelector } from '../../../components/ui/forms/period-selector';
 import { SearchInput } from '../../../components/ui/forms/search-input';
 import { LoadingSwitch, SkeletonDataTable } from '../../../components/ui/feedback/skeleton';
 import { toApiError } from '../../../lib/api-error';
+import { cn } from '../../../lib/cn';
 import { formatDuration, formatLessonDate, formatLessonTime, formatPeriod, formatShortDate } from '../../../lib/format';
 import { usePeriodParam } from '../../../hooks/use-period-param';
 import { queryKeys } from '../../../lib/query-keys';
@@ -27,6 +28,7 @@ import { useSearchState } from '../../../hooks/use-search-state';
 import { deleteAttendance, fetchAdminAttendance, fetchAdminAttendanceOptions, type AttendanceFilters } from '../api';
 import { ANALYSIS_POLL_MS } from './analysis-polling';
 import { AttendanceDetailDialog } from './attendance-detail-dialog';
+import { AttendanceMobileCard } from './attendance-mobile-card';
 import { FINDING_LABEL } from './finding-list';
 import { SessionFormDialog } from './session-form-dialog';
 import { SheetsExportButton, SheetsExportDialog, SheetsExportHistory, useSheetsExport } from './sheets-export';
@@ -97,6 +99,8 @@ export function AttendancePage() {
   /** Di desktop 1280–1535px saat panel detail terbuka berdampingan, kolom sekunder yang sudah tampil di panel detail diringkas agar tabel utama pas tanpa terpotong. */
   const isDockedOpen = canDock && detailId !== null;
   const compactSecondaryCol = isDockedOpen ? 'hidden 2xl:table-cell' : undefined;
+  /** Di mobile, saat ada data sesi, tiap sesi tampil sebagai kartu tersendiri dengan jarak jelas di atas kanvas. */
+  const hasMobileCards = items.length > 0;
 
   const openDetail = (id: string, trigger?: HTMLElement | null) => {
     if (trigger) returnFocusRef.current = trigger;
@@ -293,7 +297,12 @@ export function AttendancePage() {
         </div>
       </div>
 
-      <Card className="rounded-xl shadow-xs">
+      <Card
+        className={cn(
+          'rounded-xl shadow-xs',
+          hasMobileCards && 'max-sm:overflow-visible max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none',
+        )}
+      >
         {list.isError && !list.data ? (
           <ErrorState error={list.error} onRetry={() => void list.refetch()} />
         ) : (
@@ -307,6 +316,16 @@ export function AttendancePage() {
                   getRowId={(row) => row.id}
                   isFetching={list.isFetching}
                   pagination={{ page, pageSize: PAGE_SIZE, total: list.data.total, onPageChange: (next) => update({ page: String(next) }, { resetPage: false }) }}
+                  renderMobileCard={(row, index) => (
+                    <AttendanceMobileCard
+                      item={row}
+                      number={rowNumber(index, page, PAGE_SIZE)}
+                      isActive={detailId === row.id}
+                      panelId={detailId === row.id && canDock ? detailPanelId : undefined}
+                      onOpenDetail={(trigger) => openDetail(row.id, trigger)}
+                      onDelete={() => setDeleting({ id: row.id, label: sessionLabel(row) })}
+                    />
+                  )}
                   empty={
                     hasFilters ? (
                       <NoResultsState query={values.search || undefined} onReset={resetFilters} />
