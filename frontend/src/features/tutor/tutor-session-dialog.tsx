@@ -275,14 +275,14 @@ function TutorSessionDetailBody({
         </div>
       </section>
 
-      {/* 4. Jejak Validasi: bobot visual rendah agar tidak mengganggu konten utama */}
+      {/* 4. Jejak Validasi: simetris & tenang di bawah garis pemisah halus */}
       <section aria-label="Jejak validasi" className="border-t border-border/75 pt-3.5">
-        <dl className="grid grid-cols-1 gap-2.5 text-meta tabular-nums min-[360px]:grid-cols-2 min-[360px]:gap-x-4">
-          <div className="min-w-0">
+        <dl className="grid grid-cols-1 gap-2.5 text-center text-meta tabular-nums min-[360px]:grid-cols-2 min-[360px]:gap-0">
+          <div className="min-w-0 min-[360px]:px-2">
             <dt className="text-muted">Disubmit</dt>
             <dd className="mt-0.5 text-text/80">{formatTimestamp(session.submitted_at)}</dd>
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 min-[360px]:border-s min-[360px]:border-border/60 min-[360px]:px-2">
             <dt className="text-muted">Divalidasi</dt>
             <dd className="mt-0.5 text-text/80">{session.reviewed_at ? formatTimestamp(session.reviewed_at) : '—'}</dd>
           </div>
