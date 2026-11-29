@@ -35,7 +35,7 @@ describe('Tutor: panel samping detail & revisi sesi di desktop', () => {
     vi.unstubAllGlobals();
   });
 
-  it('di desktop (≥ 1024px) menampilkan DockedSidePanel (<aside>) di luar <main> dan memulihkan fokus saat ditutup', async () => {
+  it('di desktop (≥ 1024px) menampilkan DockedSidePanel (<aside>) 4-section editorial di luar <main> dan memulihkan fokus saat ditutup', async () => {
     mockDesktopViewport(true);
     useFakeBackend();
     const user = await openHistory('farhan', '2026-10');
@@ -48,6 +48,16 @@ describe('Tutor: panel samping detail & revisi sesi di desktop', () => {
     expect(within(panel).getByText('Aisyah')).toBeInTheDocument();
     expect(screen.getByRole('main').contains(panel)).toBe(false);
     expect(trigger).toHaveAttribute('aria-controls', panel.id);
+
+    // 4 section editorial terpisah jelas; Materi & Catatan tampil full-width (tidak terjepit di <dl> 2-kolom).
+    expect(within(panel).getByRole('region', { name: 'Ringkasan sesi' })).toBeInTheDocument();
+    expect(within(panel).getByRole('region', { name: 'Jadwal sesi' })).toBeInTheDocument();
+    const learningSection = within(panel).getByRole('region', { name: 'Isi pembelajaran' });
+    expect(within(learningSection).getByText('Materi pembelajaran').closest('dl')).toBeNull();
+    expect(within(learningSection).getByText('Catatan pembelajaran').closest('dl')).toBeNull();
+    const auditSection = within(panel).getByRole('region', { name: 'Jejak validasi' });
+    expect(within(auditSection).getByText('Disubmit')).toBeInTheDocument();
+    expect(within(auditSection).getByText('Divalidasi')).toBeInTheDocument();
 
     await user.click(within(panel).getByRole('button', { name: 'Tutup' }));
     await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Detail sesi' })).not.toBeInTheDocument());

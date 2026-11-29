@@ -1,8 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, PencilLine, Send } from 'lucide-react';
+import { Calendar, ChevronLeft, ChevronRight, Clock, PencilLine, Send } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type MutableRefObject } from 'react';
 import { useForm } from 'react-hook-form';
-import { reviseAttendanceRequestSchema, type ReviseAttendanceRequest, type TutorSession } from '@mumtaz/contracts';
+import {
+  reviseAttendanceRequestSchema,
+  type ReviseAttendanceRequest,
+  type SessionValidity,
+  type TutorSession,
+} from '@mumtaz/contracts';
 import { Button } from '../../components/ui/actions/button';
 import { ValidityBadge } from '../../components/ui/data-display/status-badge';
 import { useNotification } from '../../components/ui/feedback/notification-provider';
@@ -10,7 +15,6 @@ import { SessionDetailSkeleton } from '../../components/ui/feedback/skeleton';
 import { ErrorState, InlineAlert } from '../../components/ui/feedback/states';
 import { ConfirmDialog } from '../../components/ui/overlay/dialog';
 import { DockedSidePanel, SideDrawer, useIsDesktop } from '../../components/ui/overlay/side-panel';
-import { DescriptionList } from '../../components/ui/surfaces/layout-primitives';
 import { toApiError } from '../../lib/api-error';
 import { cn } from '../../lib/cn';
 import { formatDuration, formatLessonDate, formatLessonTime, formatTimestamp } from '../../lib/format';
@@ -146,6 +150,148 @@ export function useTutorSessionPanel(items: TutorSession[], scopeKey?: string) {
   };
 }
 
+/** Nada latar & batas sangat lembut untuk kartu ringkasan status di bagian atas panel detail. */
+function sessionHeroTone(validity: SessionValidity | null | undefined, revised: boolean): string {
+  if (revised || !validity) return 'border-info/20 bg-info-subtle/45';
+  if (validity === 'valid') return 'border-success/20 bg-success-subtle/45';
+  if (validity === 'needs_revision') return 'border-warning/25 bg-warning-subtle/50';
+  return 'border-danger/20 bg-danger-subtle/45';
+}
+
+/** Peringatan alasan validitas / pesan Admin saat sesi perlu revisi atau ditolak. */
+function SessionFeedbackAlert({ session }: { session: TutorSession }) {
+  return (
+    <InlineAlert
+      tone={session.status === 'rejected' ? 'danger' : 'warning'}
+      title={session.status === 'rejected' ? 'Alasan penolakan' : 'Yang perlu diperbaiki'}
+    >
+      {session.validity_reason && (
+        <p>
+          <AiText text={session.validity_reason} />
+        </p>
+      )}
+      {session.admin_note && (
+        <p className={cn('whitespace-pre-line', session.validity_reason && 'mt-2 border-t border-current/10 pt-2')}>
+          <span className="font-medium text-text">Pesan Admin: </span>
+          {session.admin_note}
+        </p>
+      )}
+    </InlineAlert>
+  );
+}
+
+/**
+ * Tampilan baca detail sesi Tutor dalam 4 lapisan editorial:
+ * 1. Fokus sesi (status validitas + durasi, mata pelajaran, identitas murid) berlatar warna status lembut.
+ * 2. Strip jadwal (tanggal & jam les) berlatar netral tipis, 2 kolom responsif (1 kolom di < 360px).
+ * 3. Isi pembelajaran full-width (blok materi beraksen sage tipis + catatan belajar lega).
+ * 4. Jejak validasi tenang di bawah garis pemisah halus.
+ */
+function TutorSessionDetailBody({
+  session,
+  revised,
+  showFeedbackAlert,
+}: {
+  session: TutorSession;
+  revised: boolean;
+  showFeedbackAlert: boolean;
+}) {
+  return (
+    <div className="flex flex-col gap-4">
+      {/* 1. Fokus Sesi: status, durasi, mata pelajaran, dan identitas murid */}
+      <section
+        aria-label="Ringkasan sesi"
+        className={cn('rounded-xl border px-3.5 py-3 sm:px-4 sm:py-3.5', sessionHeroTone(session.validity, revised))}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <ValidityBadge validity={revised ? null : session.validity} />
+          <span className="inline-flex items-center gap-1 rounded-full bg-surface/85 px-2.5 py-0.5 text-meta font-medium text-text tabular-nums ring-1 ring-inset ring-border/70">
+            <Clock aria-hidden className="size-3 shrink-0 text-muted" />
+            {formatDuration(session.duration_minutes)}
+          </span>
+        </div>
+
+        <h3 className="mt-2.5 text-[15px] font-semibold leading-snug text-balance [overflow-wrap:anywhere] text-text">
+          {session.subject_name}
+        </h3>
+        <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-meta leading-relaxed text-pretty text-muted">
+          <span className="font-medium text-text/90">{session.student_name}</span>
+          <span aria-hidden>·</span>
+          <span>
+            {session.grade} · {session.school_name}
+          </span>
+        </p>
+      </section>
+
+      {showFeedbackAlert && <SessionFeedbackAlert session={session} />}
+
+      {/* 2. Strip Jadwal Ringkas: khusus data pendek terstruktur */}
+      <section aria-label="Jadwal sesi" className="rounded-xl border border-border/75 bg-surface-muted/55 px-3.5 py-3 sm:px-4">
+        <dl className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 min-[360px]:gap-x-4">
+          <div className="min-w-0">
+            <dt className="flex items-center gap-1.5 text-meta font-medium text-muted">
+              <Calendar aria-hidden className="size-3.5 shrink-0 text-primary/80" />
+              Tanggal les
+            </dt>
+            <dd className="mt-1 text-sm font-medium text-text">
+              <time dateTime={session.lesson_date}>{formatLessonDate(session.lesson_date)}</time>
+            </dd>
+          </div>
+          <div className="min-w-0 min-[360px]:border-s min-[360px]:border-border/70 min-[360px]:ps-4">
+            <dt className="flex items-center gap-1.5 text-meta font-medium text-muted">
+              <Clock aria-hidden className="size-3.5 shrink-0 text-primary/80" />
+              Jam les
+            </dt>
+            <dd className="mt-1 text-sm font-medium text-text tabular-nums">
+              {formatLessonTime(session.start_time, session.end_time)}
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      {/* 3. Isi Pembelajaran: blok full-width agar nyaman dibaca di HP maupun desktop */}
+      <section aria-label="Isi pembelajaran" className="flex flex-col gap-3">
+        <div className="rounded-xl border border-primary/15 bg-primary-subtle/35 px-3.5 py-3 sm:px-4">
+          <div className="flex items-stretch gap-2.5">
+            <span aria-hidden className="my-0.5 w-0.5 shrink-0 rounded-full bg-primary/55" />
+            <div className="min-w-0 flex-1">
+              <p className="text-meta font-semibold text-primary">Materi pembelajaran</p>
+              <p className="mt-1 text-sm font-medium leading-relaxed text-pretty [overflow-wrap:anywhere] text-text">
+                {session.learning_material}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-border/80 bg-surface px-3.5 py-3 sm:px-4 sm:py-3.5">
+          <p className="text-meta font-semibold text-text">Catatan pembelajaran</p>
+          {session.learning_notes ? (
+            <p className="mt-1.5 max-w-[60ch] whitespace-pre-line text-sm leading-relaxed text-pretty [overflow-wrap:anywhere] text-text/90">
+              {session.learning_notes}
+            </p>
+          ) : (
+            <p className="mt-1.5 text-sm text-muted">Belum ada catatan tambahan.</p>
+          )}
+        </div>
+      </section>
+
+      {/* 4. Jejak Validasi: bobot visual rendah agar tidak mengganggu konten utama */}
+      <section aria-label="Jejak validasi" className="border-t border-border/75 pt-3.5">
+        <dl className="grid grid-cols-1 gap-2.5 text-meta tabular-nums min-[360px]:grid-cols-2 min-[360px]:gap-x-4">
+          <div className="min-w-0">
+            <dt className="text-muted">Disubmit</dt>
+            <dd className="mt-0.5 text-text/80">{formatTimestamp(session.submitted_at)}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-muted">Divalidasi</dt>
+            <dd className="mt-0.5 text-text/80">{session.reviewed_at ? formatTimestamp(session.reviewed_at) : '—'}</dd>
+          </div>
+        </dl>
+      </section>
+    </div>
+  );
+}
+
 /** Form revisi: hanya sesi milik sendiri yang Perlu revisi dengan approval menunggu (revisi PM). */
 function RevisionForm({
   session,
@@ -209,11 +355,11 @@ function RevisionForm({
         idPrefix="revision"
         layout="stacked"
       />
-      <div className="flex justify-end gap-2 border-t border-border pt-3">
-        <Button variant="secondary" onClick={onCancel} disabled={mutation.isPending}>
+      <div className="flex flex-col-reverse gap-2 border-t border-border pt-3 sm:flex-row sm:justify-end">
+        <Button variant="secondary" onClick={onCancel} disabled={mutation.isPending} className="w-full sm:w-auto">
           Batal
         </Button>
-        <Button type="submit" loading={mutation.isPending} icon={<Send aria-hidden className="size-4" />}>
+        <Button type="submit" loading={mutation.isPending} icon={<Send aria-hidden className="size-4" />} className="w-full sm:w-auto">
           Kirim revisi
         </Button>
       </div>
@@ -290,6 +436,10 @@ export function TutorSessionDialog({
 
   const revised = revisedId === activeSession.id;
   const canRevise = activeSession.status === 'revision_requested' && !revised;
+  const showFeedbackAlert =
+    !revised &&
+    Boolean(activeSession.validity_reason || activeSession.admin_note) &&
+    (activeSession.status === 'revision_requested' || activeSession.status === 'rejected');
   const confirmOpen = pendingLocalAction !== null || Boolean(pendingSession);
   const showNavigation = !editing && typeof currentIndex === 'number' && typeof totalCount === 'number' && totalCount > 1;
 
@@ -340,65 +490,25 @@ export function TutorSessionDialog({
   const title = editing ? 'Revisi sesi' : 'Detail sesi';
   const description = `${formatLessonDate(activeSession.lesson_date)} · ${activeSession.student_name}`;
 
-  const body = (
+  const body = editing ? (
     <div className="flex flex-col gap-4">
-      {!revised &&
-        (activeSession.validity_reason || activeSession.admin_note) &&
-        (activeSession.status === 'revision_requested' || activeSession.status === 'rejected') && (
-          <InlineAlert
-            tone={activeSession.status === 'rejected' ? 'danger' : 'warning'}
-            title={activeSession.status === 'rejected' ? 'Alasan penolakan' : 'Yang perlu diperbaiki'}
-          >
-            {activeSession.validity_reason && (
-              <p>
-                <AiText text={activeSession.validity_reason} />
-              </p>
-            )}
-            {activeSession.admin_note && (
-              <p className={cn('whitespace-pre-line', activeSession.validity_reason && 'mt-2 border-t border-current/10 pt-2')}>
-                <span className="font-medium text-text">Pesan Admin: </span>
-                {activeSession.admin_note}
-              </p>
-            )}
-          </InlineAlert>
-        )}
-
-      {editing ? (
-        <RevisionForm
-          key={activeSession.id}
-          session={activeSession}
-          onCancel={handleRequestCancelEdit}
-          onDirtyChange={setDirty}
-          onSubmittingChange={setSubmitting}
-          onDone={() => {
-            setEditing(false);
-            setDirty(false);
-            setSubmitting(false);
-            setRevisedId(activeSession.id);
-          }}
-        />
-      ) : (
-        <>
-          <div className="flex flex-wrap items-center gap-2">
-            <ValidityBadge validity={revised ? null : activeSession.validity} />
-          </div>
-          <DescriptionList
-            items={[
-              { label: 'Nama murid', value: activeSession.student_name },
-              { label: 'Kelas · Sekolah', value: `${activeSession.grade} · ${activeSession.school_name}` },
-              { label: 'Mata pelajaran', value: activeSession.subject_name },
-              { label: 'Tanggal les', value: formatLessonDate(activeSession.lesson_date) },
-              { label: 'Jam les', value: formatLessonTime(activeSession.start_time, activeSession.end_time) },
-              { label: 'Durasi les', value: formatDuration(activeSession.duration_minutes) },
-              { label: 'Disubmit', value: formatTimestamp(activeSession.submitted_at) },
-              { label: 'Divalidasi', value: activeSession.reviewed_at ? formatTimestamp(activeSession.reviewed_at) : '—' },
-              { label: 'Materi pembelajaran', value: activeSession.learning_material },
-              { label: 'Catatan pembelajaran', value: activeSession.learning_notes ?? '—' },
-            ]}
-          />
-        </>
-      )}
+      {showFeedbackAlert && <SessionFeedbackAlert session={activeSession} />}
+      <RevisionForm
+        key={activeSession.id}
+        session={activeSession}
+        onCancel={handleRequestCancelEdit}
+        onDirtyChange={setDirty}
+        onSubmittingChange={setSubmitting}
+        onDone={() => {
+          setEditing(false);
+          setDirty(false);
+          setSubmitting(false);
+          setRevisedId(activeSession.id);
+        }}
+      />
     </div>
+  ) : (
+    <TutorSessionDetailBody session={activeSession} revised={revised} showFeedbackAlert={showFeedbackAlert} />
   );
 
   const footer =
@@ -424,7 +534,7 @@ export function TutorSessionDialog({
             >
               Sebelumnya
             </Button>
-            <span className="text-meta text-muted tabular-nums">
+            <span className="shrink-0 text-meta text-muted tabular-nums">
               {currentIndex + 1} / {totalCount}
             </span>
             <Button
