@@ -6,7 +6,8 @@ import type { PayrollPreviewResponse, PayrollTutorSummary } from '@mumtaz/contra
 import { Avatar } from '../../components/ui/data-display/avatar';
 import { ValidityBadge } from '../../components/ui/data-display/status-badge';
 import { EmptyState, InlineAlert } from '../../components/ui/feedback/states';
-import { Card, StatCard } from '../../components/ui/surfaces/layout-primitives';
+import { CountUp } from '../../components/ui/motion/count-up';
+import { Card } from '../../components/ui/surfaces/layout-primitives';
 import { cn } from '../../lib/cn';
 import { formatDuration, formatLessonDate, formatPeriod, formatRupiah } from '../../lib/format';
 
@@ -38,7 +39,7 @@ export function PayrollSessionLines({ caption, rows, amountLabel }: { caption: s
       <table className="w-full text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead>
-          <tr className="border-b border-border bg-surface-muted text-start text-meta text-muted [&>th]:h-10 [&>th]:px-4 [&>th]:font-medium [&>th]:whitespace-nowrap">
+          <tr className="border-b border-border/75 bg-surface-muted/70 text-start text-meta text-muted [&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium [&>th]:whitespace-nowrap">
             <th scope="col" className="text-start">Tanggal les</th>
             <th scope="col" className="text-start">Siswa</th>
             <th scope="col" className="text-start">Mata pelajaran</th>
@@ -49,7 +50,7 @@ export function PayrollSessionLines({ caption, rows, amountLabel }: { caption: s
         </thead>
         <tbody>
           {rows.map((line) => (
-            <tr key={line.session_id} className={cn('border-b border-border last:border-0 [&>td]:h-11 [&>td]:px-4 [&>td]:py-2.5', line.counted ? 'text-text' : 'text-muted')}>
+            <tr key={line.session_id} className={cn('border-b border-border/75 last:border-0 [&>td]:px-4 [&>td]:py-3', line.counted ? 'text-text' : 'text-muted')}>
               <td className="whitespace-nowrap">{formatLessonDate(line.lesson_date)}</td>
               <td>
                 {line.student_name} <span className="whitespace-nowrap text-muted">({line.student_grade})</span>
@@ -73,7 +74,7 @@ export function rupiahCount(amount: string) {
 
 function Breakdown({ items }: { items: { label: string; value: ReactNode; strong?: boolean }[] }) {
   return (
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 px-4 py-3 sm:grid-cols-4 sm:px-5">
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 px-4 py-3.5 sm:grid-cols-4 sm:px-5">
       {items.map((item) => (
         <div key={item.label} className="min-w-0">
           <dt className="text-meta text-muted">{item.label}</dt>
@@ -85,21 +86,26 @@ function Breakdown({ items }: { items: { label: string; value: ReactNode; strong
 }
 
 function TutorPayrollCard({ tutor }: { tutor: PayrollTutorSummary }) {
+  const headingId = `payroll-tutor-${tutor.tutor_id}`;
+
   return (
-    <Card
-      className="[&>div:first-child]:bg-[#e9eeec]"
-      leading={<Avatar seed={tutor.tutor_id} name={tutor.tutor_name} size={40} decorative />}
-      title={tutor.tutor_name}
-      description={`${tutor.counted_sessions} sesi dihitung`}
-      actions={
-        <div className="flex items-center gap-3">
-          <span className="text-end">
+    <section aria-labelledby={headingId} className="overflow-hidden rounded-xl border border-border bg-surface shadow-xs">
+      <div className="flex flex-col gap-3 border-b border-border/75 bg-surface-muted/55 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <Avatar seed={tutor.tutor_id} name={tutor.tutor_name} size={40} decorative />
+          <div className="min-w-0">
+            <h2 id={headingId} className="break-words text-card-title text-text">{tutor.tutor_name}</h2>
+            <p className="text-meta text-muted">{tutor.counted_sessions} sesi dihitung</p>
+          </div>
+        </div>
+        <div className="border-t border-border/60 pt-2.5 sm:border-t-0 sm:pt-0 sm:text-end">
+          <div className="flex items-baseline justify-between gap-3 sm:block">
             <span className="block text-meta text-muted">Total pendapatan bersih tutor</span>
             <span className="block text-base font-semibold tabular-nums text-text">{formatRupiah(tutor.net_amount)}</span>
-          </span>
+          </div>
         </div>
-      }
-    >
+      </div>
+
       <Breakdown
         items={[
           { label: 'Jumlah sesi valid', value: `${tutor.counted_sessions} sesi` },
@@ -115,7 +121,7 @@ function TutorPayrollCard({ tutor }: { tutor: PayrollTutorSummary }) {
           rows={tutor.sessions.map((line) => ({ ...line, amount: line.gross_amount }))}
         />
       </SessionDisclosure>
-    </Card>
+    </section>
   );
 }
 
@@ -136,13 +142,56 @@ export function AdminPayrollView({ payroll, tutorId = '' }: { payroll: PayrollPr
   return (
     <>
       <PayrollWarnings warnings={payroll.warnings} />
-      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
-        <StatCard index={0} icon={Wallet} accent="blue" label="Total pendapatan kotor" count={rupiahCount(payroll.totals.gross_amount)} hint="Total tarif les sesi valid" />
-        <StatCard index={1} icon={Landmark} accent="green" label="Total pendapatan bersih" count={rupiahCount(payroll.totals.admin_fee_amount)} hint="Potongan admin untuk bimbel" />
-        <StatCard index={2} icon={HandCoins} accent="orange" label="Total gaji yang harus dibayarkan" count={rupiahCount(payroll.totals.net_amount)} hint="Pendapatan bersih seluruh tutor" />
-      </dl>
+      <div className="@container">
+        <dl className="grid grid-cols-1 gap-2.5 @xl:grid-cols-3 sm:gap-3.5">
+          <div className="flex flex-col justify-between rounded-xl border border-border bg-surface p-4 shadow-xs sm:p-5">
+            <dt className="flex items-center gap-2 text-xs font-medium text-muted sm:text-sm">
+              <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-lg bg-info-subtle text-info">
+                <Wallet className="size-4" />
+              </span>
+              <span>Total pendapatan kotor</span>
+            </dt>
+            <dd className="mt-2 sm:mt-3">
+              <span className="block text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] text-text tabular-nums sm:text-[1.65rem]">
+                <CountUp {...rupiahCount(payroll.totals.gross_amount)} />
+              </span>
+              <span className="mt-1 block text-meta text-muted">Total tarif les sesi valid</span>
+            </dd>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-primary/20 bg-primary-subtle/25 p-4 shadow-xs sm:p-5">
+            <dt className="flex items-center gap-2 text-xs font-medium text-text/80 sm:text-sm">
+              <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary-subtle text-primary">
+                <Landmark className="size-4" />
+              </span>
+              <span>Total pendapatan bersih</span>
+            </dt>
+            <dd className="mt-2 sm:mt-3">
+              <span className="block text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] text-text tabular-nums sm:text-[1.65rem]">
+                <CountUp {...rupiahCount(payroll.totals.admin_fee_amount)} />
+              </span>
+              <span className="mt-1 block text-meta text-muted">Potongan admin untuk bimbel</span>
+            </dd>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-warning/25 bg-warning-subtle/35 p-4 shadow-xs sm:p-5">
+            <dt className="flex items-center gap-2 text-xs font-medium text-text/80 sm:text-sm">
+              <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-lg bg-warning-subtle text-warning">
+                <HandCoins className="size-4" />
+              </span>
+              <span>Total gaji yang harus dibayarkan</span>
+            </dt>
+            <dd className="mt-2 sm:mt-3">
+              <span className="block text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] text-text tabular-nums sm:text-[1.65rem]">
+                <CountUp {...rupiahCount(payroll.totals.net_amount)} />
+              </span>
+              <span className="mt-1 block text-meta text-muted">Pendapatan bersih seluruh tutor</span>
+            </dd>
+          </div>
+        </dl>
+      </div>
       {tutors.length === 0 ? (
-        <Card>
+        <Card className="rounded-xl shadow-xs">
           <EmptyState title="Belum ada sesi" description={`Tidak ada sesi pada ${formatPeriod(payroll.period)}.`} />
         </Card>
       ) : (

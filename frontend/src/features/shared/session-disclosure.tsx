@@ -10,9 +10,9 @@ export function SessionDisclosure({ count, defaultOpen, children }: { count: num
     <Disclosure defaultOpen={defaultOpen}>
       {({ open }) => (
         <>
-          <DisclosureButton className="group flex h-11 w-full items-center justify-between border-t border-border px-4 text-start text-sm font-medium text-primary transition-colors duration-150 hover:bg-surface-muted focus-visible:-outline-offset-2 sm:px-5 motion-reduce:transition-none">
+          <DisclosureButton className="group flex min-h-11 w-full items-center justify-between border-t border-border/75 px-4 py-2.5 text-start text-sm font-medium text-primary transition-colors duration-150 hover:bg-surface-muted/60 focus-visible:-outline-offset-2 sm:px-5 motion-reduce:transition-none">
             Rincian sesi ({count})
-            <ChevronDown aria-hidden className="size-4 transition-transform duration-300 group-data-[open]:rotate-180 motion-reduce:transition-none" />
+            <ChevronDown aria-hidden className="size-4 shrink-0 transition-transform duration-300 group-data-[open]:rotate-180 motion-reduce:transition-none" />
           </DisclosureButton>
           <AnimatePresence initial={false}>
             {open && (
@@ -23,7 +23,7 @@ export function SessionDisclosure({ count, defaultOpen, children }: { count: num
                 transition={{ duration: reduceMotion ? 0 : 0.3, ease: [0.22, 1, 0.36, 1] }}
                 className="overflow-hidden"
               >
-                <DisclosurePanel static className="border-t border-border">{children}</DisclosurePanel>
+                <DisclosurePanel static className="border-t border-border/75">{children}</DisclosurePanel>
               </m.div>
             )}
           </AnimatePresence>
@@ -32,4 +32,3 @@ export function SessionDisclosure({ count, defaultOpen, children }: { count: num
     </Disclosure>
   );
 }
-

@@ -87,9 +87,9 @@ export function AttendancePage() {
       id: 'lesson_date',
       header: 'Tanggal & jam',
       cell: ({ row }) => (
-        <div className="whitespace-nowrap">
+        <div className="flex flex-wrap items-baseline gap-x-1.5 sm:block">
           <p className="whitespace-nowrap">{formatShortDate(row.original.lesson_date)}</p>
-          <p className="text-meta text-muted">{formatLessonTime(row.original.start_time, row.original.end_time)}</p>
+          <p className="text-meta text-muted tabular-nums">{formatLessonTime(row.original.start_time, row.original.end_time)}</p>
         </div>
       ),
     },
@@ -99,8 +99,8 @@ export function AttendancePage() {
       header: 'Nama murid',
       meta: { cardTitle: true },
       cell: ({ row }) => (
-        <div className="max-w-52 min-w-0">
-          <p className="truncate" title={row.original.student_name}>{row.original.student_name}</p>
+        <div className="min-w-0 sm:max-w-52">
+          <p className="truncate font-medium text-text sm:font-normal" title={row.original.student_name}>{row.original.student_name}</p>
           <p className="truncate text-meta text-muted" title={`${row.original.grade} · ${row.original.school_name}`}>
             {row.original.grade} · {row.original.school_name}
           </p>
@@ -108,14 +108,14 @@ export function AttendancePage() {
       ),
     },
     { accessorKey: 'subject_name', header: 'Mata pelajaran' },
-    { id: 'duration', header: 'Durasi', cell: ({ row }) => <span className="whitespace-nowrap">{formatDuration(row.original.duration_minutes)}</span> },
+    { id: 'duration', header: 'Durasi', cell: ({ row }) => <span className="whitespace-nowrap tabular-nums">{formatDuration(row.original.duration_minutes)}</span> },
     { id: 'validity', header: 'Validitas data', cell: ({ row }) => <ValidityBadge validity={row.original.validity} /> },
     {
       id: 'findings',
       header: 'Temuan',
       cell: ({ row }) => {
         const labels = [...new Set(row.original.findings.filter((f) => f.review_status !== 'superseded').map((f) => FINDING_LABEL[f.finding_type]))];
-        return labels.length === 0 ? <span className="text-meta text-muted">—</span> : <p className="max-w-48 min-w-32 text-meta text-text">{labels.join(', ')}</p>;
+        return labels.length === 0 ? <span className="text-meta text-muted">—</span> : <p className="text-meta text-text sm:max-w-48 sm:min-w-32">{labels.join(', ')}</p>;
       },
     },
     {
@@ -161,29 +161,40 @@ export function AttendancePage() {
         totalSessions={!hasFilters && list.data && exporter.dialog?.period === period ? list.data.total : undefined}
       />
 
-      {/* Toolbar ringkas: baris 1 cari + periode + aksi, baris 2 chip filter. */}
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <div role="search" className="w-full sm:w-auto sm:min-w-44 sm:flex-1 lg:max-w-sm">
+      {/* Toolbar terpadu: rapi bertingkat di mobile (search → periode → 2x2 filter → aksi), ringkas sejajar di desktop. */}
+      <div
+        role="search"
+        aria-label="Filter data absensi"
+        className="flex flex-col gap-2.5 rounded-xl border border-border bg-surface p-3 shadow-xs sm:gap-3 sm:p-4"
+      >
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2.5">
+          <div className="w-full sm:min-w-48 sm:flex-1 lg:max-w-sm">
             <label htmlFor="filter-search" className="sr-only">Cari sesi</label>
-            <SearchInput id="filter-search" value={values.search} onChange={(search) => update({ search })} placeholder="Cari tutor, siswa, mapel, materi" className="sm:w-full" />
+            <SearchInput
+              id="filter-search"
+              value={values.search}
+              onChange={(search) => update({ search })}
+              placeholder="Cari tutor, siswa, mapel, materi"
+              className="w-full"
+            />
           </div>
-          <PeriodSelector value={period} onChange={setPeriod} hideLabel />
-          <div className="ms-auto flex shrink-0 items-center gap-2">
-            <SheetsExportButton exporter={exporter} period={period} />
-            <Button icon={<Plus aria-hidden className="size-4" />} onClick={() => setForm({ session: null })}>
-              <span className="max-sm:sr-only">Tambah sesi</span>
+          <PeriodSelector value={period} onChange={setPeriod} hideLabel fullWidthOnMobile />
+          <div className="grid grid-cols-2 gap-2 sm:ms-auto sm:flex sm:shrink-0 sm:items-center">
+            <SheetsExportButton exporter={exporter} period={period} className="w-full sm:w-auto" />
+            <Button icon={<Plus aria-hidden className="size-4" />} onClick={() => setForm({ session: null })} className="w-full sm:w-auto">
+              Tambah sesi
             </Button>
           </div>
         </div>
-        <div role="group" aria-label="Filter sesi" className="flex flex-wrap items-center gap-2">
-          <SlidersHorizontal aria-hidden className="me-0.5 size-4 shrink-0 text-muted max-sm:hidden" />
+        <div role="group" aria-label="Filter sesi" className="grid grid-cols-2 gap-2 border-t border-border/70 pt-2.5 sm:flex sm:flex-wrap sm:items-center sm:pt-3">
+          <SlidersHorizontal aria-hidden className="me-0.5 hidden size-4 shrink-0 text-muted sm:block" />
           <FilterSelect
             label="Validitas"
             allLabel="Semua validitas"
             value={values.validity}
             onChange={(next) => update({ validity: next })}
             options={VALIDITY_FILTERS.map((option) => ({ value: option, label: VALIDITY_LABELS[option] }))}
+            className="w-full justify-between sm:w-auto sm:justify-start"
           />
           <FilterSelect
             label="Tutor"
@@ -191,6 +202,7 @@ export function AttendancePage() {
             value={values.tutor_id}
             onChange={(next) => update({ tutor_id: next })}
             options={(options.data?.tutors ?? []).map((o) => ({ value: o.id, label: o.full_name }))}
+            className="w-full justify-between sm:w-auto sm:justify-start"
           />
           <FilterSelect
             label="Siswa"
@@ -198,6 +210,7 @@ export function AttendancePage() {
             value={values.student_id}
             onChange={(next) => update({ student_id: next })}
             options={(options.data?.students ?? []).map((o) => ({ value: o.id, label: o.full_name }))}
+            className="w-full justify-between sm:w-auto sm:justify-start"
           />
           <FilterSelect
             label="Mapel"
@@ -205,12 +218,13 @@ export function AttendancePage() {
             value={values.subject_id}
             onChange={(next) => update({ subject_id: next })}
             options={(options.data?.subjects ?? []).map((o) => ({ value: o.id, label: o.name }))}
+            className="w-full justify-between sm:w-auto sm:justify-start"
           />
           {hasFilters && (
             <button
               type="button"
               onClick={resetFilters}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-primary transition-colors duration-150 animate-pop-in hover:bg-primary-subtle pointer-coarse:h-11 motion-reduce:animate-none motion-reduce:transition-none"
+              className="col-span-2 inline-flex min-h-8 items-center justify-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-primary transition-colors duration-150 animate-pop-in hover:bg-primary-subtle sm:col-span-1 sm:justify-start pointer-coarse:min-h-11 motion-reduce:animate-none motion-reduce:transition-none"
             >
               <RotateCcw aria-hidden className="size-3.5" />
               Reset filter
@@ -219,7 +233,7 @@ export function AttendancePage() {
         </div>
       </div>
 
-      <Card>
+      <Card className="rounded-xl shadow-xs">
         {list.isError && !list.data ? (
           <ErrorState error={list.error} onRetry={() => void list.refetch()} />
         ) : (
