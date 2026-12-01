@@ -1,6 +1,7 @@
-import { and, asc, count, eq, inArray } from 'drizzle-orm';
+import { and, count, eq, inArray } from 'drizzle-orm';
 import { Decimal } from 'decimal.js';
 import type {
+  BillingFamily,
   BillingLine,
   BillingQuery,
   BillingResponse,
@@ -33,17 +34,23 @@ const byLessonTime = (a: SessionView, b: SessionView) =>
   (hhmm(a.start_time) ?? '').localeCompare(hhmm(b.start_time) ?? '') ||
   a.id.localeCompare(b.id);
 
+export interface StudentBilling {
+  students: BillingStudent[];
+  /** Sesi dihitung tanpa tarif (kelas tidak didukung): tidak ditagih, perlu dicek Admin. */
+  warnings: string[];
+}
+
 /**
- * `GET /admin/billing` — tagihan per murid: hanya sesi yang dihitung (approved; Valid atau Perlu revisi
- * yang Disetujui) dengan tarif les snapshot (kotor) per sesi. Sesi dihitung tanpa tarif tidak diberi
- * nominal palsu; muncul sebagai peringatan.
+ * Tagihan per murid: hanya sesi yang dihitung (approved; Valid atau Perlu revisi yang Disetujui) dengan
+ * tarif les snapshot (kotor) per sesi. Sesi dihitung tanpa tarif tidak diberi nominal palsu; muncul sebagai
+ * peringatan. Dipakai Penagihan Admin (dikelompokkan per keluarga) dan Tagihan Orang Tua (satu anak).
  */
-export async function getBilling(ctx: ServiceContext, query: BillingQuery): Promise<BillingResponse> {
+export async function billStudents(ctx: ServiceContext, period: BillingQuery['period'], studentId?: string): Promise<StudentBilling> {
   const rows = (
     await sessionsInPeriod(
       ctx.db,
-      query.period,
-      and(eq(lessonSessions.status, 'approved'), query.student_id ? eq(lessonSessions.student_id, query.student_id) : undefined),
+      period,
+      and(eq(lessonSessions.status, 'approved'), studentId ? eq(lessonSessions.student_id, studentId) : undefined),
     )
   ).sort(byLessonTime);
 
@@ -61,52 +68,118 @@ export async function getBilling(ctx: ServiceContext, query: BillingQuery): Prom
     byStudent.set(row.student_id, entry);
   }
 
-  const studentIds = [...byStudent.keys()];
-  const parents =
-    studentIds.length === 0
-      ? []
-      : await ctx.db
-          .select({ student_id: parentStudents.student_id, full_name: users.full_name })
-          .from(parentStudents)
-          .innerJoin(users, eq(users.id, parentStudents.parent_user_id))
-          .where(and(inArray(parentStudents.student_id, studentIds), eq(users.is_active, true)))
-          .orderBy(asc(users.full_name));
-
   const students: BillingStudent[] = [...byStudent.entries()]
-    .map(([studentId, entry]) => ({
-      student_id: studentId,
+    .map(([id, entry]) => ({
+      student_id: id,
       student_name: entry.first.student_name,
-      grade: [...new Set(entry.lines.map(line => line.grade))].join(' → '),
+      grade: [...new Set(entry.lines.map((line) => line.grade))].join(' → '),
       school_name: entry.first.school_name,
-      parent_names: parents.filter((parent) => parent.student_id === studentId).map((parent) => parent.full_name),
       sessions: entry.lines.length,
       total_amount: money(entry.total),
       lines: entry.lines,
     }))
-    .sort((a, b) => a.student_name.localeCompare(b.student_name) || a.student_id.localeCompare(b.student_id));
+    .sort(byStudentName);
 
   return {
-    period: query.period,
     students,
-    total_sessions: students.reduce((sum, student) => sum + student.sessions, 0),
-    total_amount: money(students.reduce((sum, student) => sum.plus(student.total_amount), new Decimal(0))),
     warnings: [...unpriced.entries()].map(
       ([name, count]) => `${name}: ${count} sesi dihitung belum memiliki tarif (kelas tidak didukung); tidak ditagihkan.`,
     ),
   };
 }
 
-/** Tagihan satu murid untuk invoice; 404 bila murid tidak punya sesi yang dihitung pada periode. */
-export async function getStudentBilling(ctx: ServiceContext, studentId: string, period: BillingQuery['period']): Promise<BillingStudent> {
-  const billing = await getBilling(ctx, { period, student_id: studentId });
-  const student = billing.students[0];
-  if (!student) throw notFound('Tagihan murid pada periode ini');
-  return student;
+const byStudentName = (a: BillingStudent, b: BillingStudent) =>
+  a.student_name.localeCompare(b.student_name, 'id') || a.student_id.localeCompare(b.student_id);
+
+/**
+ * Kelompokkan murid bertagihan per keluarga: komponen terhubung dari relasi `parent_students` (orang tua
+ * aktif) di antara murid-murid itu (union-find). Ayah & ibu yang terhubung ke anak yang sama menjadi satu
+ * keluarga, sehingga tiap murid muncul tepat sekali dan total tidak dobel.
+ */
+async function groupByFamily(ctx: ServiceContext, students: BillingStudent[]): Promise<BillingFamily[]> {
+  const links =
+    students.length === 0
+      ? []
+      : await ctx.db
+          .select({ student_id: parentStudents.student_id, parent_id: users.id, full_name: users.full_name })
+          .from(parentStudents)
+          .innerJoin(users, eq(users.id, parentStudents.parent_user_id))
+          .where(and(inArray(parentStudents.student_id, students.map((student) => student.student_id)), eq(users.is_active, true)));
+
+  // Union-find atas node `s:<murid>` dan `p:<orang tua>`.
+  const root = new Map<string, string>();
+  const find = (node: string): string => {
+    const parent = root.get(node) ?? node;
+    if (parent === node) return node;
+    const top = find(parent);
+    root.set(node, top);
+    return top;
+  };
+  const union = (a: string, b: string) => {
+    const [ra, rb] = [find(a), find(b)];
+    if (ra !== rb) root.set(ra, rb);
+  };
+  for (const link of links) union(`s:${link.student_id}`, `p:${link.parent_id}`);
+
+  const parentNames = new Map(links.map((link) => [link.parent_id, link.full_name]));
+  const groups = new Map<string, { students: BillingStudent[]; parentIds: Set<string> }>();
+  for (const student of students) {
+    const key = find(`s:${student.student_id}`);
+    const group = groups.get(key) ?? { students: [], parentIds: new Set<string>() };
+    group.students.push(student);
+    groups.set(key, group);
+  }
+  for (const link of links) groups.get(find(`p:${link.parent_id}`))?.parentIds.add(link.parent_id);
+
+  const families: BillingFamily[] = [...groups.values()].map((group) => {
+    const parentIds = [...group.parentIds].sort();
+    const memberStudents = group.students.sort(byStudentName);
+    return {
+      family_id: parentIds[0] ?? (memberStudents[0] as BillingStudent).student_id,
+      parent_names: parentIds
+        .map((id) => parentNames.get(id) ?? '')
+        .filter(Boolean)
+        .sort((a, b) => a.localeCompare(b, 'id')),
+      sessions: memberStudents.reduce((sum, student) => sum + student.sessions, 0),
+      total_amount: money(memberStudents.reduce((sum, student) => sum.plus(student.total_amount), new Decimal(0))),
+      students: memberStudents,
+    };
+  });
+
+  // Keluarga berorang tua dulu (urut nama orang tua pertama), lalu murid tanpa orang tua (urut nama murid).
+  const label = (family: BillingFamily) => family.parent_names[0] ?? family.students[0]?.student_name ?? '';
+  return families.sort(
+    (a, b) =>
+      Number(a.parent_names.length === 0) - Number(b.parent_names.length === 0) ||
+      label(a).localeCompare(label(b), 'id') ||
+      a.family_id.localeCompare(b.family_id),
+  );
+}
+
+/** `GET /admin/billing` — tagihan per keluarga (kartu & invoice per orang tua). */
+export async function getBilling(ctx: ServiceContext, query: BillingQuery): Promise<BillingResponse> {
+  const { students, warnings } = await billStudents(ctx, query.period, query.student_id);
+  const families = await groupByFamily(ctx, students);
+  return {
+    period: query.period,
+    families,
+    total_sessions: families.reduce((sum, family) => sum + family.sessions, 0),
+    total_amount: money(families.reduce((sum, family) => sum.plus(family.total_amount), new Decimal(0))),
+    warnings,
+  };
+}
+
+/** Tagihan satu keluarga untuk invoice gabungan; 404 bila keluarga tidak bertagihan pada periode. */
+export async function getFamilyBilling(ctx: ServiceContext, familyId: string, period: BillingQuery['period']): Promise<BillingFamily> {
+  const { families } = await getBilling(ctx, { period });
+  const family = families.find((item) => item.family_id === familyId);
+  if (!family) throw notFound('Tagihan keluarga pada periode ini');
+  return family;
 }
 
 /**
  * `GET /parent/students/:student_id/billing` — tagihan satu anak yang terhubung, dihitung dengan aturan
- * yang sama persis dengan Penagihan Admin (`getBilling`). Anak tak terhubung → 403. Periode tanpa sesi
+ * yang sama persis dengan Penagihan Admin (`billStudents`). Anak tak terhubung → 403. Periode tanpa sesi
  * dihitung → total 0 (bukan 404). `pending_sessions` = sesi yang masih menunggu validasi/persetujuan.
  */
 export async function getParentBilling(
@@ -117,7 +190,7 @@ export async function getParentBilling(
 ): Promise<ParentBillingResponse> {
   await assertParentLinked(ctx, parentUserId, studentId);
   const [billing, [pending]] = await Promise.all([
-    getBilling(ctx, { period, student_id: studentId }),
+    billStudents(ctx, period, studentId),
     ctx.db
       .select({ n: count() })
       .from(lessonSessions)

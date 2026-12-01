@@ -34,18 +34,31 @@ export const billingStudentSchema = z.object({
   student_name: z.string(),
   grade: z.string(),
   school_name: z.string(),
-  /** Nama orang tua/wali terhubung (untuk "Kepada" di invoice); kosong bila belum ada. */
-  parent_names: z.array(z.string()),
   sessions: z.number().int().min(1),
   total_amount: moneyStringSchema,
   lines: z.array(billingLineSchema),
 });
 export type BillingStudent = z.infer<typeof billingStudentSchema>;
 
+/**
+ * Satu kartu/invoice tagihan = satu keluarga: orang tua (aktif) yang terhubung ke murid-murid bertagihan,
+ * digabung sebagai komponen terhubung `parent_students` (ayah & ibu dengan anak yang sama → satu keluarga),
+ * sehingga tiap murid muncul tepat sekali. `family_id` = UUID orang tua terkecil; murid tanpa orang tua
+ * menjadi keluarga sendiri dengan `family_id` = `student_id` dan `parent_names` kosong.
+ */
+export const billingFamilySchema = z.object({
+  family_id: uuidSchema,
+  parent_names: z.array(z.string()),
+  sessions: z.number().int().min(1),
+  total_amount: moneyStringSchema,
+  students: z.array(billingStudentSchema).min(1),
+});
+export type BillingFamily = z.infer<typeof billingFamilySchema>;
+
 /** `GET /admin/billing?period=&student_id=`. */
 export const billingResponseSchema = z.object({
   period: periodSchema,
-  students: z.array(billingStudentSchema),
+  families: z.array(billingFamilySchema),
   total_sessions: z.number().int().min(0),
   total_amount: moneyStringSchema,
   /** Sesi dihitung tanpa tarif (kelas tidak didukung): tidak ditagih, perlu dicek Admin. */
@@ -53,7 +66,7 @@ export const billingResponseSchema = z.object({
 });
 export type BillingResponse = z.infer<typeof billingResponseSchema>;
 
-/** `GET /admin/billing/:student_id/invoice.pdf?period=` — query invoice satu murid. */
+/** `GET /admin/billing/families/:family_id/invoice.pdf?period=` — query invoice gabungan satu keluarga. */
 export const invoiceQuerySchema = z.object({ period: periodSchema });
 
 /**

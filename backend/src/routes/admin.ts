@@ -44,8 +44,8 @@ import * as students from '../services/master-data/students.js';
 import * as subjects from '../services/master-data/subjects.js';
 import * as tutors from '../services/master-data/tutors.js';
 import { getPayrollPreview } from '../services/payroll-service.js';
-import { getBilling, getStudentBilling } from '../services/billing/billing-service.js';
-import { invoiceFileName, renderInvoicePdf } from '../services/billing/invoice-pdf.js';
+import { getBilling, getFamilyBilling } from '../services/billing/billing-service.js';
+import { billedName, invoiceFileName, renderInvoicePdf } from '../services/billing/invoice-pdf.js';
 import { exportAttendanceToSheets, listExportHistory, type ExportDeps } from '../services/exports/attendance-export-service.js';
 
 const idOf = (params: unknown) => parseInput(idParamSchema, params).id;
@@ -88,21 +88,21 @@ export function adminRouter(ctx: ServiceContext, exportDeps: ExportDeps, anomaly
     res.json(await getAdminRegistrationSources(ctx));
   });
 
-  /** Penagihan Orang Tua: sesi yang dihitung per murid + total tagihan (menggantikan Rekap). */
+  /** Penagihan Orang Tua: sesi yang dihitung per keluarga (orang tua) + total tagihan (menggantikan Rekap). */
   router.get('/admin/billing', async (req, res) => {
     res.json(await getBilling(ctx, parseInput(billingQuerySchema, req.query)));
   });
 
-  /** Invoice PDF satu murid untuk satu periode. */
-  router.get('/admin/billing/:id/invoice.pdf', async (req, res) => {
+  /** Invoice PDF gabungan satu keluarga (semua anak bertagihan) untuk satu periode. */
+  router.get('/admin/billing/families/:id/invoice.pdf', async (req, res) => {
     const { period } = parseInput(invoiceQuerySchema, req.query);
-    const student = await getStudentBilling(ctx, idOf(req.params), period);
-    const pdf = await renderInvoicePdf({ period, student, now: ctx.now() });
+    const family = await getFamilyBilling(ctx, idOf(req.params), period);
+    const pdf = await renderInvoicePdf({ period, family, now: ctx.now() });
     res
       .status(200)
       .set({
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="${invoiceFileName(period, student.student_name)}"`,
+        'Content-Disposition': `attachment; filename="${invoiceFileName(period, billedName(family))}"`,
         'Cache-Control': 'no-store',
       })
       .send(pdf);

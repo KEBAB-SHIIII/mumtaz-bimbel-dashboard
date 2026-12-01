@@ -30,7 +30,7 @@ describe('Tagihan Orang Tua (GET /parent/students/:id/billing)', () => {
 
     const adminView = billingResponseSchema.parse(
       (await admin.get(`/admin/billing?period=2026-10&student_id=${STUDENT_IDS.murid1}`).expect(200)).body,
-    ).students[0];
+    ).families[0]?.students[0];
     expect(body.total_amount).toBe(adminView?.total_amount);
     expect(body.lines.map((line) => line.amount)).toEqual(adminView?.lines.map((line) => line.amount));
   });

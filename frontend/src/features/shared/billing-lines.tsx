@@ -116,14 +116,16 @@ export function BillingMobileCard({ line, number }: BillingMobileCardProps) {
 interface BillingMobileSummaryProps {
   sessions: number;
   totalAmount: string;
+  /** Default "Total tagihan"; "Subtotal" untuk rincian satu anak di kartu keluarga Admin. */
+  label?: string;
 }
 
 /** Ringkasan total tagihan khusus tampilan mobile di bawah daftar kartu rincian sesi. */
-export function BillingMobileSummary({ sessions, totalAmount }: BillingMobileSummaryProps) {
+export function BillingMobileSummary({ sessions, totalAmount, label = 'Total tagihan' }: BillingMobileSummaryProps) {
   return (
     <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-primary/20 bg-primary-subtle/35 px-3.5 py-3">
       <div className="min-w-0">
-        <p className="text-meta font-semibold text-primary">Total tagihan</p>
+        <p className="text-meta font-semibold text-primary">{label}</p>
         <p className="text-meta text-muted tabular-nums">{sessions} sesi</p>
       </div>
       <p className="text-base font-semibold tracking-tight text-text tabular-nums">
