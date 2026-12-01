@@ -17,6 +17,8 @@ interface FilterSelectProps {
   /** Label opsi "semua", mis. "Semua tutor". Tanpa ini, chip menjadi pemilih tunggal (selalu ada nilai). */
   allLabel?: string;
   className?: string;
+  /** Sembunyikan nama filter secara visual di `< sm` (tetap terbaca pembaca layar) agar chip muat sebaris. */
+  hideLabelOnMobile?: boolean;
 }
 
 /** Opsi pertama yang distagger; daftar panjang (mis. siswa) sisanya muncul tanpa jeda agar tetap cepat. */
@@ -27,7 +29,7 @@ const STAGGERED = 10;
  * aktif (latar hijau lembut). Panel opsi muncul dengan scale + fade dan opsinya masuk berurutan (keyframe
  * `fade-up`, ala ReactBits Animated List). Keyboard: Enter/Spasi membuka, panah memilih, ketik untuk lompat.
  */
-export function FilterSelect({ label, value, onChange, options, allLabel, className }: FilterSelectProps) {
+export function FilterSelect({ label, value, onChange, options, allLabel, className, hideLabelOnMobile = false }: FilterSelectProps) {
   const selected = options.find((option) => option.value === value);
   const items: FilterOption[] = allLabel === undefined ? [...options] : [{ value: '', label: allLabel }, ...options];
   // Chip disorot hijau hanya bila filter benar-benar menyaring (bukan pemilih tunggal).
@@ -44,13 +46,13 @@ export function FilterSelect({ label, value, onChange, options, allLabel, classN
           className,
         )}
       >
-        <span className={cn(selected && 'text-muted')}>
+        <span className={cn(selected && 'text-muted', hideLabelOnMobile && 'max-sm:sr-only')}>
           {label}
           {selected && <span aria-hidden>:</span>}
         </span>
         {selected && (
           <>
-            <span key={selected.value} className="max-w-40 truncate font-medium text-text animate-pop-in motion-reduce:animate-none">
+            <span key={selected.value} className="min-w-0 max-w-40 truncate font-medium text-text animate-pop-in motion-reduce:animate-none">
               {selected.label}
             </span>
           </>

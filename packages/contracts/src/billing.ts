@@ -55,3 +55,37 @@ export type BillingResponse = z.infer<typeof billingResponseSchema>;
 
 /** `GET /admin/billing/:student_id/invoice.pdf?period=` — query invoice satu murid. */
 export const invoiceQuerySchema = z.object({ period: periodSchema });
+
+/**
+ * Tagihan Orang Tua (lihat di layar; tanpa unduh PDF): sesi yang dihitung (approved) untuk SATU anak
+ * yang terhubung. `strictObject` memastikan field internal (nama wali lain, sumber kelas, peringatan
+ * Admin, potongan/honor) tidak bocor ke orang tua.
+ */
+export const parentBillingQuerySchema = z.object({ period: periodSchema });
+export type ParentBillingQuery = z.infer<typeof parentBillingQuerySchema>;
+
+export const parentBillingLineSchema = z.strictObject({
+  session_id: uuidSchema,
+  lesson_date: isoDateSchema,
+  start_time: lessonTimeSchema.nullable(),
+  end_time: lessonTimeSchema.nullable(),
+  tutor_name: z.string(),
+  subject_name: z.string(),
+  duration_minutes: z.number().int(),
+  grade: z.string().optional(),
+  hourly_rate: moneyStringSchema.nullable().optional(),
+  amount: moneyStringSchema,
+});
+export type ParentBillingLine = z.infer<typeof parentBillingLineSchema>;
+
+/** `GET /parent/students/:student_id/billing?period=`. */
+export const parentBillingResponseSchema = z.strictObject({
+  period: periodSchema,
+  student_id: uuidSchema,
+  sessions: z.number().int().min(0),
+  total_amount: moneyStringSchema,
+  /** Sesi yang belum dihitung karena masih menunggu validasi/persetujuan (tanpa nominal). */
+  pending_sessions: z.number().int().min(0),
+  lines: z.array(parentBillingLineSchema),
+});
+export type ParentBillingResponse = z.infer<typeof parentBillingResponseSchema>;

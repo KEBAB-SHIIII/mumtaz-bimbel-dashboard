@@ -988,6 +988,24 @@ export function createFakeBackend(options: { now?: () => Date; passwordRequired?
     ],
     [
       'get',
+      /^\/parent\/students\/([^/]+)\/billing$/,
+      (req, [studentId = '']) => {
+        const user = requireRole('parent');
+        const period = req.params.period ?? '';
+        linkedApproved(user.id, studentId, period);
+        const student = billing(period, studentId).students[0];
+        return ok({
+          period,
+          student_id: studentId,
+          sessions: student?.sessions ?? 0,
+          total_amount: student?.total_amount ?? '0',
+          pending_sessions: inPeriod(period).filter((s) => s.student_id === studentId && (s.status === 'pending' || s.status === 'revision_requested')).length,
+          lines: student?.lines ?? [],
+        });
+      },
+    ],
+    [
+      'get',
       /^\/parent\/students\/([^/]+)\/progress$/,
       (req, [studentId = '']) => {
         const user = requireRole('parent');

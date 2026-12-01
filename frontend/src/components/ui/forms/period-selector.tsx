@@ -7,6 +7,12 @@ import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../../../lib/api-client';
 import { useCurrentUser } from '../../../features/auth/session';
 
+/** "2026-09" → "Sep 2026" (label ringkas untuk layar sempit). */
+function formatPeriodShort(period: string): string {
+  const [y, m] = period.split('-').map(Number) as [number, number];
+  return new Intl.DateTimeFormat('id-ID', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1)));
+}
+
 /**
  * Pemilih bulan `YYYY-MM` (berbasis `lesson_date`): ‹ bulan › dengan daftar bulan berbahasa Indonesia
  * ("Oktober 2026") di panel Listbox beranimasi — konsisten di semua browser, berbeda dengan
@@ -17,12 +23,15 @@ export function PeriodSelector({
   onChange,
   hideLabel = false,
   fullWidthOnMobile = false,
+  compactOnMobile = false,
 }: {
   value: string;
   onChange: (period: string) => void;
   hideLabel?: boolean;
   /** Bila `true`, kontrol melebar penuh pada `< sm` agar sejajar simetris dengan tombol aksi mobile. */
   fullWidthOnMobile?: boolean;
+  /** Bila `true`, di `< sm` bulan ditulis singkat ("Sep 2026") dan lebar tombol mengikuti isi agar muat sebaris dengan kontrol lain. */
+  compactOnMobile?: boolean;
 }) {
   const stepClass =
     'disabled:opacity-40 disabled:cursor-not-allowed grid w-9 shrink-0 place-items-center text-muted transition-[background-color,color] duration-150 hover:bg-surface-muted hover:text-text active:bg-surface-muted pointer-coarse:w-11 focus-visible:-outline-offset-2 motion-reduce:transition-none';
@@ -59,10 +68,17 @@ export function PeriodSelector({
           <ListboxButton
             className={cn(
               'group flex items-center justify-center gap-2 border-x border-border px-2.5 text-sm font-medium whitespace-nowrap text-text tabular-nums transition-colors duration-150 hover:bg-surface-muted focus-visible:-outline-offset-2 data-open:bg-surface-muted sm:w-40 sm:flex-none sm:justify-between sm:px-3 motion-reduce:transition-none',
-              fullWidthOnMobile ? 'min-w-0 flex-1' : 'w-32',
+              fullWidthOnMobile ? 'min-w-0 flex-1' : compactOnMobile ? 'max-sm:px-2' : 'w-32',
             )}
           >
-            <span key={value} className="animate-pop-in motion-reduce:animate-none">{formatPeriod(value)}</span>
+            {compactOnMobile ? (
+              <span key={value} className="animate-pop-in motion-reduce:animate-none">
+                <span aria-hidden className="sm:hidden">{formatPeriodShort(value)}</span>
+                <span className="max-sm:sr-only">{formatPeriod(value)}</span>
+              </span>
+            ) : (
+              <span key={value} className="animate-pop-in motion-reduce:animate-none">{formatPeriod(value)}</span>
+            )}
             <ChevronDown aria-hidden className="size-3.5 shrink-0 text-muted max-sm:hidden transition-transform duration-200 group-data-open:rotate-180 motion-reduce:transition-none" />
           </ListboxButton>
           <ListboxOptions

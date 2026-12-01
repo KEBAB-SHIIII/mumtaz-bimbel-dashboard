@@ -34,5 +34,6 @@ export const queryKeys = {
     dashboard: (studentId: string, period: string) => ['parent', 'dashboard', studentId, period] as const,
     progress: (studentId: string, period: string) => ['parent', 'progress', studentId, period] as const,
     summaries: (studentId: string, period: string) => ['parent', 'summaries', studentId, period] as const,
+    billing: (studentId: string, period: string) => ['parent', 'billing', studentId, period] as const,
   },
 };

@@ -1,11 +1,18 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, count, eq, inArray } from 'drizzle-orm';
 import { Decimal } from 'decimal.js';
-import type { BillingLine, BillingQuery, BillingResponse, BillingStudent } from '@mumtaz/contracts';
+import type {
+  BillingLine,
+  BillingQuery,
+  BillingResponse,
+  BillingStudent,
+  ParentBillingResponse,
+} from '@mumtaz/contracts';
 import { lessonSessions, parentStudents, users } from '../../db/schema.js';
 import { money } from '../../lib/format.js';
 import { notFound } from '../../lib/http-error.js';
 import type { ServiceContext } from '../context.js';
-import { hhmm, sessionsInPeriod, type SessionView } from '../attendance/session-query.js';
+import { hhmm, lessonDateInPeriod, sessionsInPeriod, type SessionView } from '../attendance/session-query.js';
+import { assertParentLinked } from '../parent-service.js';
 
 function toLine(row: SessionView, amount: Decimal): BillingLine {
   return {
@@ -95,4 +102,40 @@ export async function getStudentBilling(ctx: ServiceContext, studentId: string, 
   const student = billing.students[0];
   if (!student) throw notFound('Tagihan murid pada periode ini');
   return student;
+}
+
+/**
+ * `GET /parent/students/:student_id/billing` — tagihan satu anak yang terhubung, dihitung dengan aturan
+ * yang sama persis dengan Penagihan Admin (`getBilling`). Anak tak terhubung → 403. Periode tanpa sesi
+ * dihitung → total 0 (bukan 404). `pending_sessions` = sesi yang masih menunggu validasi/persetujuan.
+ */
+export async function getParentBilling(
+  ctx: ServiceContext,
+  parentUserId: string,
+  studentId: string,
+  period: BillingQuery['period'],
+): Promise<ParentBillingResponse> {
+  await assertParentLinked(ctx, parentUserId, studentId);
+  const [billing, [pending]] = await Promise.all([
+    getBilling(ctx, { period, student_id: studentId }),
+    ctx.db
+      .select({ n: count() })
+      .from(lessonSessions)
+      .where(
+        and(
+          eq(lessonSessions.student_id, studentId),
+          lessonDateInPeriod(period),
+          inArray(lessonSessions.status, ['pending', 'revision_requested']),
+        ),
+      ),
+  ]);
+  const student = billing.students[0];
+  return {
+    period,
+    student_id: studentId,
+    sessions: student?.sessions ?? 0,
+    total_amount: student?.total_amount ?? money(0),
+    pending_sessions: pending?.n ?? 0,
+    lines: (student?.lines ?? []).map(({ grade_source: _source, ...line }) => line),
+  };
 }

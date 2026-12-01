@@ -194,6 +194,7 @@ export function RouteSkeletonContent({ pathname }: { pathname: string }) {
   if (path === '/tutor/riwayat') return (<><Description /><Period /><Chips count={2} /><Table columns={7} /></>);
   if (path === '/tutor/honor') return (<><Description /><Period /><Stats count={3} columns="lg:grid-cols-3" /><Table rows={4} columns={6} /></>);
   if (path === '/tutor/profil') return (<><Description /><Frame className="flex w-full max-w-3xl items-center gap-4 p-4 sm:p-5"><Skeleton className="size-18 rounded-full" /><div className="flex flex-1 flex-col gap-2"><Skeleton className="h-4 w-40" /><Skeleton className="h-3 w-28" /></div></Frame><Form fields={3} /></>);
+  if (path === '/orang-tua-murid/tagihan') return (<><Description /><ChildCard /><Stats count={2} columns="sm:grid-cols-2" /><Table rows={3} columns={7} /></>);
   if (path.startsWith('/orang-tua-murid')) return (<><Description /><ChildCard /><Stats count={3} columns="sm:grid-cols-3" /><Timeline /></>);
   return (<><Description /><Stats count={4} /><Table /></>);
 }

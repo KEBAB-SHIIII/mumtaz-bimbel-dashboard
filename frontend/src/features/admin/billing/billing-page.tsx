@@ -1,7 +1,6 @@
 import { PaginatedReportList } from '../../shared/paginated-report-list';
 import { SessionDisclosure } from '../../shared/session-disclosure';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
-import type { ColumnDef } from '@tanstack/react-table';
 import { CalendarCheck, Download, GraduationCap, ReceiptText } from 'lucide-react';
 import type { BillingLine, BillingStudent } from '@mumtaz/contracts';
 import { Avatar } from '../../../components/ui/data-display/avatar';
@@ -16,12 +15,12 @@ import { Skeleton, SkeletonDataTable, SkeletonRegion } from '../../../components
 import { CountUp } from '../../../components/ui/motion/count-up';
 import { toApiError } from '../../../lib/api-error';
 import { cn } from '../../../lib/cn';
-import { formatDuration, formatLessonDate, formatLessonTime, formatPeriod, formatRupiah } from '../../../lib/format';
+import { formatPeriod, formatRupiah } from '../../../lib/format';
 import { usePeriodParam } from '../../../hooks/use-period-param';
 import { queryKeys } from '../../../lib/query-keys';
 import { useSearchState } from '../../../hooks/use-search-state';
 import { downloadInvoice, fetchAdminAttendanceOptions, fetchBilling } from '../api';
-import { BillingMobileCard, BillingMobileSummary } from './billing-mobile-card';
+import { BILLING_LINE_HEADERS, BillingMobileCard, BillingMobileSummary, billingLineColumns } from '../../shared/billing-lines';
 
 /** Simpan blob sebagai file lewat tautan sementara (unduhan dipicu tombol, bukan navigasi). */
 function saveBlob(blob: Blob, fileName: string) {
@@ -35,15 +34,7 @@ function saveBlob(blob: Blob, fileName: string) {
   URL.revokeObjectURL(url);
 }
 
-const columns: ColumnDef<BillingLine, unknown>[] = [
-  { id: 'no', header: 'No', cell: ({ row }) => row.index + 1 },
-  { id: 'date', header: 'Tanggal les', meta: { cardTitle: true }, cell: ({ row }) => <span className="whitespace-nowrap">{formatLessonDate(row.original.lesson_date)}</span> },
-  { id: 'time', header: 'Jam', cell: ({ row }) => <span className="whitespace-nowrap">{formatLessonTime(row.original.start_time, row.original.end_time)}</span> },
-  { accessorKey: 'subject_name', header: 'Mata pelajaran', cell: ({ row }) => <div>{row.original.subject_name}<p className="text-meta text-muted">{row.original.grade}</p></div> },
-  { accessorKey: 'tutor_name', header: 'Tutor' },
-  { id: 'duration', header: 'Durasi', cell: ({ row }) => <span className="whitespace-nowrap">{formatDuration(row.original.duration_minutes)}</span> },
-  { id: 'amount', header: () => <span className="block text-right">Tarif per sesi</span>, cell: ({ row }) => <span className="block text-right tabular-nums">{formatRupiah(row.original.amount)}{row.original.hourly_rate && <span className="block text-meta text-muted">{formatRupiah(row.original.hourly_rate)}/jam</span>}</span> },
-];
+const columns = billingLineColumns<BillingLine>();
 
 function BillingMetricsSkeleton() {
   return (
@@ -173,7 +164,7 @@ export function BillingPage() {
           <>
             <BillingMetricsSkeleton />
             <div className="rounded-xl border border-border bg-surface shadow-xs">
-              <SkeletonDataTable headers={['No', 'Tanggal les', 'Jam', 'Mata pelajaran', 'Tutor', 'Durasi', 'Tarif per sesi']} rows={4} />
+              <SkeletonDataTable headers={BILLING_LINE_HEADERS} rows={4} />
             </div>
           </>
         }

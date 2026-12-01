@@ -1,0 +1,49 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { choosePeriod, renderApp, useFakeBackend } from '../render';
+
+async function openParentBilling(accessCode = 'MUMTAZ-DEMO-PARENT-ACCESS-ONLY') {
+  renderApp('/login/orang-tua');
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText(/ID Akses Orang Tua/), accessCode);
+  await user.click(screen.getByRole('button', { name: 'Masuk' }));
+  await screen.findByRole('heading', { name: 'Beranda', level: 1 });
+  const nav = screen.getByRole('navigation', { name: 'Navigasi utama' });
+  await user.click(within(nav).getByRole('link', { name: 'Tagihan' }));
+  await screen.findByRole('heading', { name: 'Tagihan', level: 1 });
+  return user;
+}
+
+describe('Tagihan Orang Tua', () => {
+  it('menampilkan total, jumlah sesi, dan rincian sesi anak sendiri', async () => {
+    useFakeBackend();
+    await openParentBilling();
+    await choosePeriod('2026-10');
+
+    const table = await screen.findByRole('table', { name: 'Rincian tagihan Aisyah Oktober 2026' });
+    expect(within(table).getAllByRole('row')).toHaveLength(4); // header + 2 sesi + total
+    expect(within(table).getByText('2 sesi')).toBeInTheDocument();
+    expect(screen.getByText('Total tagihan').closest('div')).toHaveTextContent(/Rp\s?180\.000/);
+    // Bulan lalu tanpa sesi tertunda: tidak ada label sementara.
+    expect(screen.queryByText(/masih sementara/)).not.toBeInTheDocument();
+    // Tanpa unduh invoice untuk orang tua.
+    expect(screen.queryByRole('button', { name: /Unduh/ })).not.toBeInTheDocument();
+  });
+
+  it('memberi tahu sesi yang masih menunggu validasi (tanpa nominal)', async () => {
+    useFakeBackend();
+    await openParentBilling('MUMTAZ-DEMO-PARENT-B-ACCESS-ONLY');
+    await choosePeriod('2026-10');
+    expect(await screen.findByText('2 sesi masih menunggu validasi dan belum masuk tagihan.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('Total tagihan').closest('div')).toHaveTextContent(/Rp\s?80\.000/));
+  });
+
+  it('bulan berjalan: label tagihan sementara; tanpa sesi tampil keadaan kosong', async () => {
+    useFakeBackend();
+    await openParentBilling();
+    expect(await screen.findByText('Tagihan bulan ini masih sementara')).toBeInTheDocument();
+    expect(screen.getByText('Tagihan sementara')).toBeInTheDocument();
+    expect(screen.getByText('Belum ada tagihan')).toBeInTheDocument();
+  });
+});
