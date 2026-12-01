@@ -32,6 +32,7 @@ import {
   generateMonthlySummary,
   generateSessionSummary,
 } from './api';
+import { ExpandableText } from './expandable-text';
 import {
   MonthlyLearningSummaryCard,
   SessionSummaryPanel,
@@ -192,7 +193,7 @@ function SessionNoteBoard({
     <>
       {/* `@container` membuat grid kartu merespons lebar aktual area tengah (termasuk saat sidebar kiri diciutkan atau sidebar kanan dibuka). */}
       <div className="@container rounded-b-lg bg-surface-muted/60 px-4 pt-6 pb-4 md:px-5 md:pb-5">
-        <ol className="grid grid-cols-1 items-stretch gap-x-5 gap-y-6 @2xl:auto-rows-fr @2xl:grid-cols-2">
+        <ol className="grid grid-cols-1 items-stretch gap-x-5 gap-y-6 @2xl:grid-cols-2">
           {sessions.slice(start, start + NOTES_PER_PAGE).map((session, index) => {
             const summary = sessionSummaries[session.id];
             const isGenerating = Boolean(pendingSessions[session.id]);
@@ -231,7 +232,7 @@ function SessionNoteBoard({
                         </span>
                       )}
                     </div>
-                    <h3 id={headingId} className="mt-2 line-clamp-1 text-[15px] font-semibold tracking-tight text-text" title={session.subject_name}>
+                    <h3 id={headingId} className="mt-2 text-[15px] font-semibold leading-snug tracking-tight text-balance break-words text-text">
                       {session.subject_name}
                     </h3>
                     <p className="mt-0.5 text-meta text-muted tabular-nums">
@@ -241,17 +242,25 @@ function SessionNoteBoard({
 
                   <div className="mt-3.5 rounded-lg bg-white/80 px-3.5 py-2.5 ring-1 ring-inset ring-black/5">
                     <p className={`text-meta font-semibold ${tone.accentTextClass}`}>Materi</p>
-                    <p className="mt-0.5 line-clamp-2 text-sm font-medium leading-snug text-pretty break-words text-text" title={session.learning_material}>
-                      {session.learning_material}
-                    </p>
+                    <ExpandableText
+                      text={session.learning_material}
+                      lines={2}
+                      label="Materi"
+                      className="mt-0.5 text-sm font-medium leading-snug text-pretty break-words text-text"
+                      toggleClassName={tone.accentTextClass}
+                    />
                   </div>
 
-                  <div className="mt-3.5 flex flex-1 flex-col">
+                  <div className="mt-3.5 mb-3.5 flex flex-1 flex-col">
                     <p className="text-meta font-semibold text-muted">Catatan tutor</p>
                     {session.learning_notes ? (
-                      <p className="mt-1 line-clamp-3 text-sm leading-relaxed text-pretty break-words text-text" title={session.learning_notes}>
-                        {session.learning_notes}
-                      </p>
+                      <ExpandableText
+                        text={session.learning_notes}
+                        lines={3}
+                        label="Catatan tutor"
+                        className="mt-1 text-sm leading-relaxed text-pretty break-words text-text"
+                        toggleClassName={tone.accentTextClass}
+                      />
                     ) : (
                       <p className="mt-1 text-sm text-muted">Belum ada catatan tambahan.</p>
                     )}

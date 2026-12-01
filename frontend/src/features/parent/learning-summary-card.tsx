@@ -6,6 +6,7 @@ import { InlineAlert } from '../../components/ui/feedback/states';
 import { DockedSidePanel, SideDrawer, useIsDesktop } from '../../components/ui/overlay/side-panel';
 import { toApiError } from '../../lib/api-error';
 import { formatPeriod, formatTimestamp } from '../../lib/format';
+import { ExpandableText } from './expandable-text';
 import { subjectStyle } from './subject-style';
 
 const MAX_COLLAPSED_SUBJECTS = 3;
@@ -215,7 +216,13 @@ export function MonthlyLearningSummaryCard({
           <p className="text-sm text-pretty text-muted">Belum ada sesi terverifikasi pada {formatPeriod(period)}.</p>
         ) : summary ? (
           <>
-            <p className="line-clamp-4 text-sm leading-relaxed text-pretty text-text">{summary.summary}</p>
+            <ExpandableText
+              text={summary.summary}
+              lines={4}
+              label={`Ringkasan tutor ${month}`}
+              className="text-sm leading-relaxed text-pretty text-text"
+              toggleClassName="text-ink-amber"
+            />
             {retry}
             <div className="flex flex-wrap items-center gap-2">
               <Button
