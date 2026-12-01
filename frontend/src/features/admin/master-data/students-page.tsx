@@ -94,10 +94,10 @@ function StudentFormDialog({ student, open, onClose }: { student: Student | null
           <Input {...field('full_name')} {...form.register('full_name')} />
         </FormField>
         {!isEdit && <FormField id="student-grade" label="Kelas" required hint="Tarif les mengikuti jenjang PAUD–TK, SD 1–3, SD 4–6, SMP, atau SMA." error={errors.grade?.message}>
-          <Controller control={form.control} name="grade" render={({field:gradeField})=>(
-            <Dropdown id="student-grade" items={GRADE_OPTIONS.map(grade=>({value:grade,label:grade}))}
+          <Controller control={form.control} name="grade" render={({ field: gradeField }) => (
+            <Dropdown id="student-grade" items={GRADE_OPTIONS.map((grade) => ({ value: grade, label: grade }))}
               value={gradeField.value} onChange={gradeField.onChange} placeholder="Pilih kelas"
-              invalid={Boolean(errors.grade)} describedBy={describedBy('student-grade',errors.grade?.message,'Tarif les mengikuti jenjang PAUD–TK, SD 1–3, SD 4–6, SMP, atau SMA.')} />
+              invalid={Boolean(errors.grade)} describedBy={describedBy('student-grade', errors.grade?.message, 'Tarif les mengikuti jenjang PAUD–TK, SD 1–3, SD 4–6, SMP, atau SMA.')} />
           )} />
         </FormField>}
         <FormField id="student-school_name" label="Asal sekolah" required error={errors.school_name?.message}>
@@ -131,13 +131,13 @@ function StudentFormDialog({ student, open, onClose }: { student: Student | null
 
 export function StudentsPage() {
   const { query, page, search, update } = useMasterList('students');
-  const [gradeStudent,setGradeStudent] = useState<Student|null>(null);
+  const [gradeStudent, setGradeStudent] = useState<Student | null>(null);
   const [editing, setEditing] = useState<Student | null>(null);
   const [formOpen, setFormOpen] = useState(false);
 
   const columns: ColumnDef<Student, unknown>[] = [
     { accessorKey: 'full_name', header: 'Nama' },
-    { accessorKey: 'grade', header: 'Kelas', cell:({row})=><div><span className="whitespace-nowrap">{row.original.grade}</span>{row.original.scheduled_grade && <p className="text-meta text-muted">{row.original.scheduled_grade.grade} · mulai {formatLessonDate(row.original.scheduled_grade.effective_from)}</p>}</div> },
+    { accessorKey: 'grade', header: 'Kelas', cell: ({ row }) => <div><span className="whitespace-nowrap">{row.original.grade}</span>{row.original.scheduled_grade && <p className="text-meta text-muted">{row.original.scheduled_grade.grade} · mulai {formatLessonDate(row.original.scheduled_grade.effective_from)}</p>}</div> },
     { accessorKey: 'school_name', header: 'Asal sekolah' },
     {
       id: 'registration_source',
@@ -153,7 +153,7 @@ export function StudentsPage() {
       meta: { stickyRight: true },
       header: () => <span className="sr-only">Aksi</span>,
       cell: ({ row }) => (
-        <div className="flex items-center gap-2"><Button variant="secondary" size="sm" aria-label={`Ubah kelas ${row.original.full_name}`} onClick={()=>setGradeStudent(row.original)}>Kelas</Button><Button variant="secondary" size="sm" icon={<Pencil aria-hidden className="size-4" />} aria-label={`Ubah ${row.original.full_name}`} onClick={() => { setEditing(row.original); setFormOpen(true); }}>
+        <div className="flex items-center gap-2"><Button variant="secondary" size="sm" aria-label={`Ubah kelas ${row.original.full_name}`} onClick={() => setGradeStudent(row.original)}>Kelas</Button><Button variant="secondary" size="sm" icon={<Pencil aria-hidden className="size-4" />} aria-label={`Ubah ${row.original.full_name}`} onClick={() => { setEditing(row.original); setFormOpen(true); }}>
           Ubah
         </Button></div>
       ),
@@ -163,28 +163,28 @@ export function StudentsPage() {
   return (
     <>
       <MasterToolbar search={search} onSearch={(value) => update({ search: value })} placeholder="Nama atau sekolah" createLabel="Tambah siswa" onCreate={() => { setEditing(null); setFormOpen(true); }} />
-      <Card>
+      <Card className="rounded-xl shadow-xs">
         {query.isError && !query.data ? (
           <ErrorState error={query.error} onRetry={() => void query.refetch()} />
         ) : (
           <LoadingSwitch loading={!query.data} skeleton={<SkeletonDataTable headers={['Nama', 'Kelas', 'Asal sekolah', 'Status', '']} />}>
             {() =>
               query.data && (
-          <DataTable
-            caption="Daftar siswa"
-            columns={columns}
-            data={query.data.items}
-            getRowId={(row) => row.id}
-            isFetching={query.isFetching}
-            pagination={{ page, pageSize: MASTER_PAGE_SIZE, total: query.data.total, onPageChange: (next) => update({ page: String(next) }, { resetPage: false }) }}
-            empty={search ? <NoResultsState query={search} onReset={() => update({ search: '' })} /> : <EmptyState title="Belum ada siswa" description="Tambahkan siswa pertama." />}
-          />
+                <DataTable
+                  caption="Daftar siswa"
+                  columns={columns}
+                  data={query.data.items}
+                  getRowId={(row) => row.id}
+                  isFetching={query.isFetching}
+                  pagination={{ page, pageSize: MASTER_PAGE_SIZE, total: query.data.total, onPageChange: (next) => update({ page: String(next) }, { resetPage: false }) }}
+                  empty={search ? <NoResultsState query={search} onReset={() => update({ search: '' })} /> : <EmptyState title="Belum ada siswa" description="Tambahkan siswa pertama." />}
+                />
               )
             }
           </LoadingSwitch>
         )}
       </Card>
-      {gradeStudent && <StudentGradeDialog student={gradeStudent} onClose={()=>setGradeStudent(null)} />}
+      {gradeStudent && <StudentGradeDialog student={gradeStudent} onClose={() => setGradeStudent(null)} />}
       <StudentFormDialog key={editing?.id ?? 'new'} student={editing} open={formOpen} onClose={() => setFormOpen(false)} />
     </>
   );

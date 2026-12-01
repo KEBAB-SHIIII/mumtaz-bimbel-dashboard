@@ -1,5 +1,5 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
-import type { AuthUser, ChangePasswordRequest, LoginRequest, Role } from '@mumtaz/contracts';
+import { and, eq, sql } from 'drizzle-orm';
+import type { AuthUser, ChangePasswordRequest, LoginRequest, Role, StaffPortal } from '@mumtaz/contracts';
 import { digestParentAccessCode } from '../auth/parent-access-code.js';
 import {
   hashPassword,
@@ -46,14 +46,15 @@ async function toAuthUser(ctx: ServiceContext, userId: string): Promise<AuthUser
 }
 
 /**
- * Login Admin/Tutor. Semua kegagalan (username tidak ada, password salah,
- * akun nonaktif) menghasilkan error generik yang sama.
+ * Login Admin/Tutor lewat portal masing-masing. Semua kegagalan (username tidak ada,
+ * password salah, akun nonaktif, atau akun milik portal lain) menghasilkan error generik
+ * yang sama dengan jalur verifikasi dummy, sehingga role akun tidak bocor.
  */
-export async function authenticateStaff(ctx: ServiceContext, input: LoginRequest): Promise<AuthenticatedIdentity> {
+export async function authenticateStaff(ctx: ServiceContext, input: LoginRequest, portal: StaffPortal): Promise<AuthenticatedIdentity> {
   const [user] = await ctx.db
     .select()
     .from(users)
-    .where(and(eq(users.username, input.username.toLowerCase()), inArray(users.role, ['admin', 'tutor'])))
+    .where(and(eq(users.username, input.username.toLowerCase()), eq(users.role, portal)))
     .limit(1);
 
   if (!user?.password_hash) {

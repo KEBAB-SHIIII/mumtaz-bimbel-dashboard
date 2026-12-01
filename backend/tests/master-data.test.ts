@@ -64,7 +64,7 @@ describe('Master Data → Tutor', () => {
     expect(reset.temporary_password).not.toBe(created.temporary_password);
 
     await session.get('/auth/me').expect(401);
-    const oldLogin = await (await new TestClient(t.app).init()).post('/auth/login', { username: 'lupa.password', password: created.temporary_password });
+    const oldLogin = await (await new TestClient(t.app).init()).post('/auth/login/tutor', { username: 'lupa.password', password: created.temporary_password });
     expect(oldLogin.status).toBe(401);
 
     const fresh = await new TestClient(t.app).login('lupa.password', reset.temporary_password);

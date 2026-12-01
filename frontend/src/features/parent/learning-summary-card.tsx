@@ -1,11 +1,13 @@
-import { useState } from 'react';
-import type { LearningSummaryStatus, LearningSummaryView } from '@mumtaz/contracts';
+import { useId, useState } from 'react';
+import type { LearningSummaryScope, LearningSummaryStatus, LearningSummaryView } from '@mumtaz/contracts';
 import { Button } from '../../components/ui/actions/button';
-import { Modal } from '../../components/ui/overlay/dialog';
 import { Chip, type ChipColor } from '../../components/ui/data-display/chip';
 import { InlineAlert } from '../../components/ui/feedback/states';
+import { DockedSidePanel, SideDrawer, useIsDesktop } from '../../components/ui/overlay/side-panel';
 import { toApiError } from '../../lib/api-error';
 import { formatPeriod, formatTimestamp } from '../../lib/format';
+import { ExpandableText } from './expandable-text';
+import { subjectStyle } from './subject-style';
 
 const MAX_COLLAPSED_SUBJECTS = 3;
 
@@ -15,18 +17,126 @@ const STATUS_META: Record<LearningSummaryStatus, { label: string; color: ChipCol
   needs_attention: { label: 'Perlu pendampingan', color: 'orange' },
 };
 
+const POINT_CARD_TONE = {
+  positive: {
+    headingClass: 'text-ink-teal',
+    headerDotClass: 'bg-bar-teal ring-pastel-teal',
+    itemDotClass: 'bg-ink-teal/70',
+  },
+  attention: {
+    headingClass: 'text-ink-amber',
+    headerDotClass: 'bg-bar-amber ring-pastel-amber',
+    itemDotClass: 'bg-ink-amber/70',
+  },
+} as const;
+
+/** Blok catatan asli dari tutor yang diletakkan di bagian atas panel ringkasan sesi. */
+function TutorNoteBlock({ note, tutorName }: { note: string; tutorName?: string | undefined }) {
+  return (
+    <section
+      aria-label="Catatan tutor"
+      className="rounded-xl border border-primary/15 bg-primary-subtle/35 px-3.5 py-3"
+    >
+      <div className="flex items-stretch gap-2.5">
+        <span aria-hidden className="my-0.5 w-0.5 shrink-0 rounded-full bg-primary/55" />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+            <h3 className="text-meta font-semibold text-primary">Catatan tutor</h3>
+            {tutorName && (
+              <span className="text-meta text-muted">Tutor {tutorName}</span>
+            )}
+          </div>
+          <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-pretty [overflow-wrap:anywhere] text-text">
+            {note}
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Kartu daftar poin (`Kelebihan` / `Perlu latihan`) dengan pembeda visual bersih dan terstruktur. */
+function PointListCard({
+  title,
+  items,
+  tone,
+}: {
+  title: string;
+  items: readonly string[];
+  tone: keyof typeof POINT_CARD_TONE;
+}) {
+  const styles = POINT_CARD_TONE[tone];
+  return (
+    <section
+      aria-label={title}
+      className="rounded-xl border border-border bg-surface px-3.5 py-3"
+    >
+      <div className="flex items-center gap-2 border-b border-border/60 pb-2">
+        <span
+          aria-hidden
+          className={`size-2 shrink-0 rounded-full ring-2 ${styles.headerDotClass}`}
+        />
+        <h3 className={`text-meta font-semibold ${styles.headingClass}`}>{title}</h3>
+      </div>
+      <ul className="mt-2.5 space-y-2">
+        {items.map((item, idx) => (
+          <li key={idx} className="flex items-start gap-2.5 text-sm leading-relaxed text-pretty text-text">
+            <span
+              aria-hidden
+              className={`mt-[0.4375rem] size-1.5 shrink-0 rounded-full ${styles.itemDotClass}`}
+            />
+            <span className="min-w-0 flex-1">{item}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Blok penutup `Fokus berikutnya` khusus panel ringkasan per sesi. */
+function NextFocusBlock({ text }: { text: string }) {
+  return (
+    <section
+      aria-label="Fokus berikutnya"
+      className="rounded-xl border border-primary/20 bg-surface-muted/60 px-3.5 py-3"
+    >
+      <div className="flex items-center gap-2 border-b border-border/70 pb-2">
+        <span
+          aria-hidden
+          className="size-2 shrink-0 rounded-full bg-primary ring-2 ring-primary-subtle"
+        />
+        <h3 className="text-meta font-semibold text-text">Fokus berikutnya</h3>
+      </div>
+      <p className="mt-2.5 text-sm leading-relaxed text-pretty text-text">{text}</p>
+    </section>
+  );
+}
+
+/**
+ * Isi detail ringkasan tutor yang dipakai bersama oleh:
+ * - Panel ringkasan bulanan di Beranda (`MonthlyLearningSummaryCard`, `scope="monthly"`)
+ * - Panel samping ringkasan per sesi di Catatan Belajar (`SessionSummaryPanel`, `scope="session"`)
+ *
+ * Beri `key={sessionId}` saat berganti sesi agar state lipat-buka daftar mapel ter-reset otomatis.
+ */
 function SummaryBody({
+  scope,
   summary,
   isLoading,
   error,
   onGenerate,
   compact = false,
+  tutorNote,
+  tutorName,
 }: {
+  scope: LearningSummaryScope;
   summary: LearningSummaryView;
   isLoading: boolean;
   error: unknown;
   onGenerate: () => void;
   compact?: boolean;
+  tutorNote?: string | null | undefined;
+  tutorName?: string | undefined;
 }) {
   const [expanded, setExpanded] = useState(false);
   const statusMeta = STATUS_META[summary.overall_status];
@@ -35,9 +145,10 @@ function SummaryBody({
     hasManySubjects && !expanded
       ? summary.subjects_covered.slice(0, MAX_COLLAPSED_SUBJECTS)
       : summary.subjects_covered;
+  const trimmedNote = tutorNote?.trim();
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Chip variant="bold" color={statusMeta.color}>
@@ -45,7 +156,7 @@ function SummaryBody({
           </Chip>
           {summary.is_stale && (
             <Chip variant="caption" color="yellow">
-              Ada sesi/catatan baru
+              Ada catatan tutor terbaru
             </Chip>
           )}
         </div>
@@ -77,46 +188,48 @@ function SummaryBody({
         </InlineAlert>
       ) : null}
 
-      <p className="text-sm leading-relaxed text-pretty text-text">{summary.summary}</p>
+      {scope === 'session' ? (
+        trimmedNote ? <TutorNoteBlock note={trimmedNote} tutorName={tutorName} /> : null
+      ) : (
+        <section
+          aria-label="Ringkasan perkembangan"
+          className="rounded-xl border border-border bg-surface px-3.5 py-3"
+        >
+          <h3 className="text-meta font-semibold text-text">Ringkasan perkembangan</h3>
+          <p className="mt-1.5 text-sm leading-relaxed text-pretty text-text">{summary.summary}</p>
+        </section>
+      )}
 
       {(summary.strengths.length > 0 || summary.areas_to_improve.length > 0) && (
-        <div className={compact ? 'flex flex-col gap-2.5' : 'grid gap-3 sm:grid-cols-2'}>
+        <div className={compact ? 'flex flex-col gap-3' : 'grid gap-3 sm:grid-cols-2'}>
           {summary.strengths.length > 0 && (
-            <div className="rounded-md bg-surface-muted/70 p-3">
-              <p className="text-meta font-semibold text-text">Kelebihan</p>
-              <ul className="mt-1.5 list-disc space-y-1 pl-4 text-sm text-pretty text-text">
-                {summary.strengths.map((item, idx) => (
-                  <li key={idx}>{item}</li>
-                ))}
-              </ul>
-            </div>
+            <PointListCard title="Kelebihan" items={summary.strengths} tone="positive" />
           )}
           {summary.areas_to_improve.length > 0 && (
-            <div className="rounded-md bg-surface-muted/70 p-3">
-              <p className="text-meta font-semibold text-text">Perlu latihan</p>
-              <ul className="mt-1.5 list-disc space-y-1 pl-4 text-sm text-pretty text-text">
-                {summary.areas_to_improve.map((item, idx) => (
-                  <li key={idx}>{item}</li>
-                ))}
-              </ul>
-            </div>
+            <PointListCard title="Perlu latihan" items={summary.areas_to_improve} tone="attention" />
           )}
         </div>
       )}
 
       {summary.subjects_covered.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <p className="text-meta font-semibold text-text">Ringkasan per mata pelajaran</p>
-          <ul className="flex flex-col gap-1.5">
-            {visibleSubjects.map((item) => (
-              <li
-                key={item.subject_name}
-                className="flex flex-col gap-0.5 rounded-md border border-border/70 bg-surface px-3 py-2 text-sm sm:flex-row sm:items-baseline sm:gap-2"
-              >
-                <span className="shrink-0 font-medium text-text">{item.subject_name}</span>
-                <span className="text-pretty text-muted">{item.highlight}</span>
-              </li>
-            ))}
+        <section aria-label="Ringkasan per mata pelajaran" className="flex flex-col gap-2">
+          <h3 className="text-meta font-semibold text-text">Ringkasan per mata pelajaran</h3>
+          <ul className="divide-y divide-border/80 overflow-hidden rounded-xl border border-border bg-surface">
+            {visibleSubjects.map((item) => {
+              const style = subjectStyle(item.subject_name);
+              return (
+                <li
+                  key={item.subject_name}
+                  className="flex items-stretch gap-3 px-3.5 py-3"
+                >
+                  <span aria-hidden className={`w-1 shrink-0 rounded-full ${style.barClass}`} />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-text">{item.subject_name}</p>
+                    <p className="mt-0.5 text-sm leading-relaxed text-pretty text-muted">{item.highlight}</p>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
           {hasManySubjects && (
             <div>
@@ -131,11 +244,13 @@ function SummaryBody({
               </Button>
             </div>
           )}
-        </div>
+        </section>
       )}
 
-      <p className="text-meta text-muted">
-        Dibuat pada {formatTimestamp(summary.generated_at)} · Ringkasan otomatis berdasarkan catatan tutor.
+      {scope === 'session' && <NextFocusBlock text={summary.summary} />}
+
+      <p className="border-t border-border/60 pt-3 text-meta text-muted">
+        Diperbarui {formatTimestamp(summary.generated_at)} · Dari catatan tutor.
       </p>
     </div>
   );
@@ -150,6 +265,11 @@ export interface MonthlyLearningSummaryCardProps {
   onGenerate: () => void;
 }
 
+/**
+ * Kartu ringkasan bulanan di Beranda Orang Tua.
+ * Detail lengkap dibuka pada sidebar kanan terluar `AppShell` di desktop (`≥ 1024px`)
+ * atau `SideDrawer` dari kanan pada layar kecil, selaras dengan Catatan Belajar.
+ */
 export function MonthlyLearningSummaryCard({
   period,
   approvedSessionCount,
@@ -159,9 +279,21 @@ export function MonthlyLearningSummaryCard({
   onGenerate,
 }: MonthlyLearningSummaryCardProps) {
   const [open, setOpen] = useState(false);
+  const isDesktop = useIsDesktop();
+  const baseId = useId();
+  const triggerId = `${baseId}-monthly-trigger`;
+  const panelId = `${baseId}-monthly-panel`;
   const month = formatPeriod(period).split(' ')[0];
+
+  function closePanel() {
+    setOpen(false);
+    if (isDesktop) {
+      document.getElementById(triggerId)?.focus();
+    }
+  }
+
   const retry = error ? (
-    <InlineAlert tone="danger" title={summary ? 'Gagal memperbarui ringkasan' : 'Ringkasan belum dapat dibuat'}>
+    <InlineAlert tone="danger" title={summary ? 'Gagal memperbarui ringkasan' : 'Ringkasan belum dapat ditampilkan'}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span>{toApiError(error).message}</span>
         <Button variant="secondary" size="sm" loading={isGenerating} onClick={onGenerate}>
@@ -175,35 +307,85 @@ export function MonthlyLearningSummaryCard({
     <section aria-labelledby="monthly-summary-title" className="rounded-2xl bg-pastel-sun p-4 sm:p-5">
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h2 id="monthly-summary-title" className="text-card-title text-balance text-text">Ringkasan belajar {month}</h2>
+          <h2 id="monthly-summary-title" className="text-card-title text-balance text-text">Ringkasan tutor {month}</h2>
           {summary && approvedSessionCount > 0 && (
             <p className="rounded-md bg-pastel-teal px-2 py-0.5 text-meta font-semibold text-ink-teal">{STATUS_META[summary.overall_status].label}</p>
           )}
         </div>
         {approvedSessionCount === 0 ? (
-          <p className="text-sm text-pretty text-muted">Belum ada sesi terverifikasi untuk diringkas pada {formatPeriod(period)}.</p>
+          <p className="text-sm text-pretty text-muted">Belum ada sesi terverifikasi pada {formatPeriod(period)}.</p>
         ) : summary ? (
           <>
-            <p className="line-clamp-4 text-sm leading-relaxed text-pretty text-text">{summary.summary}</p>
+            <ExpandableText
+              text={summary.summary}
+              lines={4}
+              label={`Ringkasan tutor ${month}`}
+              className="text-sm leading-relaxed text-pretty text-text"
+              toggleClassName="text-ink-amber"
+            />
             {retry}
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="secondary" size="sm" aria-haspopup="dialog" onClick={() => setOpen(true)}>Baca selengkapnya</Button>
+              <Button
+                id={triggerId}
+                variant={open && isDesktop ? 'primary' : 'secondary'}
+                size="sm"
+                aria-expanded={open}
+                aria-controls={open && isDesktop ? panelId : undefined}
+                onClick={() => setOpen((prev) => !prev)}
+              >
+                Baca selengkapnya
+              </Button>
               {summary.is_stale && (
                 <Button variant="ghost" size="sm" loading={isGenerating} onClick={onGenerate}>
                   Perbarui ringkasan
                 </Button>
               )}
             </div>
-            <Modal open={open} onClose={() => setOpen(false)} size="lg" title={`Ringkasan belajar ${formatPeriod(period)}`} description="Rangkuman perkembangan dari sesi terverifikasi.">
-              <SummaryBody summary={summary} isLoading={isGenerating} error={error} onGenerate={onGenerate} compact />
-            </Modal>
+            {isDesktop ? (
+              open && (
+                <DockedSidePanel
+                  id={panelId}
+                  onClose={closePanel}
+                  title={`Ringkasan tutor ${formatPeriod(period)}`}
+                  description="Rangkuman perkembangan belajar dari catatan tutor."
+                  closeLabel="Tutup ringkasan bulanan"
+                >
+                  <SummaryBody
+                    scope="monthly"
+                    summary={summary}
+                    isLoading={isGenerating}
+                    error={error}
+                    onGenerate={onGenerate}
+                    compact
+                  />
+                </DockedSidePanel>
+              )
+            ) : (
+              <SideDrawer
+                open={open}
+                onClose={closePanel}
+                size="lg"
+                title={`Ringkasan tutor ${formatPeriod(period)}`}
+                description="Rangkuman perkembangan belajar dari catatan tutor."
+                closeLabel="Tutup ringkasan bulanan"
+              >
+                <SummaryBody
+                  scope="monthly"
+                  summary={summary}
+                  isLoading={isGenerating}
+                  error={error}
+                  onGenerate={onGenerate}
+                  compact
+                />
+              </SideDrawer>
+            )}
           </>
         ) : (
           <>
-            <p className="text-sm text-pretty text-muted">Dapatkan rangkuman perkembangan anak dari {approvedSessionCount} sesi terverifikasi bulan ini.</p>
+            <p className="text-sm text-pretty text-muted">Rangkuman perkembangan dari {approvedSessionCount} sesi belajar bulan ini.</p>
             <div>
               <Button variant="primary" size="md" loading={isGenerating} onClick={onGenerate}>
-                Buat ringkasan bulanan
+                Lihat ringkasan bulanan
               </Button>
             </div>
             {retry}
@@ -214,41 +396,84 @@ export function MonthlyLearningSummaryCard({
   );
 }
 
-export interface SessionLearningSummaryBlockProps {
+export interface SessionSummaryPanelProps {
+  /** ID sesi yang sedang ditampilkan; `null` berarti panel tertutup. */
+  sessionId: string | null;
+  /** ID HTML untuk ditautkan lewat `aria-controls` dari kartu aktif. */
+  panelId: string;
+  /** `true` pada layar ≥ 1024px: tampil di slot sidebar kanan terluar `AppShell`. */
+  isDesktop: boolean;
+  /** Subjudul sesi aktif, mis. `"28 November 2026 · Bahasa Indonesia, Bahasa Inggris"`. */
   sessionLabel: string;
+  /** Catatan asli dari tutor pada sesi aktif (ditampilkan di bagian atas panel). */
+  tutorNote?: string | null | undefined;
+  /** Nama tutor sesi aktif (ditampilkan sebagai label ringan pada blok Catatan tutor). */
+  tutorName?: string | undefined;
   summary: LearningSummaryView | undefined;
   isGenerating: boolean;
   error: unknown;
   onGenerate: () => void;
+  onClose: () => void;
+  /** Indeks 0-based sesi aktif dalam daftar bulan ini (untuk indikator `1 / N`). */
+  currentIndex: number;
+  /** Total sesi pada bulan aktif. */
+  totalCount: number;
+  /** Callback pindah langsung ke sesi sebelumnya; `undefined` jika sudah di sesi pertama. */
+  onPrev?: (() => void) | undefined;
+  /** Callback pindah langsung ke sesi berikutnya; `undefined` jika sudah di sesi terakhir. */
+  onNext?: (() => void) | undefined;
 }
 
-export function SessionLearningSummaryBlock({
+/**
+ * Panel samping ringkasan tutor untuk satu sesi di halaman Catatan Belajar.
+ *
+ * Perilaku responsif:
+ * - **Desktop (`isDesktop === true`)**: merender `DockedSidePanel` (`<aside>`) lewat portal ke slot
+ *   sidebar kanan terluar `AppShell` (tinggi penuh `h-dvh`), sehingga terpisah total dari kotak kartu
+ *   dan orang tua bebas mengklik kartu sesi lain secara langsung.
+ * - **Mobile/Tablet (`isDesktop === false`)**: merender `SideDrawer` dari tepi kanan agar konten
+ *   tetap lega dibaca.
+ *
+ * Keduanya menyertakan bar navigasi `Sebelumnya / Berikutnya` di footer saat sesi > 1,
+ * sehingga perpindahan antar ringkasan tidak perlu menutup panel lebih dulu.
+ */
+export function SessionSummaryPanel({
+  sessionId,
+  panelId,
+  isDesktop,
   sessionLabel,
+  tutorNote,
+  tutorName,
   summary,
   isGenerating,
   error,
   onGenerate,
-}: SessionLearningSummaryBlockProps) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="mt-2">
-        <Button
-          variant="secondary"
-          size="md"
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          onClick={() => {
-            setOpen(true);
-            if (!summary && !isGenerating && !error) onGenerate();
-          }}
-        >
-          {summary ? 'Baca ringkasan AI' : isGenerating || error ? 'Lihat status ringkasan' : 'Ringkas sesi ini'}
-        </Button>
-      <Modal open={open} onClose={() => setOpen(false)} size="lg" title="Ringkasan AI sesi ini" description={sessionLabel}>
-        {summary ? (
-          <SummaryBody summary={summary} isLoading={isGenerating} error={error} onGenerate={onGenerate} compact />
-        ) : error ? (
-        <InlineAlert tone="danger" title="Ringkasan sesi belum dapat dibuat">
+  onClose,
+  currentIndex,
+  totalCount,
+  onPrev,
+  onNext,
+}: SessionSummaryPanelProps) {
+  const isOpen = sessionId !== null;
+  const trimmedNote = tutorNote?.trim();
+
+  const content = summary ? (
+    <SummaryBody
+      key={sessionId ?? undefined}
+      scope="session"
+      summary={summary}
+      isLoading={isGenerating}
+      error={error}
+      onGenerate={onGenerate}
+      tutorNote={tutorNote}
+      tutorName={tutorName}
+      compact
+    />
+  ) : (
+    <div className="flex flex-col gap-3.5">
+      {trimmedNote && <TutorNoteBlock note={trimmedNote} tutorName={tutorName} />}
+      {error ? (
+        <InlineAlert tone="danger" title="Ringkasan sesi belum dapat ditampilkan">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span>{toApiError(error).message}</span>
             <Button
@@ -261,8 +486,65 @@ export function SessionLearningSummaryBlock({
             </Button>
           </div>
         </InlineAlert>
-        ) : <p role="status" className="py-4 text-sm text-muted">Sedang merangkum catatan tutor…</p>}
-      </Modal>
+      ) : (
+        <p role="status" className="py-2 text-sm text-muted">
+          Menyiapkan ringkasan tutor…
+        </p>
+      )}
     </div>
+  );
+
+  const footer =
+    totalCount > 1 ? (
+      <nav aria-label="Pindah sesi ringkasan" className="flex items-center justify-between gap-2">
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={!onPrev}
+          onClick={onPrev}
+        >
+          Sebelumnya
+        </Button>
+        <span className="text-meta font-medium text-muted tabular-nums" aria-live="polite">
+          {currentIndex + 1} / {totalCount}
+        </span>
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={!onNext}
+          onClick={onNext}
+        >
+          Berikutnya
+        </Button>
+      </nav>
+    ) : undefined;
+
+  if (isDesktop) {
+    if (!isOpen) return null;
+    return (
+      <DockedSidePanel
+        id={panelId}
+        title="Ringkasan tutor sesi ini"
+        description={sessionLabel}
+        footer={footer}
+        onClose={onClose}
+        closeLabel="Tutup ringkasan sesi"
+      >
+        {content}
+      </DockedSidePanel>
+    );
+  }
+
+  return (
+    <SideDrawer
+      open={isOpen}
+      onClose={onClose}
+      title="Ringkasan tutor sesi ini"
+      description={sessionLabel}
+      footer={footer}
+      closeLabel="Tutup ringkasan sesi"
+    >
+      {content}
+    </SideDrawer>
   );
 }

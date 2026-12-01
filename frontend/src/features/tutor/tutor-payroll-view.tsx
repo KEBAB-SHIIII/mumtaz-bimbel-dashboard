@@ -1,0 +1,98 @@
+import { CalendarCheck, CalendarClock, Wallet } from 'lucide-react';
+import type { TutorPayrollResponse } from '@mumtaz/contracts';
+import { EmptyState } from '../../components/ui/feedback/states';
+import { CountUp } from '../../components/ui/motion/count-up';
+import { Card } from '../../components/ui/surfaces/layout-primitives';
+import { formatPeriod } from '../../lib/format';
+import { PayrollSessionLines, PayrollWarnings, rupiahCount } from '../shared/payroll-view';
+
+/**
+ * Honor Saya (Tutor; Calm Editorial Workspace):
+ * Hanya menampilkan pendapatan bersih setelah potongan admin dan komposisi sesi —
+ * tanpa nominal kotor, tanpa rincian potongan admin, dan tanpa klaim status pembayaran.
+ */
+export function TutorPayrollView({ payroll }: { payroll: TutorPayrollResponse }) {
+  const totalSessions = payroll.counted_sessions + payroll.not_counted_sessions;
+  const countedPercent = totalSessions > 0 ? Math.round((payroll.counted_sessions / totalSessions) * 100) : 0;
+
+  return (
+    <>
+      <PayrollWarnings warnings={payroll.warnings} />
+
+      <div className="@container">
+        <div className="grid grid-cols-1 gap-3 @2xl:grid-cols-[1.45fr_1fr] sm:gap-4">
+          {/* Kartu Utama Kiri: <dl> valid dengan satu <div> pembungkus langsung label & nominal */}
+          <dl className="flex flex-col justify-between rounded-xl border border-primary/20 bg-primary-subtle/30 p-4 shadow-xs sm:p-5">
+            <div className="flex h-full flex-col justify-between">
+              <dt className="flex items-center gap-2 text-sm font-medium text-text/90">
+                <Wallet aria-hidden className="size-4 shrink-0 text-primary" />
+                Pendapatan bersih bulan ini
+              </dt>
+              <dd className="mt-2 sm:mt-3">
+                <span className="block text-2xl font-semibold tracking-tight text-text tabular-nums sm:text-3xl">
+                  <CountUp {...rupiahCount(payroll.net_amount)} />
+                </span>
+                <span className="mt-1.5 block text-meta text-muted sm:mt-2">Setelah potongan admin</span>
+              </dd>
+            </div>
+          </dl>
+
+          {/* Kartu Kanan: Komposisi Sesi (<dl> valid untuk 2 metrik + bar rasio proporsi di luar <dl>) */}
+          <div className="flex flex-col justify-between rounded-xl border border-border bg-surface p-4 shadow-xs sm:p-5">
+            <dl className="grid grid-cols-2 gap-3 sm:gap-4">
+              <div className="min-w-0">
+                <dt className="flex items-start gap-1.5 text-meta font-medium leading-snug text-muted sm:items-center">
+                  <CalendarCheck aria-hidden className="hidden size-3.5 shrink-0 text-success sm:block" />
+                  <span className="break-words">Sesi valid (dihitung)</span>
+                </dt>
+                <dd className="mt-1.5 text-xl font-semibold text-text tabular-nums sm:text-2xl">
+                  <CountUp value={payroll.counted_sessions} />
+                </dd>
+              </div>
+              <div className="min-w-0 border-s border-border ps-3 sm:ps-4">
+                <dt className="flex items-start gap-1.5 text-meta font-medium leading-snug text-muted sm:items-center">
+                  <CalendarClock aria-hidden className="hidden size-3.5 shrink-0 text-muted sm:block" />
+                  <span className="break-words">Sesi belum dihitung</span>
+                </dt>
+                <dd className="mt-1.5 text-xl font-semibold text-text tabular-nums sm:text-2xl">
+                  <CountUp value={payroll.not_counted_sessions} />
+                </dd>
+              </div>
+            </dl>
+
+            <div className="mt-3.5 border-t border-border pt-3 sm:mt-4">
+              <div className="flex items-center justify-between gap-2 text-meta text-muted tabular-nums">
+                <span>
+                  {totalSessions > 0
+                    ? `${payroll.counted_sessions} dari ${totalSessions} sesi dihitung`
+                    : 'Belum ada sesi tercatat bulan ini'}
+                </span>
+                {totalSessions > 0 && <span className="font-medium text-text">{countedPercent}%</span>}
+              </div>
+              <div aria-hidden className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
+                <div
+                  className="h-full rounded-full bg-success transition-[width] duration-300 motion-reduce:transition-none"
+                  style={{ width: `${countedPercent}%` }}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {payroll.sessions.length === 0 ? (
+        <Card>
+          <EmptyState title="Belum ada sesi" description={`Tidak ada sesi pada ${formatPeriod(payroll.period)}.`} />
+        </Card>
+      ) : (
+        <Card title="Rincian honor">
+          <PayrollSessionLines
+            caption="Rincian honor per sesi"
+            amountLabel="Honor (bersih)"
+            rows={payroll.sessions.map((line) => ({ ...line, amount: line.net_amount }))}
+          />
+        </Card>
+      )}
+    </>
+  );
+}

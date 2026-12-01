@@ -2,7 +2,7 @@ import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/re
 import { Menu } from 'lucide-react';
 import { Suspense, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
-import { ROLE_LABEL, useLogoutMutation, useSession } from '../../features/auth/session';
+import { ROLE_LABEL, ROLE_LOGIN, useLogoutMutation, useSession } from '../../features/auth/session';
 import { cn } from '../../lib/cn';
 import { PageSkeleton } from '../ui/feedback/skeleton';
 import { RouteSkeletonContent } from './route-skeleton';
@@ -18,7 +18,8 @@ const DESKTOP_QUERY = '(min-width: 64rem)';
 
 /**
  * Shell aplikasi per role (docs/design/03-layout.md): sidebar berkelompok yang bisa diciutkan (≥ 1024px)
- * atau drawer (< 1024px), header dengan judul halaman + pencarian menu + avatar, dan frame konten.
+ * atau drawer (< 1024px), header di atas area konten utama, frame konten utama, serta slot sidebar kanan
+ * setinggi layar penuh (`h-dvh`) yang menempel di tepi kanan untuk panel detail non-modal di desktop.
  */
 export function AppShell() {
   const user = useSession().data;
@@ -36,7 +37,11 @@ export function AppShell() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
   const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
-  const slots = useMemo(() => ({ title: titleSlot, actions: actionsSlot }), [titleSlot, actionsSlot]);
+  const [rightPanelSlot, setRightPanelSlot] = useState<HTMLElement | null>(null);
+  const slots = useMemo(
+    () => ({ title: titleSlot, actions: actionsSlot, rightPanel: rightPanelSlot }),
+    [titleSlot, actionsSlot, rightPanelSlot],
+  );
 
   // Drawer modal yang tertinggal terbuka saat jendela dilebarkan akan mengunci halaman: tutup otomatis.
   useEffect(() => {
@@ -50,7 +55,7 @@ export function AppShell() {
   }, []);
 
   const handleLogout = () => {
-    const loginPath = user?.role === 'parent' ? '/login/orang-tua' : '/login';
+    const loginPath = ROLE_LOGIN[user?.role ?? 'parent'];
     logout.mutate(undefined, { onSettled: () => navigate(loginPath, { replace: true }) });
   };
 
@@ -127,7 +132,14 @@ export function AppShell() {
             <AccountMenu userId={user.id} fullName={user.full_name} role={user.role} roleLabel={ROLE_LABEL[user.role]} onLogout={handleLogout} />
           </header>
 
-          <main id="main" tabIndex={-1} className={cn('flex flex-1 flex-col px-4 focus:outline-none sm:px-6 lg:ps-2 lg:pe-4 lg:pb-8', isParent ? 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]' : 'pb-8')}>
+          <main
+            id="main"
+            tabIndex={-1}
+            className={cn(
+              'flex min-w-0 flex-1 flex-col px-4 focus:outline-none sm:px-6 lg:ps-2 lg:pe-4 lg:pb-8',
+              isParent ? 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]' : 'pb-8',
+            )}
+          >
             <div className="mx-auto lg:ms-0 flex w-full max-w-[90rem] flex-1 flex-col gap-4 lg:rounded-xl lg:border lg:border-border lg:bg-surface lg:p-6 lg:shadow-sm">
               {/* Pindah halaman: isi frame memudar + naik 6px (keyframe), sidebar & header diam. */}
               <div key={location.pathname} className="flex flex-1 flex-col gap-4">
@@ -144,6 +156,13 @@ export function AppShell() {
             </div>
           </main>
         </div>
+
+        {/* Slot sidebar kanan (desktop ≥ 1024px): penuh dari tepi atas hingga bawah (`h-dvh`), menempel di tepi kanan sejajar sidebar kiri, dan otomatis hilang saat kosong (`empty:hidden`). */}
+        <div
+          ref={setRightPanelSlot}
+          className="sticky top-0 z-40 hidden h-dvh shrink-0 lg:block empty:hidden"
+        />
+
         {isParent && <ParentBottomNav />}
       </div>
     </HeaderSlotContext.Provider>

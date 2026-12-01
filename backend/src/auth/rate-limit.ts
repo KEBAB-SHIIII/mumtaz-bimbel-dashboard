@@ -42,7 +42,7 @@ const bodyField = (req: Request, field: string): string => {
 };
 
 export interface AuthRateLimiters {
-  /** Login Admin/Tutor: per IP dan per username. */
+  /** Login Admin/Tutor (dipakai bersama kedua portal): per IP dan per username. */
   login: RequestHandler[];
   /** Akses Orang Tua: per IP (brute force mencoba kode berbeda) dan per IP+kode. */
   parentAccess: RequestHandler[];
@@ -84,7 +84,7 @@ export function createLearningSummaryRateLimiter(
         new HttpError(
           429,
           'RATE_LIMITED',
-          'Terlalu banyak permintaan ringkasan AI. Coba lagi beberapa saat lagi.',
+          'Terlalu banyak permintaan ringkasan. Coba lagi beberapa saat lagi.',
         ),
       );
     },

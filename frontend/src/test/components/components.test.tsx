@@ -6,16 +6,16 @@ import { hasReducedMotionListener } from 'motion-dom';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Avatar, backgroundFor, loadAvatarRenderer } from './data-display/avatar';
-import { ValidityBadge } from './data-display/status-badge';
-import { Button } from './actions/button';
-import { CountUp } from './motion/count-up';
-import { DataTable } from './data-display/data-table';
-import { SearchSelect } from './forms/field';
-import { SearchInput } from './forms/search-input';
-import { SegmentedControl, SegmentedTabs } from './navigation/segmented-tabs';
-import { LoadingSwitch, SKELETON_DELAY_MS, SKELETON_MIN_VISIBLE_MS, setSkeletonBooting, useDelayedSkeleton } from './feedback/skeleton';
-import { StatCard } from './data-display/stat-card';
+import { Avatar, backgroundFor, loadAvatarRenderer } from '../../components/ui/data-display/avatar';
+import { ValidityBadge } from '../../components/ui/data-display/status-badge';
+import { Button } from '../../components/ui/actions/button';
+import { CountUp } from '../../components/ui/motion/count-up';
+import { DataTable } from '../../components/ui/data-display/data-table';
+import { SearchSelect } from '../../components/ui/forms/field';
+import { SearchInput } from '../../components/ui/forms/search-input';
+import { SegmentedControl, SegmentedTabs } from '../../components/ui/navigation/segmented-tabs';
+import { LoadingSwitch, SKELETON_DELAY_MS, SKELETON_MIN_VISIBLE_MS, setSkeletonBooting, useDelayedSkeleton } from '../../components/ui/feedback/skeleton';
+import { StatCard } from '../../components/ui/data-display/stat-card';
 
 function Providers({ children }: { children: ReactNode }) {
   return (

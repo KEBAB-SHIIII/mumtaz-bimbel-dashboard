@@ -78,7 +78,7 @@ export function useSheetsExport() {
 
 type SheetsExport = ReturnType<typeof useSheetsExport>;
 
-export function SheetsExportButton({ exporter, period }: { exporter: SheetsExport; period: string }) {
+export function SheetsExportButton({ exporter, period, className }: { exporter: SheetsExport; period: string; className?: string }) {
   return (
     // Ringkas di toolbar: teks terlihat "Ekspor", nama aksesibel lengkap (diawali teks yang terlihat).
     <Button
@@ -87,9 +87,10 @@ export function SheetsExportButton({ exporter, period }: { exporter: SheetsExpor
       loading={exporter.mutation.isPending}
       aria-label="Ekspor Absensi Bulanan ke Google Sheets"
       title="Ekspor absensi bulanan ke Google Sheets"
+      className={className}
       onClick={() => exporter.open(period)}
     >
-      <span className="max-sm:sr-only">Ekspor</span>
+      Ekspor
     </Button>
   );
 }
@@ -123,7 +124,7 @@ export function SheetsExportDialog({ exporter, totalSessions }: { exporter: Shee
       }
     >
       <div className="flex flex-col gap-4 text-sm">
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-xl border border-border/75 bg-surface-muted/55 px-3.5 py-3">
           <dt className="text-muted">Periode</dt>
           <dd className="font-medium text-text">{formatPeriod(dialog.period)}</dd>
           <dt className="text-muted">Tab tujuan</dt>
@@ -131,7 +132,7 @@ export function SheetsExportDialog({ exporter, totalSessions }: { exporter: Shee
           {totalSessions !== undefined && (
             <>
               <dt className="text-muted">Total submission</dt>
-              <dd className="font-medium text-text">{totalSessions}</dd>
+              <dd className="font-medium text-text tabular-nums">{totalSessions}</dd>
             </>
           )}
         </dl>
@@ -144,7 +145,7 @@ export function SheetsExportDialog({ exporter, totalSessions }: { exporter: Shee
             Laporan ini mencakup semua submission pada bulan terpilih, termasuk data yang belum disetujui.
           </InlineAlert>
         )}
-        <p className="text-muted">
+        <p className="leading-relaxed text-pretty text-muted">
           Isi tab {title} akan diganti seluruhnya (tidak menambah baris ganda). Kolom: no, nama tutor, nama murid, kelas, asal
           sekolah, mata pelajaran, tanggal les, durasi les.
         </p>
@@ -208,7 +209,7 @@ export function SheetsExportHistory({ exporter }: { exporter: SheetsExport }) {
   ];
 
   return (
-    <Card title="Riwayat ekspor Google Sheets (10 terakhir)">
+    <Card title="Riwayat ekspor Google Sheets (10 terakhir)" className="rounded-xl shadow-xs">
       {history.isPending ? (
         <LoadingState />
       ) : history.isError ? (

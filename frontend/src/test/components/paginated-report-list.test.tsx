@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { expect, it } from 'vitest';
-import { PaginatedReportList } from './paginated-report-list';
+import { PaginatedReportList } from '../../features/shared/paginated-report-list';
 
 it('menampilkan navigasi mulai entri ke-13 dan membatasi kartu per halaman', async () => {
   const items = Array.from({ length: 13 }, (_, i) => i + 1);

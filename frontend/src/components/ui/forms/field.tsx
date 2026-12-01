@@ -7,18 +7,28 @@ import { cn } from '../../../lib/cn';
  * Kontrol form: 36px desktop, 44px + font 16px di perangkat sentuh/HP (iOS tidak auto-zoom).
  * Batas memakai `border-strong` (≥ 3:1) karena border adalah satu-satunya penanda bentuk kontrol.
  */
-const CONTROL =
-  'w-full rounded-md border border-border-strong bg-surface px-3 text-sm text-text shadow-xs placeholder:text-muted ' +
+const CONTROL_BASE =
+  'w-full border border-border-strong bg-surface text-text shadow-xs placeholder:text-muted ' +
   'transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none ' +
   'hover:border-text/50 focus-visible:border-primary ' +
   'max-sm:text-base pointer-coarse:text-base ' +
   'disabled:cursor-not-allowed disabled:border-border disabled:bg-surface-muted disabled:text-muted ' +
   'aria-[invalid=true]:border-danger';
 
+const CONTROL = `${CONTROL_BASE} rounded-md px-3 text-sm`;
+
 const CONTROL_HEIGHT = 'h-9 pointer-coarse:h-11';
 
-export function Input({ className, ...props }: ComponentPropsWithRef<'input'>) {
-  return <input className={cn(CONTROL, CONTROL_HEIGHT, className)} {...props} />;
+/** `lg` (48px, sudut kartu 14px): form tunggal halaman login. */
+const INPUT_SIZES = {
+  md: `${CONTROL} ${CONTROL_HEIGHT}`,
+  lg: `${CONTROL_BASE} h-12 rounded-lg px-4 text-base`,
+} as const;
+
+export type InputProps = ComponentPropsWithRef<'input'> & { inputSize?: keyof typeof INPUT_SIZES };
+
+export function Input({ className, inputSize = 'md', ...props }: InputProps) {
+  return <input className={cn(INPUT_SIZES[inputSize], className)} {...props} />;
 }
 
 export function Select({ className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {

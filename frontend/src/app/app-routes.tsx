@@ -1,8 +1,8 @@
 import { Navigate, Route, Routes } from 'react-router';
 import { AppShell } from '../components/layout/app-shell';
-import { ParentLoginPage, StaffLoginPage } from '../features/auth/login-pages';
+import { AdminLoginPage, ParentLoginPage, TutorLoginPage } from '../features/auth/login-pages';
 import { HomeRedirect, RequireRole } from '../features/auth/require-role';
-import { NotFoundPage } from './not-found-page';
+import { NotFoundPage } from '../features/not-found/not-found-page';
 
 // Halaman tersedia langsung agar loading modul tidak mendahului skeleton data.
 import { AttendancePage } from '../features/admin/attendance/attendance-page';
@@ -14,6 +14,7 @@ import { SubjectsPage } from '../features/admin/master-data/subjects-page';
 import { TutorsPage } from '../features/admin/master-data/tutors-page';
 import { AdminPayrollPage } from '../features/admin/payroll/payroll-page';
 import { BillingPage } from '../features/admin/billing/billing-page';
+import { ParentBillingPage } from '../features/parent/parent-billing-page';
 import { ParentDashboardPage } from '../features/parent/parent-pages';
 import { ParentHistoryPage, ParentSubjectsRedirect } from '../features/parent/parent-pages';
 import { AttendanceFormPage } from '../features/tutor/attendance-form-page';
@@ -30,7 +31,10 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route index element={<HomeRedirect />} />
-      <Route path="login" element={<StaffLoginPage />} />
+      {/* Login terpisah per role. `/login` lama → Orang Tua (pintu masuk publik dari landing page). */}
+      <Route path="login" element={<Navigate to="/login/orang-tua" replace />} />
+      <Route path="login/admin" element={<AdminLoginPage />} />
+      <Route path="login/tutor" element={<TutorLoginPage />} />
       <Route path="login/orang-tua" element={<ParentLoginPage />} />
 
       <Route path="admin" element={<RequireRole role="admin"><AppShell /></RequireRole>}>
@@ -60,6 +64,7 @@ export function AppRoutes() {
       <Route path="orang-tua-murid" element={<RequireRole role="parent"><AppShell /></RequireRole>}>
         <Route index element={<ParentDashboardPage />} />
         <Route path="riwayat" element={<ParentHistoryPage />} />
+        <Route path="tagihan" element={<ParentBillingPage />} />
         <Route path="mata-pelajaran" element={<ParentSubjectsRedirect />} />
       </Route>
 

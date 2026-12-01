@@ -2,7 +2,7 @@ import { useNotification } from '../../../components/ui/feedback/notification-pr
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Eye, Plus, RotateCcw, SlidersHorizontal, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import {
   sessionValiditySchema,
   type AdminAttendanceDetail,
@@ -12,6 +12,7 @@ import { ValidityBadge, VALIDITY_LABELS } from '../../../components/ui/data-disp
 import { Button } from '../../../components/ui/actions/button';
 import { DataTable, rowNumber } from '../../../components/ui/data-display/data-table';
 import { ConfirmDialog } from '../../../components/ui/overlay/dialog';
+import { useCanDockWidePanel } from '../../../components/ui/overlay/side-panel';
 import { EmptyState, ErrorState, InlineAlert, NoResultsState } from '../../../components/ui/feedback/states';
 import { Card, PageHeader } from '../../../components/ui/surfaces/layout-primitives';
 import { FilterSelect } from '../../../components/ui/forms/filter-select';
@@ -19,6 +20,7 @@ import { PeriodSelector } from '../../../components/ui/forms/period-selector';
 import { SearchInput } from '../../../components/ui/forms/search-input';
 import { LoadingSwitch, SkeletonDataTable } from '../../../components/ui/feedback/skeleton';
 import { toApiError } from '../../../lib/api-error';
+import { cn } from '../../../lib/cn';
 import { formatDuration, formatLessonDate, formatLessonTime, formatPeriod, formatShortDate } from '../../../lib/format';
 import { usePeriodParam } from '../../../hooks/use-period-param';
 import { queryKeys } from '../../../lib/query-keys';
@@ -26,6 +28,7 @@ import { useSearchState } from '../../../hooks/use-search-state';
 import { deleteAttendance, fetchAdminAttendance, fetchAdminAttendanceOptions, type AttendanceFilters } from '../api';
 import { ANALYSIS_POLL_MS } from './analysis-polling';
 import { AttendanceDetailDialog } from './attendance-detail-dialog';
+import { AttendanceMobileCard } from './attendance-mobile-card';
 import { FINDING_LABEL } from './finding-list';
 import { SessionFormDialog } from './session-form-dialog';
 import { SheetsExportButton, SheetsExportDialog, SheetsExportHistory, useSheetsExport } from './sheets-export';
@@ -38,6 +41,9 @@ const TABLE_HEADERS = ['No', 'Tanggal & jam', 'Nama tutor', 'Nama murid', 'Mata 
 export function AttendancePage() {
   const queryClient = useQueryClient();
   const notify = useNotification();
+  const canDock = useCanDockWidePanel();
+  const detailPanelId = useId();
+  const returnFocusRef = useRef<HTMLElement | null>(null);
   const [period, setPeriod] = usePeriodParam();
   const { values, page, update } = useSearchState(FILTER_KEYS);
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -45,6 +51,13 @@ export function AttendancePage() {
   const [deleting, setDeleting] = useState<{ id: string; label: string } | null>(null);
   const exporter = useSheetsExport();
   const options = useQuery({ queryKey: queryKeys.admin.attendanceOptions, queryFn: fetchAdminAttendanceOptions });
+
+  const scopeKey = `${period}|${values.validity}|${values.tutor_id}|${values.student_id}|${values.subject_id}|${values.search}|${page}`;
+  const [prevScopeKey, setPrevScopeKey] = useState(scopeKey);
+  if (scopeKey !== prevScopeKey) {
+    setPrevScopeKey(scopeKey);
+    if (detailId !== null) setDetailId(null);
+  }
 
   const validity = VALIDITY_FILTERS.find((option) => option === values.validity);
   const filters: AttendanceFilters = {
@@ -77,76 +90,123 @@ export function AttendancePage() {
     },
   });
 
+  const items = list.data?.items ?? [];
+  const activeIndex = detailId ? items.findIndex((item) => item.id === detailId) : -1;
+  const activeItem = activeIndex >= 0 ? items[activeIndex] : null;
+  const prevItem = activeIndex > 0 ? items[activeIndex - 1] : undefined;
+  const nextItem = activeIndex >= 0 && activeIndex < items.length - 1 ? items[activeIndex + 1] : undefined;
+
+  /** Di desktop 1280–1535px saat panel detail terbuka berdampingan, kolom sekunder yang sudah tampil di panel detail diringkas agar tabel utama pas tanpa terpotong. */
+  const isDockedOpen = canDock && detailId !== null;
+  const compactSecondaryCol = isDockedOpen ? 'hidden 2xl:table-cell' : undefined;
+  /** Di mobile, saat ada data sesi, tiap sesi tampil sebagai kartu tersendiri dengan jarak jelas di atas kanvas. */
+  const hasMobileCards = items.length > 0;
+
+  const openDetail = (id: string, trigger?: HTMLElement | null) => {
+    if (trigger) returnFocusRef.current = trigger;
+    setDetailId(id);
+  };
+
+  const closeDetail = () => {
+    setDetailId(null);
+    const target = returnFocusRef.current;
+    if (canDock && target) {
+      requestAnimationFrame(() => {
+        if (target.isConnected) target.focus();
+      });
+    }
+  };
+
   const hasFilters = FILTER_KEYS.some((key) => values[key]);
   const resetFilters = () => update({ validity: '', tutor_id: '', student_id: '', subject_id: '', search: '' });
   const sessionLabel = (row: { student_name: string; lesson_date: string }) => `${row.student_name} ${formatLessonDate(row.lesson_date)}`;
 
   const columns: ColumnDef<AdminAttendanceListItem, unknown>[] = [
-    { id: 'no', header: 'No', cell: ({ row }) => rowNumber(row.index, page, PAGE_SIZE) },
+    { id: 'no', header: 'No', cell: ({ row }) => <span className="tabular-nums">{rowNumber(row.index, page, PAGE_SIZE)}</span> },
     {
       id: 'lesson_date',
       header: 'Tanggal & jam',
       cell: ({ row }) => (
-        <div className="whitespace-nowrap">
+        <div className="flex flex-wrap items-baseline gap-x-1.5 sm:block">
           <p className="whitespace-nowrap">{formatShortDate(row.original.lesson_date)}</p>
-          <p className="text-meta text-muted">{formatLessonTime(row.original.start_time, row.original.end_time)}</p>
+          <p className="whitespace-nowrap text-meta text-muted tabular-nums">{formatLessonTime(row.original.start_time, row.original.end_time)}</p>
         </div>
       ),
     },
-    { accessorKey: 'tutor_name', header: 'Nama tutor' },
+    { accessorKey: 'tutor_name', header: 'Nama tutor', cell: ({ row }) => <span className="whitespace-nowrap">{row.original.tutor_name}</span> },
     {
       id: 'student',
       header: 'Nama murid',
       meta: { cardTitle: true },
       cell: ({ row }) => (
-        <div className="max-w-52 min-w-0">
-          <p className="truncate" title={row.original.student_name}>{row.original.student_name}</p>
+        <div className="min-w-0 sm:max-w-44">
+          <p className="truncate font-medium text-text sm:font-normal" title={row.original.student_name}>{row.original.student_name}</p>
           <p className="truncate text-meta text-muted" title={`${row.original.grade} · ${row.original.school_name}`}>
             {row.original.grade} · {row.original.school_name}
           </p>
         </div>
       ),
     },
-    { accessorKey: 'subject_name', header: 'Mata pelajaran' },
-    { id: 'duration', header: 'Durasi', cell: ({ row }) => <span className="whitespace-nowrap">{formatDuration(row.original.duration_minutes)}</span> },
+    {
+      accessorKey: 'subject_name',
+      header: 'Mata pelajaran',
+      meta: { headerClassName: compactSecondaryCol, cellClassName: compactSecondaryCol },
+      cell: ({ row }) => (
+        <p className="line-clamp-2 max-w-44" title={row.original.subject_name}>
+          {row.original.subject_name}
+        </p>
+      ),
+    },
+    {
+      id: 'duration',
+      header: 'Durasi',
+      meta: { headerClassName: compactSecondaryCol, cellClassName: compactSecondaryCol },
+      cell: ({ row }) => <span className="whitespace-nowrap tabular-nums">{formatDuration(row.original.duration_minutes)}</span>,
+    },
     { id: 'validity', header: 'Validitas data', cell: ({ row }) => <ValidityBadge validity={row.original.validity} /> },
     {
       id: 'findings',
       header: 'Temuan',
+      meta: { headerClassName: compactSecondaryCol, cellClassName: compactSecondaryCol },
       cell: ({ row }) => {
         const labels = [...new Set(row.original.findings.filter((f) => f.review_status !== 'superseded').map((f) => FINDING_LABEL[f.finding_type]))];
-        return labels.length === 0 ? <span className="text-meta text-muted">—</span> : <p className="max-w-48 min-w-32 text-meta text-text">{labels.join(', ')}</p>;
+        return labels.length === 0 ? <span className="text-meta text-muted">—</span> : <p className="line-clamp-2 text-meta text-text sm:max-w-44">{labels.join(', ')}</p>;
       },
     },
     {
       id: 'actions',
       header: () => <span className="sr-only">Aksi</span>,
       meta: { stickyRight: true },
-      cell: ({ row }) => (
-        <div className="flex items-center gap-1.5">
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={<Eye aria-hidden className="size-4" />}
-            title="Detail sesi"
-            aria-label={`Detail sesi ${sessionLabel(row.original)}`}
-            onClick={() => setDetailId(row.original.id)}
-          >
-            Detail
-          </Button>
-          {row.original.validity === 'rejected' && (
+      cell: ({ row }) => {
+        const isActive = detailId === row.original.id;
+        return (
+          <div className="flex items-center justify-end gap-1.5">
             <Button
-              variant="danger-ghost"
-              size="icon-sm"
-              title="Hapus sesi"
-              aria-label={`Hapus sesi ${sessionLabel(row.original)}`}
-              onClick={() => setDeleting({ id: row.original.id, label: sessionLabel(row.original) })}
+              variant={isActive ? 'primary' : 'secondary'}
+              size="sm"
+              icon={<Eye aria-hidden className="size-4" />}
+              title="Detail sesi"
+              aria-label={`Detail sesi ${sessionLabel(row.original)}`}
+              aria-expanded={isActive}
+              aria-controls={isActive && canDock ? detailPanelId : undefined}
+              onClick={(event) => openDetail(row.original.id, event.currentTarget)}
             >
-              <Trash2 aria-hidden className="size-4" />
+              Detail
             </Button>
-          )}
-        </div>
-      ),
+            {row.original.validity === 'rejected' && (
+              <Button
+                variant="danger-ghost"
+                size="icon-sm"
+                title="Hapus sesi"
+                aria-label={`Hapus sesi ${sessionLabel(row.original)}`}
+                onClick={() => setDeleting({ id: row.original.id, label: sessionLabel(row.original) })}
+              >
+                <Trash2 aria-hidden className="size-4" />
+              </Button>
+            )}
+          </div>
+        );
+      },
     },
   ];
 
@@ -161,29 +221,44 @@ export function AttendancePage() {
         totalSessions={!hasFilters && list.data && exporter.dialog?.period === period ? list.data.total : undefined}
       />
 
-      {/* Toolbar ringkas: baris 1 cari + periode + aksi, baris 2 chip filter. */}
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <div role="search" className="w-full sm:w-auto sm:min-w-44 sm:flex-1 lg:max-w-sm">
+      {/* Toolbar adaptif berbasis @container: tidak pernah bertabrakan baik di mobile, tablet, maupun desktop saat panel detail terbuka. */}
+      <div
+        role="search"
+        aria-label="Filter data absensi"
+        className="@container flex flex-col gap-2.5 rounded-xl border border-border bg-surface p-3 shadow-xs sm:gap-3 sm:p-4"
+      >
+        <div className="flex flex-col gap-2.5 @3xl:flex-row @3xl:items-center">
+          <div className="min-w-0 flex-1">
             <label htmlFor="filter-search" className="sr-only">Cari sesi</label>
-            <SearchInput id="filter-search" value={values.search} onChange={(search) => update({ search })} placeholder="Cari tutor, siswa, mapel, materi" className="sm:w-full" />
+            <SearchInput
+              id="filter-search"
+              value={values.search}
+              onChange={(search) => update({ search })}
+              placeholder="Cari tutor, siswa, mapel, materi"
+              className="w-full sm:w-full"
+            />
           </div>
-          <PeriodSelector value={period} onChange={setPeriod} hideLabel />
-          <div className="ms-auto flex shrink-0 items-center gap-2">
-            <SheetsExportButton exporter={exporter} period={period} />
-            <Button icon={<Plus aria-hidden className="size-4" />} onClick={() => setForm({ session: null })}>
-              <span className="max-sm:sr-only">Tambah sesi</span>
-            </Button>
+          <div className="flex flex-col gap-2 @lg:flex-row @lg:items-center @lg:justify-between @3xl:shrink-0 @3xl:gap-2.5">
+            <div className="w-full shrink-0 @lg:w-auto">
+              <PeriodSelector value={period} onChange={setPeriod} hideLabel fullWidthOnMobile />
+            </div>
+            <div className="grid grid-cols-2 gap-2 @lg:flex @lg:shrink-0 @lg:items-center">
+              <SheetsExportButton exporter={exporter} period={period} className="w-full @lg:w-auto" />
+              <Button icon={<Plus aria-hidden className="size-4" />} onClick={() => setForm({ session: null })} className="w-full @lg:w-auto">
+                Tambah sesi
+              </Button>
+            </div>
           </div>
         </div>
-        <div role="group" aria-label="Filter sesi" className="flex flex-wrap items-center gap-2">
-          <SlidersHorizontal aria-hidden className="me-0.5 size-4 shrink-0 text-muted max-sm:hidden" />
+        <div role="group" aria-label="Filter sesi" className="grid grid-cols-2 gap-2 border-t border-border/70 pt-2.5 @lg:flex @lg:flex-wrap @lg:items-center sm:pt-3">
+          <SlidersHorizontal aria-hidden className="me-0.5 hidden size-4 shrink-0 text-muted @lg:block" />
           <FilterSelect
             label="Validitas"
             allLabel="Semua validitas"
             value={values.validity}
             onChange={(next) => update({ validity: next })}
             options={VALIDITY_FILTERS.map((option) => ({ value: option, label: VALIDITY_LABELS[option] }))}
+            className="w-full justify-between @lg:w-auto @lg:justify-start"
           />
           <FilterSelect
             label="Tutor"
@@ -191,6 +266,7 @@ export function AttendancePage() {
             value={values.tutor_id}
             onChange={(next) => update({ tutor_id: next })}
             options={(options.data?.tutors ?? []).map((o) => ({ value: o.id, label: o.full_name }))}
+            className="w-full justify-between @lg:w-auto @lg:justify-start"
           />
           <FilterSelect
             label="Siswa"
@@ -198,6 +274,7 @@ export function AttendancePage() {
             value={values.student_id}
             onChange={(next) => update({ student_id: next })}
             options={(options.data?.students ?? []).map((o) => ({ value: o.id, label: o.full_name }))}
+            className="w-full justify-between @lg:w-auto @lg:justify-start"
           />
           <FilterSelect
             label="Mapel"
@@ -205,12 +282,13 @@ export function AttendancePage() {
             value={values.subject_id}
             onChange={(next) => update({ subject_id: next })}
             options={(options.data?.subjects ?? []).map((o) => ({ value: o.id, label: o.name }))}
+            className="w-full justify-between @lg:w-auto @lg:justify-start"
           />
           {hasFilters && (
             <button
               type="button"
               onClick={resetFilters}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-primary transition-colors duration-150 animate-pop-in hover:bg-primary-subtle pointer-coarse:h-11 motion-reduce:animate-none motion-reduce:transition-none"
+              className="col-span-2 inline-flex min-h-8 items-center justify-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-primary transition-colors duration-150 animate-pop-in hover:bg-primary-subtle @lg:col-span-1 @lg:justify-start pointer-coarse:min-h-11 motion-reduce:animate-none motion-reduce:transition-none"
             >
               <RotateCcw aria-hidden className="size-3.5" />
               Reset filter
@@ -219,7 +297,12 @@ export function AttendancePage() {
         </div>
       </div>
 
-      <Card>
+      <Card
+        className={cn(
+          'rounded-xl shadow-xs',
+          hasMobileCards && 'max-sm:overflow-visible max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none',
+        )}
+      >
         {list.isError && !list.data ? (
           <ErrorState error={list.error} onRetry={() => void list.refetch()} />
         ) : (
@@ -233,6 +316,16 @@ export function AttendancePage() {
                   getRowId={(row) => row.id}
                   isFetching={list.isFetching}
                   pagination={{ page, pageSize: PAGE_SIZE, total: list.data.total, onPageChange: (next) => update({ page: String(next) }, { resetPage: false }) }}
+                  renderMobileCard={(row, index) => (
+                    <AttendanceMobileCard
+                      item={row}
+                      number={rowNumber(index, page, PAGE_SIZE)}
+                      isActive={detailId === row.id}
+                      panelId={detailId === row.id && canDock ? detailPanelId : undefined}
+                      onOpenDetail={(trigger) => openDetail(row.id, trigger)}
+                      onDelete={() => setDeleting({ id: row.id, label: sessionLabel(row) })}
+                    />
+                  )}
                   empty={
                     hasFilters ? (
                       <NoResultsState query={values.search || undefined} onReset={resetFilters} />
@@ -255,7 +348,13 @@ export function AttendancePage() {
 
       <AttendanceDetailDialog
         sessionId={detailId}
-        onClose={() => setDetailId(null)}
+        summary={activeItem}
+        panelId={canDock ? detailPanelId : undefined}
+        currentIndex={activeIndex >= 0 ? activeIndex : undefined}
+        totalCount={items.length}
+        onPrev={prevItem ? () => openDetail(prevItem.id) : undefined}
+        onNext={nextItem ? () => openDetail(nextItem.id) : undefined}
+        onClose={closeDetail}
         onEdit={(detail) => setForm({ session: detail })}
         onDelete={(detail) => setDeleting({ id: detail.id, label: sessionLabel(detail) })}
       />

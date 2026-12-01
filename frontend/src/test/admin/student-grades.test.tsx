@@ -2,12 +2,12 @@ import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { GRADE_OPTIONS } from '@mumtaz/contracts';
 import { TEST_ONLY_CREDENTIALS } from '@mumtaz/contracts/fixtures';
-import { loginStaff, renderApp, useFakeBackend } from '../test/render';
+import { loginStaff, renderApp, useFakeBackend } from '../render';
 
 describe('pilihan jenjang siswa', () => {
   it('menampilkan PAUD sampai SMA dan menyimpan siswa SMA', async () => {
     useFakeBackend();
-    renderApp('/login');
+    renderApp('/login/admin');
     const user = await loginStaff('admin.demo', TEST_ONLY_CREDENTIALS.adminPassword);
     await user.click(await screen.findByRole('button', { name: /Master Data/ }));
     await user.click(await screen.findByRole('link', { name: 'Siswa' }));
@@ -48,7 +48,7 @@ describe('pilihan jenjang siswa', () => {
 
   it('mempertahankan sumber kosong saat siswa lama disimpan', async () => {
     useFakeBackend();
-    renderApp('/login');
+    renderApp('/login/admin');
     const user = await loginStaff('admin.demo', TEST_ONLY_CREDENTIALS.adminPassword);
     await user.click(await screen.findByRole('button', { name: /Master Data/ }));
     await user.click(await screen.findByRole('link', { name: 'Siswa' }));

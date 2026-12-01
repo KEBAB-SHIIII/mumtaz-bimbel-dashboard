@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Check, Copy, KeyRound, Pencil, X } from 'lucide-react';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { createParentRequestSchema, updateParentRequestSchema, type Parent, type ParentAccessCodeIssued } from '@mumtaz/contracts';
 import { Button } from '../../../components/ui/actions/button';
 import { DataTable } from '../../../components/ui/data-display/data-table';
@@ -37,11 +37,12 @@ function AccessCodeDialog({ issued, onClose }: { issued: ParentAccessCodeIssued 
         <InlineAlert tone="warning" title="Salin dan simpan sekarang">
           Setelah dialog ditutup kode tidak dapat dilihat lagi. Sampaikan ke wali secara pribadi; jika hilang, rotasi kode.
         </InlineAlert>
-        <div className="flex items-center gap-2">
-          <code className="flex-1 rounded-md border border-border bg-surface-muted px-3 py-2 font-mono text-sm tracking-wider break-all">{issued.access_code}</code>
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <code className="flex-1 rounded-xl border border-border/80 bg-surface-muted/60 px-3.5 py-2.5 font-mono text-sm tracking-wider text-text break-all">{issued.access_code}</code>
           <Button
             variant="secondary"
             aria-label="Salin kode"
+            className="shrink-0 max-sm:w-full"
             icon={copied ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}
             onClick={() => {
               void navigator.clipboard?.writeText(issued.access_code).then(() => setCopied(true));
@@ -100,7 +101,7 @@ function ParentFormDialog({
   });
   const { errors } = form.formState;
 
-  const selectedIds = form.watch('student_ids');
+  const selectedIds = useWatch({ control: form.control, name: 'student_ids' }) ?? [];
   const options = (students.data ?? []).map((student) => ({
     value: student.id,
     label: student.full_name,
@@ -158,7 +159,7 @@ function ParentFormDialog({
   });
 
   const removedNames = (parent?.students ?? [])
-    .filter((s) => !form.getValues('student_ids').includes(s.student_id))
+    .filter((s) => !selectedIds.includes(s.student_id))
     .map((s) => s.full_name)
     .join(', ');
 
@@ -203,12 +204,12 @@ function ParentFormDialog({
               />
             )}
             {selectedIds.length > 0 && (
-              <ul className="flex flex-col gap-1">
+              <ul className="flex flex-col gap-1.5">
                 {selectedIds.map((id) => {
                   const option = options.find((item) => item.value === id);
                   const name = option?.label ?? parent?.students.find((student) => student.student_id === id)?.full_name;
                   return (
-                    <li key={id} className="flex items-center justify-between gap-2 rounded-md bg-surface-muted px-3 py-1">
+                    <li key={id} className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-surface-muted/55 px-3 py-1.5">
                       <span className="min-w-0 break-words text-sm">
                         {name}
                         {option && <span className="block text-meta text-muted">{option.hint}</span>}
@@ -290,22 +291,22 @@ export function ParentsPage() {
   return (
     <>
       <MasterToolbar search={search} onSearch={(value) => update({ search: value })} placeholder="Nama wali" createLabel="Tambah wali" onCreate={() => { setEditing(null); setFormOpen(true); }} />
-      <Card>
+      <Card className="rounded-xl shadow-xs">
         {query.isError && !query.data ? (
           <ErrorState error={query.error} onRetry={() => void query.refetch()} />
         ) : (
           <LoadingSwitch loading={!query.data} skeleton={<SkeletonDataTable headers={['Nama', 'Email', 'Anak terhubung', 'Akses login', '']} />}>
             {() =>
               query.data && (
-          <DataTable
-            caption="Daftar orang tua/wali"
-            columns={columns}
-            data={query.data.items}
-            getRowId={(row) => row.id}
-            isFetching={query.isFetching}
-            pagination={{ page, pageSize: MASTER_PAGE_SIZE, total: query.data.total, onPageChange: (next) => update({ page: String(next) }, { resetPage: false }) }}
-            empty={search ? <NoResultsState query={search} onReset={() => update({ search: '' })} /> : <EmptyState title="Belum ada orang tua/wali" description="Tambahkan wali lalu hubungkan dengan anaknya untuk membuat ID Akses Orang Tua." />}
-          />
+                <DataTable
+                  caption="Daftar orang tua/wali"
+                  columns={columns}
+                  data={query.data.items}
+                  getRowId={(row) => row.id}
+                  isFetching={query.isFetching}
+                  pagination={{ page, pageSize: MASTER_PAGE_SIZE, total: query.data.total, onPageChange: (next) => update({ page: String(next) }, { resetPage: false }) }}
+                  empty={search ? <NoResultsState query={search} onReset={() => update({ search: '' })} /> : <EmptyState title="Belum ada orang tua/wali" description="Tambahkan wali lalu hubungkan dengan anaknya untuk membuat ID Akses Orang Tua." />}
+                />
               )
             }
           </LoadingSwitch>

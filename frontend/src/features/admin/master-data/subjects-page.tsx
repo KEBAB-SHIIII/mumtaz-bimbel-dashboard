@@ -94,22 +94,22 @@ export function SubjectsPage() {
   return (
     <>
       <MasterToolbar search={search} onSearch={(value) => update({ search: value })} placeholder="Nama mapel" createLabel="Tambah mapel" onCreate={() => { setEditing(null); setFormOpen(true); }} />
-      <Card>
+      <Card className="rounded-xl shadow-xs">
         {query.isError && !query.data ? (
           <ErrorState error={query.error} onRetry={() => void query.refetch()} />
         ) : (
           <LoadingSwitch loading={!query.data} skeleton={<SkeletonDataTable headers={['Mata pelajaran', 'Status', '']} />}>
             {() =>
               query.data && (
-          <DataTable
-            caption="Daftar mata pelajaran"
-            columns={columns}
-            data={query.data.items}
-            getRowId={(row) => row.id}
-            isFetching={query.isFetching}
-            pagination={{ page, pageSize: MASTER_PAGE_SIZE, total: query.data.total, onPageChange: (next) => update({ page: String(next) }, { resetPage: false }) }}
-            empty={search ? <NoResultsState query={search} onReset={() => update({ search: '' })} /> : <EmptyState title="Belum ada mata pelajaran" description="Tambahkan mata pelajaran yang diajarkan; tutor memilihnya saat mengisi absensi." />}
-          />
+                <DataTable
+                  caption="Daftar mata pelajaran"
+                  columns={columns}
+                  data={query.data.items}
+                  getRowId={(row) => row.id}
+                  isFetching={query.isFetching}
+                  pagination={{ page, pageSize: MASTER_PAGE_SIZE, total: query.data.total, onPageChange: (next) => update({ page: String(next) }, { resetPage: false }) }}
+                  empty={search ? <NoResultsState query={search} onReset={() => update({ search: '' })} /> : <EmptyState title="Belum ada mata pelajaran" description="Tambahkan mata pelajaran yang diajarkan; tutor memilihnya saat mengisi absensi." />}
+                />
               )
             }
           </LoadingSwitch>

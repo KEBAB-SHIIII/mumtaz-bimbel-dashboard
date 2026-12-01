@@ -21,6 +21,10 @@ declare module '@tanstack/react-table' {
      * selebar isinya tanpa terpotong per kata, sehingga jarak antarkolom tetap rapat.
      */
     grow?: boolean;
+    /** Kelas tambahan untuk sel header (`<th>`), mis. visibilitas responsif saat master-detail aktif. */
+    headerClassName?: string | undefined;
+    /** Kelas tambahan untuk sel isi (`<td>`), mis. visibilitas responsif saat master-detail aktif. */
+    cellClassName?: string | undefined;
   }
 }
 
@@ -43,6 +47,12 @@ interface DataTableProps<T> {
   isFetching?: boolean;
   /** Satu baris ringkasan (mis. total dari backend); sel harus sejajar dengan kolom. */
   footer?: ReactNode[];
+  /** Kustomisasi tampilan kartu tiap baris khusus mobile (`< 640px`). Bila tidak diisi, memakai `CardList` bawaan. */
+  renderMobileCard?: (row: T, index: number) => ReactNode;
+  /** Kustomisasi ringkasan/footer khusus mobile saat `renderMobileCard` aktif. */
+  renderMobileFooter?: () => ReactNode;
+  /** Kelas wadah tambahan untuk daftar kartu mobile kustom (mis. latar lembut di dalam panel disclosure). */
+  mobileContainerClassName?: string;
 }
 
 /** Deteksi apakah konten scroller masih bisa digeser ke kiri/kanan (untuk isyarat visual). */
@@ -58,7 +68,9 @@ function useHorizontalOverflow() {
   }, []);
   useEffect(() => {
     const el = ref.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
+    if (!el) return;
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     if (el.firstElementChild) observer.observe(el.firstElementChild);
@@ -91,12 +103,25 @@ function FetchingBar({ active }: { active: boolean }) {
 /**
  * Tabel berbasis TanStack Table dengan pagination server-side.
  * ≥ 640px: tabel; bila lebih lebar dari kartunya, tabel digeser di dalam kartu dengan bayangan tepi sebagai
- * isyarat, dan kolom `meta.stickyRight` (aksi) selalu terlihat. < 640px: daftar kartu (judul + label–nilai).
+ * isyarat, dan kolom `meta.stickyRight` (aksi) selalu terlihat. < 640px: daftar kartu (judul + label–nilai, atau kustom lewat `renderMobileCard`).
  */
-export function DataTable<T>({ caption, columns, data, getRowId, pagination, empty, isFetching = false, footer }: DataTableProps<T>) {
+export function DataTable<T>({
+  caption,
+  columns,
+  data,
+  getRowId,
+  pagination,
+  empty,
+  isFetching = false,
+  footer,
+  renderMobileCard,
+  renderMobileFooter,
+  mobileContainerClassName,
+}: DataTableProps<T>) {
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table mengelola memoisasi sendiri.
   const table = useReactTable({ data, columns, getRowId, getCoreRowModel: getCoreRowModel(), manualPagination: true });
   const isMobile = useMediaQuery(MOBILE_QUERY);
+  const isCustomMobile = isMobile && Boolean(renderMobileCard);
 
   if (data.length === 0 && empty) return <>{empty}</>;
 
@@ -104,9 +129,24 @@ export function DataTable<T>({ caption, columns, data, getRowId, pagination, emp
     <div className="relative" aria-busy={isFetching || undefined}>
       <FetchingBar active={isFetching} />
       <div className={cn('transition-opacity duration-200 motion-reduce:transition-none', isFetching && 'opacity-60')}>
-        {isMobile ? <CardList table={table} caption={caption} footer={footer} /> : <Table table={table} caption={caption} footer={footer} />}
+        {isCustomMobile && renderMobileCard ? (
+          <div className={mobileContainerClassName}>
+            <AnimatedList
+              aria-label={caption}
+              className="gap-3"
+              items={table.getRowModel().rows}
+              getKey={(row) => row.id}
+              renderItem={(row, index) => renderMobileCard(row.original, index)}
+            />
+            {renderMobileFooter?.()}
+          </div>
+        ) : isMobile ? (
+          <CardList table={table} caption={caption} footer={footer} />
+        ) : (
+          <Table table={table} caption={caption} footer={footer} />
+        )}
       </div>
-      {pagination && <Pagination {...pagination} />}
+      {pagination && <Pagination {...pagination} standalone={isCustomMobile} />}
     </div>
   );
 }
@@ -119,8 +159,10 @@ function Table<T>({ table, caption, footer }: { table: TableInstance<T>; caption
   const hasGrow = table.getAllColumns().some((column) => column.columnDef.meta?.grow);
   /** Dengan kolom `grow`, kolom lain selebar isinya (`w-px` + nowrap); sisa lebar ke kolom `grow`. */
   const fitClass = (hasGrowColumn: boolean, grow: boolean | undefined) => hasGrowColumn && !grow && 'w-px whitespace-nowrap';
-  const stickyClass = (sticky: boolean | undefined) =>
-    sticky ? cn('sticky end-0 bg-inherit', edges.right && 'shadow-edge') : undefined;
+  const stickyHeaderClass = (sticky: boolean | undefined) =>
+    sticky ? cn('sticky end-0 z-10 bg-surface-muted', edges.right && 'border-s border-border shadow-edge') : undefined;
+  const stickyCellClass = (sticky: boolean | undefined) =>
+    sticky ? cn('sticky end-0 z-10 bg-surface transition-colors duration-150 group-hover/row:bg-surface-muted motion-reduce:transition-none', edges.right && 'border-s border-border shadow-edge') : undefined;
 
   return (
     <div className="relative">
@@ -142,9 +184,10 @@ function Table<T>({ table, caption, footer }: { table: TableInstance<T>; caption
                     key={header.id}
                     scope="col"
                     className={cn(
-                      'h-10 px-4 text-start text-meta font-medium whitespace-nowrap text-muted',
+                      'h-10 px-3.5 text-start text-meta font-medium whitespace-nowrap text-muted',
                       fitClass(hasGrow, header.column.columnDef.meta?.grow),
-                      stickyClass(header.column.columnDef.meta?.stickyRight),
+                      stickyHeaderClass(header.column.columnDef.meta?.stickyRight),
+                      header.column.columnDef.meta?.headerClassName,
                     )}
                   >
                     {header.isPlaceholder ? null : renderSlot(header.column.columnDef.header, header.getContext())}
@@ -158,10 +201,18 @@ function Table<T>({ table, caption, footer }: { table: TableInstance<T>; caption
               <m.tr
                 key={row.id}
                 {...itemEnter(index)}
-                className="border-b border-border bg-surface transition-colors duration-150 last:border-b-0 hover:bg-surface-muted/60 motion-reduce:transition-none"
+                className="group/row border-b border-border bg-surface transition-colors duration-150 last:border-b-0 hover:bg-surface-muted/60 motion-reduce:transition-none"
               >
                 {row.getVisibleCells().map((cell) => (
-                  <td key={cell.id} className={cn('h-11 px-4 py-2.5 align-middle text-text', fitClass(hasGrow, cell.column.columnDef.meta?.grow), stickyClass(cell.column.columnDef.meta?.stickyRight))}>
+                  <td
+                    key={cell.id}
+                    className={cn(
+                      'px-3.5 py-2.5 align-middle text-text',
+                      fitClass(hasGrow, cell.column.columnDef.meta?.grow),
+                      stickyCellClass(cell.column.columnDef.meta?.stickyRight),
+                      cell.column.columnDef.meta?.cellClassName,
+                    )}
+                  >
                     {renderSlot(cell.column.columnDef.cell, cell.getContext())}
                   </td>
                 ))}
@@ -172,15 +223,15 @@ function Table<T>({ table, caption, footer }: { table: TableInstance<T>; caption
             <tfoot>
               <tr className="border-t border-border bg-surface-muted font-semibold">
                 {footer.map((cell, index) => (
-                  <td key={index} className="h-11 px-4 py-2.5 text-text tabular-nums">{cell}</td>
+                  <td key={index} className="px-3.5 py-2.5 text-text tabular-nums">{cell}</td>
                 ))}
               </tr>
             </tfoot>
           )}
         </table>
       </div>
-      {edges.left && <div aria-hidden className="pointer-events-none absolute inset-y-0 start-0 w-6 bg-linear-to-r from-text/8 to-transparent" />}
-      {edges.right && !hasSticky && <div aria-hidden className="pointer-events-none absolute inset-y-0 end-0 w-6 bg-linear-to-l from-text/8 to-transparent" />}
+      {edges.left && <div aria-hidden className="pointer-events-none absolute inset-y-0 start-0 z-20 w-6 bg-linear-to-r from-text/8 to-transparent" />}
+      {edges.right && !hasSticky && <div aria-hidden className="pointer-events-none absolute inset-y-0 end-0 z-20 w-6 bg-linear-to-l from-text/8 to-transparent" />}
     </div>
   );
 }
@@ -256,12 +307,24 @@ function CardList<T>({ table, caption, footer }: { table: TableInstance<T>; capt
   );
 }
 
-export function Pagination({ page, pageSize, total, onPageChange }: ServerPagination) {
+export function Pagination({
+  page,
+  pageSize,
+  total,
+  onPageChange,
+  standalone = false,
+}: ServerPagination & { standalone?: boolean }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, total);
   return (
-    <nav aria-label="Pagination" className="flex items-center justify-between gap-2 border-t border-border px-4 py-2 text-sm text-muted">
+    <nav
+      aria-label="Pagination"
+      className={cn(
+        'flex items-center justify-between gap-2 px-4 py-2 text-sm text-muted',
+        standalone ? 'mt-3 rounded-xl border border-border bg-surface shadow-xs' : 'border-t border-border',
+      )}
+    >
       <span className="tabular-nums">
         {from}–{to} dari {total}
       </span>

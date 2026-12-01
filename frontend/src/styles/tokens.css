@@ -88,11 +88,23 @@
   --color-status-purple-background: #f3e8ff;
   --color-status-purple-text: #7e22ce;
 
+  /* ── Ilustrasi halaman login (palet landing page; dekoratif, bukan untuk teks) ── */
+  --color-illustration-ink: #0b1f3b;
+  --color-illustration-paper: #ffffff;
+  --color-illustration-ice: #dbeafe;
+  --color-illustration-blue: #2563eb;
+  --color-illustration-sky: #60a5fa;
+  --color-illustration-yellow: #fbbf24;
+  --color-illustration-coral: #f87171;
+  --color-illustration-mint: #34d399;
+
   /* ── Tipografi (Inter Variable, self-host) ────────────────────────────── */
   --font-sans:
     'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
     'Helvetica Neue', Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Judul halaman login: Manrope, mengikuti heading landing page Mumtaz. */
+  --font-display: 'Manrope Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
 
   /* Skala compact bernama peran. Varian `-mobile` dipakai di bawah breakpoint md. */
   --text-page-title: 1.375rem; /* 22px */
@@ -154,6 +166,8 @@
   --animate-dot-in: dot-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
   /* Kilau sekali lewat saat hover tombol utama (adaptasi ReactBits Glare Hover). */
   --animate-glare: glare 750ms cubic-bezier(0.22, 1, 0.36, 1);
+  /* Objek ilustrasi login melayang pelan (dekoratif, mati saat reduced motion). */
+  --animate-float: float 6s ease-in-out infinite;
 
   /* Hanya transform & opacity yang dianimasikan (docs/design/04-components.md). */
   @keyframes shimmer {
@@ -187,6 +201,11 @@
       transform: scale(0.3);
     }
   }
+  @keyframes float {
+    50% {
+      transform: translateY(-8px);
+    }
+  }
   @keyframes glare {
     from {
       transform: translateX(-120%) skewX(-20deg);
@@ -209,15 +228,18 @@
   --color-pastel-teal: #dcefed;
   --color-pastel-amber: #fdebd3;
   --color-pastel-sky: #e0f2fe;
+  --color-pastel-paper: #f7f4ec;
   --color-pastel-sun: #fef3c7;
   --color-ink-blue: #1d4ed8;
   --color-ink-teal: #1f6468;
   --color-ink-amber: #92400e;
   --color-ink-sky: #0369a1;
+  --color-ink-paper: #475569;
   --color-bar-blue: #93c5fd;
   --color-bar-teal: #8ccac6;
   --color-bar-amber: #f4c27f;
   --color-bar-sky: #7dd3fc;
+  --color-bar-paper: #d6cfc0;
 
   /* Spacing base (Tailwind menurunkan skala dari nilai ini) */
   --spacing: 0.25rem;
@@ -262,4 +284,49 @@
   --color-brand-gradient-to: #f0f7ff;
   --color-brand-ink: #0b1f3b;
   --color-brand-border: #93c5fd;
+}
+
+/*
+ * Halaman login (`/login/admin`, `/login/tutor`, `/login/orang-tua`): palet & tipografi landing page
+ * Mumtaz (navy #0B1F3B, biru #2563EB, biru es #F0F7FF; isi Inter, judul Manrope). Dipasang sebagai
+ * class pada elemen halaman, jadi komponen form tetap memakai nama token yang sama.
+ */
+.theme-landing {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --color-background: #f0f7ff;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f1f5f9;
+  --color-text: #0b1f3b;
+  --color-muted: #475569;
+  --color-border: #dbeafe;
+  --color-border-strong: #94a3b8;
+  --color-primary: #2563eb;
+  --color-primary-foreground: #ffffff;
+  --color-primary-subtle: #dbeafe;
+  --color-focus-ring: #2563eb;
+  font-family: var(--font-sans);
+  color: var(--color-text);
+}
+
+/*
+ * Login Admin (`/login/admin`): palet dashboard Admin sebagai pembeda dari portal Tutor/Orang Tua —
+ * latar netral, aksen gradien sage→lime dengan teks hijau tua (lihat `ADMIN_PANEL` & Button `primary`).
+ * Dipasang bersama `.theme-landing` (tipografi tetap landing); ilustrasi ikut bernuansa sage/lime.
+ */
+.theme-landing.theme-landing-admin {
+  --color-background: oklch(0.975 0.004 160);
+  --color-surface-muted: oklch(0.965 0.005 160);
+  --color-text: oklch(0.22 0.015 160);
+  --color-muted: oklch(0.5 0.012 160);
+  --color-border: oklch(0.92 0.006 160);
+  --color-border-strong: oklch(0.64 0.01 160);
+  --color-primary: oklch(0.49 0.12 152);
+  --color-primary-foreground: oklch(0.99 0 0);
+  --color-primary-subtle: oklch(0.955 0.033 150);
+  --color-focus-ring: oklch(0.48 0.12 152);
+  --color-illustration-ink: #193923;
+  --color-illustration-ice: #f4f9ee;
+  --color-illustration-blue: #6fae6a;
+  --color-illustration-sky: #b9ddb5;
+  --color-illustration-mint: #d9ed98;
 }

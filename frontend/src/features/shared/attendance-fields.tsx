@@ -12,6 +12,7 @@ import {
   type AttendanceOptions,
 } from '@mumtaz/contracts';
 import { CheckboxGroupField, FormField, Input, SearchSelect, Textarea, describedBy } from '../../components/ui/forms/field';
+import { cn } from '../../lib/cn';
 import { formatDuration } from '../../lib/format';
 
 /** Nilai mentah form HTML; dikonversi & divalidasi schema kontrak saat submit. */
@@ -100,13 +101,31 @@ interface AttendanceFieldsProps {
   tutorField: ReactNode;
   /** Prefix id elemen agar dua form di halaman yang sama tidak bentrok. */
   idPrefix: string;
+  /**
+   * Tata letak kolom field:
+   * - `'grid'` (default): mengikuti grid 2 kolom induk (`md:col-span-2` untuk field lebar), menjaga tampilan Admin.
+   * - `'stacked'`: satu kolom penuh untuk ruang sempit seperti panel samping revisi (`400–432px`).
+   */
+  layout?: 'grid' | 'stacked';
+  /**
+   * Bila `true`, mengelompokkan field ke 2 `<fieldset>` semantik berlabel (`1. Siswa & jadwal` dan
+   * `2. Materi & catatan belajar`) untuk kenyamanan pengisian Form Absensi Tutor. Default `false`.
+   */
+  grouped?: boolean;
 }
 
 /**
  * Field Form Absensi (docs/15 §3.2; revisi PM), dipakai submit baru, revisi Tutor, dan CRUD Admin.
  * Murid & mapel dipilih sendiri; kelas/sekolah auto-fill dari murid; durasi dihitung dari jam.
  */
-export function AttendanceFields({ form, options, tutorField, idPrefix }: AttendanceFieldsProps) {
+export function AttendanceFields({
+  form,
+  options,
+  tutorField,
+  idPrefix,
+  layout = 'grid',
+  grouped = false,
+}: AttendanceFieldsProps) {
   const { errors } = form.formState;
   const [studentId, startTime, endTime, lessonDate, learningNotes] = useWatch({
     control: form.control,
@@ -118,11 +137,15 @@ export function AttendanceFields({ form, options, tutorField, idPrefix }: Attend
       ? `${learningNotesLength} karakter (minimal ${LEARNING_NOTES_MIN} karakter terpenuhi).`
       : `Minimal ${LEARNING_NOTES_MIN} karakter (${learningNotesLength}/${LEARNING_NOTES_MIN}).`;
   const role = useSession().data?.role;
-  const dated = useQuery({queryKey:['attendance-grade',role,lessonDate], enabled:!!studentId && !!role && isoDateSchema.safeParse(lessonDate).success, queryFn:async()=>{
-    const {data}=await apiClient.get(`/${role}/attendance-options`,{params:{lesson_date:lessonDate}});
-    return attendanceOptionsSchema.parse(data);
-  }});
-  const datedStudent=dated.data?.students.find(s=>s.id===studentId);
+  const dated = useQuery({
+    queryKey: ['attendance-grade', role, lessonDate],
+    enabled: !!studentId && !!role && isoDateSchema.safeParse(lessonDate).success,
+    queryFn: async () => {
+      const { data } = await apiClient.get(`/${role}/attendance-options`, { params: { lesson_date: lessonDate } });
+      return attendanceOptionsSchema.parse(data);
+    },
+  });
+  const datedStudent = dated.data?.students.find((s) => s.id === studentId);
   const selected = options.students.find((student) => student.id === studentId);
   const duration = startTime && endTime ? durationBetween(startTime, endTime) : null;
   const id = (name: string) => `${idPrefix}-${name}`;
@@ -131,8 +154,9 @@ export function AttendanceFields({ form, options, tutorField, idPrefix }: Attend
     'aria-invalid': Boolean(errors[name]),
     'aria-describedby': describedBy(id(name), errors[name]?.message, hint),
   });
+  const spanFull = layout === 'grid' ? 'md:col-span-2' : '';
 
-  return (
+  const sessionDetailsFields = (
     <>
       {tutorField}
 
@@ -157,7 +181,11 @@ export function AttendanceFields({ form, options, tutorField, idPrefix }: Attend
       <FormField id={id('grade')} label="Kelas · Asal sekolah" hint="Mengikuti tanggal les yang dipilih.">
         <Input
           id={id('grade')}
-          value={selected ? `${lessonDate ? datedStudent?.grade ?? (dated.isError ? 'Kelas belum dapat dimuat' : 'Memuat kelas…') : selected.grade} · ${selected.school_name}` : ''}
+          value={
+            selected
+              ? `${lessonDate ? datedStudent?.grade ?? (dated.isError ? 'Kelas belum dapat dimuat' : 'Memuat kelas…') : selected.grade} · ${selected.school_name}`
+              : ''
+          }
           placeholder="—"
           readOnly
           disabled
@@ -179,7 +207,7 @@ export function AttendanceFields({ form, options, tutorField, idPrefix }: Attend
             value={field.value}
             onChange={field.onChange}
             max={MAX_SUBJECTS_PER_SESSION}
-            className="md:col-span-2"
+            className={spanFull}
           />
         )}
       />
@@ -188,7 +216,7 @@ export function AttendanceFields({ form, options, tutorField, idPrefix }: Attend
         <Input type="date" max={todayInBusinessTimeZone()} {...control('lesson_date', HINTS.lesson_date)} {...form.register('lesson_date')} />
       </FormField>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 items-start gap-3">
         <FormField id={id('start_time')} label="Jam mulai" required hint={HINTS.time} error={errors.start_time?.message}>
           <Input type="time" {...control('start_time', HINTS.time)} {...form.register('start_time')} />
         </FormField>
@@ -197,14 +225,19 @@ export function AttendanceFields({ form, options, tutorField, idPrefix }: Attend
         </FormField>
       </div>
 
-      <div className="flex items-center gap-2 rounded-md bg-surface-muted px-3 py-2 text-sm md:col-span-2" aria-live="polite">
+      <div className={cn('flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md bg-surface-muted px-3 py-2 text-sm', spanFull)} aria-live="polite">
         <span className="text-muted">Durasi les (otomatis):</span>
         <span className="font-medium text-text tabular-nums">
           {duration !== null ? formatDuration(duration) : startTime && endTime ? 'Jam selesai harus setelah jam mulai' : '—'}
         </span>
       </div>
+    </>
+  );
 
-      <FormField id={id('learning_material')} label="Materi pembelajaran" required className="md:col-span-2" error={errors.learning_material?.message}>
+  const learningFieldSpan = grouped ? '' : spanFull;
+  const learningRecordFields = (
+    <>
+      <FormField id={id('learning_material')} label="Materi pembelajaran" required className={learningFieldSpan} error={errors.learning_material?.message}>
         <Input
           placeholder="Contoh: Persamaan linear satu variabel & latihan soal cerita"
           {...control('learning_material')}
@@ -216,7 +249,7 @@ export function AttendanceFields({ form, options, tutorField, idPrefix }: Attend
         label="Catatan pembelajaran"
         required
         hint={learningNotesHint}
-        className="md:col-span-2"
+        className={learningFieldSpan}
         error={errors.learning_notes?.message}
       >
         <Textarea
@@ -226,6 +259,37 @@ export function AttendanceFields({ form, options, tutorField, idPrefix }: Attend
           {...form.register('learning_notes')}
         />
       </FormField>
+    </>
+  );
+
+  if (grouped) {
+    return (
+      <>
+        <fieldset className={cn('min-w-0 space-y-4', spanFull)}>
+          <legend className="w-full border-b border-border pb-2 text-sm font-semibold text-text">
+            1. Siswa & jadwal
+          </legend>
+          <div className={cn('grid grid-cols-1 gap-x-4 gap-y-4 pt-1', layout === 'grid' && 'md:grid-cols-2')}>
+            {sessionDetailsFields}
+          </div>
+        </fieldset>
+
+        <fieldset className={cn('min-w-0 space-y-4', spanFull)}>
+          <legend className="w-full border-b border-border pb-2 text-sm font-semibold text-text">
+            2. Materi & catatan belajar
+          </legend>
+          <div className="flex flex-col gap-4 pt-1">
+            {learningRecordFields}
+          </div>
+        </fieldset>
+      </>
+    );
+  }
+
+  return (
+    <>
+      {sessionDetailsFields}
+      {learningRecordFields}
     </>
   );
 }

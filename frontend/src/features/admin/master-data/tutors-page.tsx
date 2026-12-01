@@ -45,15 +45,16 @@ function TemporaryPasswordDialog({ issued, onClose }: { issued: TutorCredentialI
         <InlineAlert tone="warning" title="Salin dan sampaikan sekarang">
           Setelah dialog ditutup password tidak dapat dilihat lagi. Sampaikan ke tutor secara pribadi; tutor wajib menggantinya di menu Profil setelah login sebelum menggunakan menu lainnya. Jika lupa, gunakan Reset password.
         </InlineAlert>
-        <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm">
-          <dt className="text-muted">Username</dt>
-          <dd><code className="font-mono">{issued.tutor.username}</code></dd>
-          <dt className="text-muted">Password</dt>
-          <dd><code className="rounded-md border border-border bg-surface-muted px-2 py-1 font-mono tracking-wider break-all">{issued.temporary_password}</code></dd>
+        <dl className="grid grid-cols-1 gap-2 rounded-xl border border-border/80 bg-surface-muted/55 p-3.5 text-sm sm:grid-cols-[auto_1fr] sm:items-center sm:gap-x-4 sm:gap-y-2.5 sm:p-4">
+          <dt className="text-meta text-muted">Username</dt>
+          <dd><code className="font-mono text-text break-all">{issued.tutor.username}</code></dd>
+          <dt className="text-meta text-muted">Password</dt>
+          <dd><code className="inline-block rounded-lg border border-border bg-surface px-2.5 py-1 font-mono tracking-wider text-text break-all">{issued.temporary_password}</code></dd>
         </dl>
         <div>
           <Button
             variant="secondary"
+            className="max-sm:w-full"
             icon={copied ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}
             onClick={() => {
               void navigator.clipboard?.writeText(text).then(() => setCopied(true));
@@ -205,22 +206,22 @@ export function TutorsPage() {
   return (
     <>
       <MasterToolbar search={search} onSearch={(value) => update({ search: value })} placeholder="Nama atau username" createLabel="Tambah tutor" onCreate={() => { setEditing(null); setFormOpen(true); }} />
-      <Card>
+      <Card className="rounded-xl shadow-xs">
         {query.isError && !query.data ? (
           <ErrorState error={query.error} onRetry={() => void query.refetch()} />
         ) : (
           <LoadingSwitch loading={!query.data} skeleton={<SkeletonDataTable headers={['Nama', 'Username', 'Kontak', 'Status operasional', 'Akses login', '']} />}>
             {() =>
               query.data && (
-          <DataTable
-            caption="Daftar tutor"
-            columns={columns}
-            data={query.data.items}
-            getRowId={(row) => row.id}
-            isFetching={query.isFetching}
-            pagination={{ page, pageSize: MASTER_PAGE_SIZE, total: query.data.total, onPageChange: (next) => update({ page: String(next) }, { resetPage: false }) }}
-            empty={search ? <NoResultsState query={search} onReset={() => update({ search: '' })} /> : <EmptyState title="Belum ada tutor" description="Tambahkan tutor pertama." />}
-          />
+                <DataTable
+                  caption="Daftar tutor"
+                  columns={columns}
+                  data={query.data.items}
+                  getRowId={(row) => row.id}
+                  isFetching={query.isFetching}
+                  pagination={{ page, pageSize: MASTER_PAGE_SIZE, total: query.data.total, onPageChange: (next) => update({ page: String(next) }, { resetPage: false }) }}
+                  empty={search ? <NoResultsState query={search} onReset={() => update({ search: '' })} /> : <EmptyState title="Belum ada tutor" description="Tambahkan tutor pertama." />}
+                />
               )
             }
           </LoadingSwitch>

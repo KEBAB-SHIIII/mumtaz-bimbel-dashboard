@@ -113,7 +113,7 @@ describe('perjalanan end-to-end lintas role', () => {
 
   it('6. Penagihan memuat sesi Valid itu; total tagihan = omzet kotor dashboard (filter bulan sama)', async () => {
     const billing = billingResponseSchema.parse((await admin.get(`/admin/billing?period=${PERIOD}`).expect(200)).body);
-    const aisyah = billing.students.find((student) => student.student_id === STUDENT_IDS.murid1);
+    const aisyah = billing.families.flatMap((family) => family.students).find((student) => student.student_id === STUDENT_IDS.murid1);
     expect(aisyah?.lines.map((line) => line.session_id)).toContain(sessionId);
     const dashboard = (await admin.get(`/admin/dashboard/summary?period=${PERIOD}`).expect(200)).body;
     expect(dashboard.total_sessions).toBe(await sessionsInOctober());

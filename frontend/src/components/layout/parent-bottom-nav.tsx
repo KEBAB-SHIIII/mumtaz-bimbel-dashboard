@@ -14,7 +14,7 @@ export function ParentBottomNav() {
   const { search } = useLocation();
   return (
     <nav aria-label="Navigasi bawah" className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
-      <ul className="mx-auto grid max-w-md grid-cols-2">
+      <ul className="mx-auto grid max-w-md grid-cols-3">
         {ITEMS.map((item) => (
           <li key={item.to}>
             <NavLink

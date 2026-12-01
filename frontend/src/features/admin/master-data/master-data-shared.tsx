@@ -4,7 +4,7 @@ import type { InputHTMLAttributes, ReactNode } from 'react';
 import { NavLink, Outlet } from 'react-router';
 import { Chip } from '../../../components/ui/data-display/chip';
 import { Button } from '../../../components/ui/actions/button';
-import { FilterBar, PageHeader } from '../../../components/ui/surfaces/layout-primitives';
+import { PageHeader } from '../../../components/ui/surfaces/layout-primitives';
 import { SearchInput } from '../../../components/ui/forms/search-input';
 import { cn } from '../../../lib/cn';
 import { queryKeys } from '../../../lib/query-keys';
@@ -27,15 +27,17 @@ export function MasterDataLayout() {
       <PageHeader title="Master Data" description="Data referensi tutor, siswa, wali, dan mata pelajaran. Tutor memilih murid dan mapel sendiri saat mengisi absensi. Data yang sudah dipakai dinonaktifkan, tidak dihapus." />
       {/* Desktop memakai submenu sidebar; di HP/tablet (sidebar = drawer) tab pil ini jadi pintasan antar submenu. */}
       <nav aria-label="Submenu Master Data" className="-mx-4 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:hidden">
-        <ul className="flex w-max gap-1 rounded-md bg-surface-muted p-0.5">
+        <ul className="flex w-max gap-1 rounded-xl border border-border/75 bg-surface-muted/70 p-1">
           {TABS.map((tab) => (
             <li key={tab.to}>
               <NavLink
                 to={tab.to}
                 className={({ isActive }) =>
                   cn(
-                    'inline-flex h-8 items-center rounded-[0.375rem] px-3 text-sm font-medium whitespace-nowrap transition-colors duration-150 pointer-coarse:h-11 motion-reduce:transition-none',
-                    isActive ? 'bg-surface text-text shadow-sm ring-1 ring-border forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-solid' : 'text-muted hover:text-text',
+                    'inline-flex min-h-9 items-center rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors duration-150 pointer-coarse:min-h-11 motion-reduce:transition-none',
+                    isActive
+                      ? 'bg-surface text-text shadow-xs ring-1 ring-border/75 forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-solid'
+                      : 'text-muted hover:text-text',
                   )
                 }
               >
@@ -84,17 +86,17 @@ export function MasterToolbar({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <FilterBar>
+    <div className="flex flex-col gap-2.5 rounded-xl border border-border bg-surface p-3 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-4">
+      <div className="flex flex-1 flex-wrap items-center gap-2.5">
         {onSearch && (
-          <div role="search" className="flex w-full flex-col gap-1.5 sm:w-auto">
-            <label htmlFor="master-search" className="text-sm font-medium text-text">Cari</label>
-            <SearchInput id="master-search" value={search ?? ''} onChange={onSearch} placeholder={placeholder} />
+          <div role="search" className="w-full sm:max-w-xs">
+            <label htmlFor="master-search" className="sr-only">Cari</label>
+            <SearchInput id="master-search" value={search ?? ''} onChange={onSearch} placeholder={placeholder} className="w-full sm:w-full" />
           </div>
         )}
         {children}
-      </FilterBar>
-      <Button icon={<Plus aria-hidden className="size-4" />} onClick={onCreate} className="max-sm:w-full">{createLabel}</Button>
+      </div>
+      <Button icon={<Plus aria-hidden className="size-4" />} onClick={onCreate} className="shrink-0 max-sm:w-full">{createLabel}</Button>
     </div>
   );
 }

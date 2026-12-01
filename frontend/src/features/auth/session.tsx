@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
-import type { AuthUser, Role } from '@mumtaz/contracts';
+import type { AuthUser, LoginRequest, Role, StaffPortal } from '@mumtaz/contracts';
 import {
   onForbidden,
   onPasswordChangeRequired,
@@ -15,6 +15,13 @@ export const ROLE_HOME: Record<Role, string> = {
   admin: '/admin',
   tutor: '/tutor',
   parent: '/orang-tua-murid',
+};
+
+/** Halaman login tiap role: `/login/admin`, `/login/tutor`, `/login/orang-tua`. */
+export const ROLE_LOGIN: Record<Role, string> = {
+  admin: '/login/admin',
+  tutor: '/login/tutor',
+  parent: '/login/orang-tua',
 };
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -70,9 +77,9 @@ function useAuthTransition() {
   };
 }
 
-export function useLoginMutation() {
+export function useLoginMutation(portal: StaffPortal) {
   const transition = useAuthTransition();
-  return useMutation({ mutationFn: login, onSuccess: transition });
+  return useMutation({ mutationFn: (input: LoginRequest) => login(portal, input), onSuccess: transition });
 }
 
 export function useParentAccessMutation() {

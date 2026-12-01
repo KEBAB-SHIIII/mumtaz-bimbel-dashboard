@@ -41,7 +41,7 @@ describe('CSRF bootstrap', () => {
   it('mutasi tanpa token CSRF → 403 CSRF_INVALID', async () => {
     const client = await new TestClient(t.app).init();
     const res = await client.agent
-      .post(`${API}/auth/login`)
+      .post(`${API}/auth/login/admin`)
       .set('Origin', ORIGIN)
       .send({ username: 'admin.demo', password: TEST_ONLY_CREDENTIALS.adminPassword });
     expect(res.status).toBe(403);
@@ -51,14 +51,14 @@ describe('CSRF bootstrap', () => {
   it('token salah atau Origin asing → 403 CSRF_INVALID', async () => {
     const client = await new TestClient(t.app).init();
     const wrongToken = await client.agent
-      .post(`${API}/auth/login`)
+      .post(`${API}/auth/login/admin`)
       .set('Origin', ORIGIN)
       .set('X-CSRF-Token', 'x'.repeat(43))
       .send({ username: 'admin.demo', password: 'x' });
     expect(wrongToken.status).toBe(403);
 
     const foreignOrigin = await client.agent
-      .post(`${API}/auth/login`)
+      .post(`${API}/auth/login/admin`)
       .set('Origin', 'https://evil.example')
       .set('X-CSRF-Token', client.csrf)
       .send({ username: 'admin.demo', password: 'x' });
@@ -73,7 +73,7 @@ describe('login Admin/Tutor (username + password)', () => {
     const anonymousToken = client.csrf;
     const anonymousCookie = sessionCookie(await client.get('/auth/csrf'));
 
-    const res = await client.post('/auth/login', {
+    const res = await client.post('/auth/login/tutor', {
       username: 'farhan',
       password: TEST_ONLY_CREDENTIALS.tutorPassword,
     });
@@ -87,16 +87,11 @@ describe('login Admin/Tutor (username + password)', () => {
   });
 
   it('username tak dikenal dan password salah → pesan generik identik (401)', async () => {
-    const unknown = await (await new TestClient(t.app).init()).post('/auth/login', { username: 'tidak.ada', password: 'x' });
-    const wrong = await (await new TestClient(t.app).init()).post('/auth/login', { username: 'farhan', password: 'salah' });
+    const unknown = await (await new TestClient(t.app).init()).post('/auth/login/tutor', { username: 'tidak.ada', password: 'x' });
+    const wrong = await (await new TestClient(t.app).init()).post('/auth/login/tutor', { username: 'farhan', password: 'salah' });
     expect(unknown.status).toBe(401);
     expect(wrong.status).toBe(401);
     expect(unknown.body).toEqual(wrong.body);
-  });
-
-  it('akun parent tidak bisa login lewat /auth/login', async () => {
-    const res = await (await new TestClient(t.app).init()).post('/auth/login', { username: 'parent-a', password: 'x' });
-    expect(res.status).toBe(401);
   });
 
   it('password tersimpan sebagai hash Argon2id', async () => {
@@ -165,15 +160,73 @@ describe('login Orang Tua (satu ID Akses)', () => {
   });
 });
 
+describe('login dikunci per portal (app terisolasi: percobaan gagal tidak menghabiskan limiter suite)', () => {
+  let portal: TestApp;
+  beforeAll(async () => {
+    portal = await createTestApp({ env: { AUTH_RATE_LIMIT_MAX: '50' } });
+  });
+  afterAll(async () => {
+    await portal.close();
+  });
+
+    it('akun parent tidak bisa login lewat portal staf', async () => {
+      for (const staffPortal of ['admin', 'tutor']) {
+        const res = await (await new TestClient(portal.app).init()).post(`/auth/login/${staffPortal}`, { username: 'parent-a', password: 'x' });
+        expect(res.status).toBe(401);
+      }
+    });
+
+    it('akun tutor ditolak di portal admin dengan pesan generik yang sama', async () => {
+      const client = await new TestClient(portal.app).init();
+      const wrongPortal = await client.post('/auth/login/admin', {
+        username: 'farhan',
+        password: TEST_ONLY_CREDENTIALS.tutorPassword,
+      });
+      const unknown = await (await new TestClient(portal.app).init()).post('/auth/login/admin', { username: 'tidak.ada', password: 'x' });
+      expect(wrongPortal.status).toBe(401);
+      expect(wrongPortal.body).toEqual(unknown.body);
+      // Tidak ada sesi terautentikasi yang terbentuk.
+      expect((await client.get('/auth/me')).status).toBe(401);
+    });
+
+    it('akun admin ditolak di portal tutor dengan pesan generik yang sama', async () => {
+      const wrongPortal = await (await new TestClient(portal.app).init()).post('/auth/login/tutor', {
+        username: TEST_ONLY_CREDENTIALS.adminUsername,
+        password: TEST_ONLY_CREDENTIALS.adminPassword,
+      });
+      const unknown = await (await new TestClient(portal.app).init()).post('/auth/login/tutor', { username: 'tidak.ada', password: 'x' });
+      expect(wrongPortal.status).toBe(401);
+      expect(wrongPortal.body).toEqual(unknown.body);
+    });
+
+    it('admin berhasil login lewat portal admin', async () => {
+      const res = await (await new TestClient(portal.app).init()).post('/auth/login/admin', {
+        username: TEST_ONLY_CREDENTIALS.adminUsername,
+        password: TEST_ONLY_CREDENTIALS.adminPassword,
+      });
+      expect(res.status).toBe(200);
+      expect(loginResponseSchema.parse(res.body).user.role).toBe('admin');
+    });
+
+    it('endpoint lama /auth/login sudah tidak tersedia', async () => {
+      const res = await (await new TestClient(portal.app).init()).post('/auth/login', {
+        username: TEST_ONLY_CREDENTIALS.adminUsername,
+        password: TEST_ONLY_CREDENTIALS.adminPassword,
+      });
+      expect(res.status).toBe(404);
+    });
+});
+
 describe('rate limit autentikasi', () => {
   it('percobaan gagal melebihi batas → 429 RATE_LIMITED (per username)', async () => {
     const limited = await createTestApp({ env: { AUTH_RATE_LIMIT_MAX: '3' } });
     try {
       for (let i = 0; i < 3; i += 1) {
-        const res = await (await new TestClient(limited.app).init()).post('/auth/login', { username: 'noreen', password: 'salah' });
+        const res = await (await new TestClient(limited.app).init()).post('/auth/login/tutor', { username: 'noreen', password: 'salah' });
         expect(res.status).toBe(401);
       }
-      const blocked = await (await new TestClient(limited.app).init()).post('/auth/login', {
+      // Limiter dipakai bersama: percobaan berikutnya di portal admin pun ikut diblokir.
+      const blocked = await (await new TestClient(limited.app).init()).post('/auth/login/admin', {
         username: 'noreen',
         password: TEST_ONLY_CREDENTIALS.tutorPassword,
       });
@@ -232,7 +285,7 @@ describe('PATCH /tutor/me/password (tab Profil)', () => {
       await device2.get('/auth/me').expect(401);
 
       await new TestClient(isolated.app).login('farhan', 'password-baru-yang-panjang');
-      const old = await (await new TestClient(isolated.app).init()).post('/auth/login', {
+      const old = await (await new TestClient(isolated.app).init()).post('/auth/login/tutor', {
         username: 'farhan',
         password: TEST_ONLY_CREDENTIALS.tutorPassword,
       });

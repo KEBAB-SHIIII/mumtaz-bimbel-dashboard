@@ -1,5 +1,5 @@
 import PDFDocument from 'pdfkit';
-import { BUSINESS_TIME_ZONE, formatCalendarDate, formatPeriodLabel, formatTimeRange, type BillingStudent, type Period } from '@mumtaz/contracts';
+import { BUSINESS_TIME_ZONE, formatCalendarDate, formatPeriodLabel, formatTimeRange, type BillingFamily, type BillingStudent, type Period } from '@mumtaz/contracts';
 import { fileURLToPath } from 'node:url';
 
 const LOCALE = 'id-ID';
@@ -12,16 +12,24 @@ const formatPeriod = (period: Period) => formatPeriodLabel(period);
 const formatIssued = (now: Date) =>
   new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'long', year: 'numeric', timeZone: BUSINESS_TIME_ZONE }).format(now);
 
-/** Nomor invoice deterministik per murid & periode: INV-202610-AB12CD. */
-export function invoiceNumber(period: Period, studentId: string): string {
-  return `INV-${period.replace('-', '')}-${studentId.replace(/-/g, '').slice(-6).toUpperCase()}`;
+/** Nomor invoice deterministik per keluarga & periode: INV-202610-AB12CD. */
+export function invoiceNumber(period: Period, familyId: string): string {
+  return `INV-${period.replace('-', '')}-${familyId.replace(/-/g, '').slice(-6).toUpperCase()}`;
 }
 
-/** Nama file unduhan aman (ASCII): Tagihan Aisyah - Oktober 2026.pdf. */
-export function invoiceFileName(period: Period, studentName: string): string {
-  const name = studentName.normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, ' ') || 'Siswa';
-  return `Tagihan ${name} - ${formatPeriod(period)}.pdf`;
+/** Pihak yang ditagih: nama orang tua ("Sari & Budi"), atau nama murid bila belum terhubung ke orang tua. */
+export function billedName(family: BillingFamily): string {
+  return family.parent_names.length > 0 ? family.parent_names.join(' & ') : (family.students[0]?.student_name ?? 'Siswa');
 }
+
+/** Nama file unduhan aman (ASCII): Tagihan Sari & Budi - Oktober 2026.pdf. */
+export function invoiceFileName(period: Period, name: string): string {
+  const safe = name.normalize('NFKD').replace(/[^\w\s&-]/g, '').trim().replace(/\s+/g, ' ') || 'Siswa';
+  return `Tagihan ${safe} - ${formatPeriod(period)}.pdf`;
+}
+
+// Helvetica's PDF encoding does not support the grade-transition arrow.
+const gradeLabel = (student: BillingStudent) => student.grade.replace(/\s*→\s*/g, ' ke ');
 
 // Brand palette from the supplied Mumtaz logo; cyan is reserved for quiet emphasis.
 const COLORS = { blue: '#26468F', cyan: '#6DCFE3', pale: '#E3F5FA', ink: '#172B4D', muted: '#62758B', line: '#DFE7EF', white: '#FFFFFF' };
@@ -36,11 +44,16 @@ const COLUMNS = [
 ] as const;
 type ColumnKey = (typeof COLUMNS)[number]['key'];
 
-/** A4 invoice with an embedded local logo, dated session prices and repeating page headers. */
-export function renderInvoicePdf(input: { period: Period; student: BillingStudent; now: Date }): Promise<Buffer> {
-  const { period, student, now } = input;
+/**
+ * A4 invoice gabungan satu keluarga: logo lokal, harga per sesi bertanggal, header halaman berulang, dan
+ * pita pembatas per anak (nama · kelas · sekolah) dengan subtotal masing-masing sebelum total keluarga.
+ */
+export function renderInvoicePdf(input: { period: Period; family: BillingFamily; now: Date }): Promise<Buffer> {
+  const { period, family, now } = input;
+  const billed = billedName(family);
+  const number = invoiceNumber(period, family.family_id);
   const doc = new PDFDocument({ size: 'A4', margin: MARGIN, bufferPages: true,
-    info: { Title: `Tagihan ${student.student_name} - ${formatPeriod(period)}`, Author: 'Bimbel Mumtaz Sampit' } });
+    info: { Title: `Tagihan ${billed} - ${formatPeriod(period)}`, Author: 'Bimbel Mumtaz Sampit' } });
   const chunks: Buffer[] = [];
   doc.on('data', (chunk: Buffer) => chunks.push(chunk));
   const done = new Promise<Buffer>((resolve, reject) => {
@@ -73,21 +86,21 @@ export function renderInvoicePdf(input: { period: Period; student: BillingStuden
       text(`Tagihan les bulanan\n${formatPeriod(period)}`, right - 250, 113, 250, 10, COLORS.white, false, 'right');
     } else {
       text('MUMTAZ BIMBEL', MARGIN, 25, 240, 14, COLORS.white, true);
-      text(`${invoiceNumber(period,student.student_id)}\n${student.student_name}`, right - 240, 24, 240, 9, COLORS.white, false, 'right');
+      text(`${number}\n${billed}`, right - 240, 24, 240, 9, COLORS.white, false, 'right');
     }
     return height + 27;
   };
   let y = header();
   const start = y;
-  text('DITAGIHKAN KEPADA', MARGIN, y, 260, 8, COLORS.muted, true);
-  y = text(student.parent_names.length ? student.parent_names.join(', ') : 'Orang tua / wali', MARGIN, y + 19, 270, 12, COLORS.ink, true);
-  // Helvetica's PDF encoding does not support the grade-transition arrow.
-  const gradeLabel = student.grade.replace(/\s*→\s*/g, ' ke ');
-  y = text(`${student.student_name} (${gradeLabel})`, MARGIN, y + 5, 270, 10);
-  y = text(student.school_name, MARGIN, y + 3, 270, 9, COLORS.muted);
+  text('DITAGIHKAN KEPADA', MARGIN, y, 270, 8, COLORS.muted, true);
+  y = text(family.parent_names.length ? family.parent_names.join(' & ') : 'Orang tua / wali', MARGIN, y + 19, 270, 12, COLORS.ink, true);
+  y = text(family.students.length > 1 ? `UNTUK ${family.students.length} ANAK` : 'UNTUK ANAK', MARGIN, y + 8, 270, 7.5, COLORS.muted, true);
+  for (const student of family.students) {
+    y = text(`${student.student_name} (${gradeLabel(student)}) · ${student.school_name}`, MARGIN, y + 3, 270, 9.5);
+  }
   let metaY = start;
   for (const [label,value] of [
-    ['NO. INVOICE',invoiceNumber(period,student.student_id)],
+    ['NO. INVOICE',number],
     ['TANGGAL TERBIT',formatIssued(now)],
   ]) {
     text(label ?? '',right-200,metaY,200,7.5,COLORS.muted,true,'right');
@@ -104,25 +117,56 @@ export function renderInvoicePdf(input: { period: Period; student: BillingStuden
     return top+37;
   };
   const newTablePage = () => {doc.addPage();return tableHeader(header(true));};
-  if(y>bottom-90) y=newTablePage(); else y=tableHeader(y);
-  student.lines.forEach((line,index)=>{
-    const values:Record<ColumnKey,string>={
-      no:String(index+1),
-      date:`${formatDate(line.lesson_date)}\n${line.start_time && line.end_time ? formatTimeRange(line.start_time, line.end_time) : 'Jam belum tercatat'}`,
-      description:`${line.subject_name}${line.grade ? ` · ${line.grade}` : ''}\nTutor: ${line.tutor_name}`,
-      duration:`${line.duration_minutes} menit`,
-      amount:`${formatRupiah(line.amount)}${line.hourly_rate ? `\n${formatRupiah(line.hourly_rate)}/jam` : ''}`,
-    };
+  // Pita pembatas per anak: latar pucat + garis kiri biru, nama tebal, kelas & sekolah, jumlah sesi di kanan.
+  const BAND = 28;
+  const studentBand = (student: BillingStudent, continued = false) => {
+    doc.rect(MARGIN,y,width,BAND).fill(COLORS.pale);
+    doc.rect(MARGIN,y,3,BAND).fill(COLORS.blue);
+    doc.font('Helvetica-Bold').fontSize(9.5).fillColor(COLORS.blue)
+      .text(student.student_name, MARGIN+14, y+9, {continued:true, lineBreak:false});
+    doc.font('Helvetica').fontSize(9).fillColor(COLORS.muted)
+      .text(`  ·  ${gradeLabel(student)}  ·  ${student.school_name}${continued ? '  (lanjutan)' : ''}`, {lineBreak:false});
+    text(`${student.sessions} sesi`, right-120, y+9, 112, 9, COLORS.muted, false, 'right');
+    y+=BAND;
+  };
+  const rowHeight = (values:Record<ColumnKey,string>) => {
     doc.font('Helvetica').fontSize(9);
-    const height=Math.max(48,...COLUMNS.map(c=>doc.heightOfString(values[c.key],{width:c.width-8,lineGap:3})+24));
-    if(y+height+(index===student.lines.length-1?133:0)>bottom) y=newTablePage();
-    let x=MARGIN;
-    for(const col of COLUMNS) {
-      text(values[col.key],x+4,y+12,col.width-8,9,col.key==='no'?COLORS.muted:COLORS.ink,false,col.align);
-      x+=col.width;
-    }
-    y+=height;
-    doc.moveTo(MARGIN,y).lineTo(right,y).lineWidth(0.5).strokeColor(COLORS.line).stroke();
+    return Math.max(48,...COLUMNS.map(c=>doc.heightOfString(values[c.key],{width:c.width-8,lineGap:3})+24));
+  };
+  const SUBTOTAL = 34;
+  y=tableHeader(y);
+  family.students.forEach((student, studentIndex) => {
+    const lastStudent = studentIndex === family.students.length - 1;
+    if (y+BAND+48>bottom) y=newTablePage();
+    studentBand(student);
+    student.lines.forEach((line,index)=>{
+      const values:Record<ColumnKey,string>={
+        no:String(index+1),
+        date:`${formatDate(line.lesson_date)}\n${line.start_time && line.end_time ? formatTimeRange(line.start_time, line.end_time) : 'Jam belum tercatat'}`,
+        description:`${line.subject_name}${line.grade ? ` · ${line.grade}` : ''}\nTutor: ${line.tutor_name}`,
+        duration:`${line.duration_minutes} menit`,
+        amount:`${formatRupiah(line.amount)}${line.hourly_rate ? `\n${formatRupiah(line.hourly_rate)}/jam` : ''}`,
+      };
+      const height=rowHeight(values);
+      const lastRow = index===student.lines.length-1;
+      // Baris terakhir anak membawa subtotal; baris terakhir invoice juga menyisakan ruang band total.
+      if(y+height+(lastRow?SUBTOTAL:0)+(lastRow&&lastStudent?133:0)>bottom) {y=newTablePage();studentBand(student,true);}
+      let x=MARGIN;
+      for(const col of COLUMNS) {
+        text(values[col.key],x+4,y+12,col.width-8,9,col.key==='no'?COLORS.muted:COLORS.ink,false,col.align);
+        x+=col.width;
+      }
+      y+=height;
+      doc.moveTo(MARGIN,y).lineTo(right,y).lineWidth(0.5).strokeColor(COLORS.line).stroke();
+    });
+    // Subtotal per anak (selalu ditampilkan agar setiap anak punya penutup yang jelas).
+    const amountX = right - COLUMNS[4].width;
+    text(`Subtotal ${student.student_name}`, MARGIN+4, y+11, amountX-COLUMNS[3].width-MARGIN-8, 9, COLORS.ink, true, 'right');
+    text(`${student.sessions} sesi`, amountX-COLUMNS[3].width+4, y+11, COLUMNS[3].width-8, 9, COLORS.muted, false, 'right');
+    text(formatRupiah(student.total_amount), amountX+4, y+11, COLUMNS[4].width-8, 9.5, COLORS.blue, true, 'right');
+    y+=SUBTOTAL;
+    doc.moveTo(MARGIN,y).lineTo(right,y).lineWidth(0.7).strokeColor(COLORS.line).stroke();
+    if (!lastStudent) y+=14;
   });
   const bandHeight=105;
   if(y+bandHeight+28>bottom) {doc.addPage();y=header(true);}
@@ -134,8 +178,8 @@ export function renderInvoicePdf(input: { period: Period; student: BillingStuden
   text('CATATAN',MARGIN+16,y+17,notesWidth-32,8,COLORS.blue,true);
   text('Tagihan mengikuti kelas dan durasi pada setiap sesi les. Hubungi admin jika ada rincian yang perlu diperiksa.',MARGIN+16,y+35,notesWidth-32,9,COLORS.ink);
   text('TOTAL TAGIHAN',MARGIN+notesWidth+16,y+18,width-notesWidth-32,8,COLORS.white,true,'right');
-  text(formatRupiah(student.total_amount),MARGIN+notesWidth+16,y+39,width-notesWidth-32,formatRupiah(student.total_amount).length>14?16:20,COLORS.white,true,'right');
-  text(`${student.sessions} sesi les`,MARGIN+notesWidth+16,y+73,width-notesWidth-32,9,COLORS.white,false,'right');
+  text(formatRupiah(family.total_amount),MARGIN+notesWidth+16,y+39,width-notesWidth-32,formatRupiah(family.total_amount).length>14?16:20,COLORS.white,true,'right');
+  text(`${family.sessions} sesi les${family.students.length > 1 ? ` · ${family.students.length} anak` : ''}`,MARGIN+notesWidth+16,y+73,width-notesWidth-32,9,COLORS.white,false,'right');
   const range=doc.bufferedPageRange();
   for(let page=range.start;page<range.start+range.count;page++) {
     doc.switchToPage(page);

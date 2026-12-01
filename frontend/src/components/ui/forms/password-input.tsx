@@ -1,9 +1,9 @@
 import { Eye, EyeOff } from 'lucide-react';
-import { useState, type ComponentPropsWithRef } from 'react';
+import { useState } from 'react';
 import { cn } from '../../../lib/cn';
-import { Input } from './field';
+import { Input, type InputProps } from './field';
 
-type PasswordInputProps = Omit<ComponentPropsWithRef<'input'>, 'type'> & {
+type PasswordInputProps = Omit<InputProps, 'type'> & {
   /** Nama field untuk membedakan tombol pada form dengan beberapa password. */
   visibilityLabel?: string;
 };

@@ -1,8 +1,8 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { TEST_ONLY_CREDENTIALS } from '@mumtaz/contracts/fixtures';
-import { chooseFilter, choosePeriod, loginStaff, openAt, renderApp, useFakeBackend } from '../test/render';
+import { chooseFilter, choosePeriod, loginStaff, openAt, renderApp, useFakeBackend } from '../render';
 
 const navLinks = async () =>
   within(await screen.findByRole('navigation', { name: 'Navigasi utama' }))
@@ -17,28 +17,56 @@ describe('autentikasi & navigasi per role', () => {
     expect(screen.getByText(/Tagihan les Oktober 2026/)).toBeInTheDocument();
   });
 
-  it('link milik role lain diabaikan → ke dashboard role sendiri', async () => {
+  it('link milik role lain saat sudah login → ke dashboard role sendiri', async () => {
+    useFakeBackend();
+    renderApp('/login/admin');
+    await loginStaff('admin.demo', TEST_ONLY_CREDENTIALS.adminPassword);
+    await screen.findByRole('heading', { name: 'Dashboard', level: 1 });
+    cleanup();
+    renderApp('/tutor/riwayat');
+    expect(await screen.findByRole('heading', { name: 'Dashboard', level: 1 })).toBeInTheDocument();
+  });
+
+  it('link role lain tanpa sesi → login role tersebut; akun Admin ditolak di portal Tutor', async () => {
     useFakeBackend();
     await openAt('/tutor/riwayat', 'admin.demo', TEST_ONLY_CREDENTIALS.adminPassword);
-    expect(await screen.findByRole('heading', { name: 'Dashboard', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Selamat Datang, Tutor!' })).toBeInTheDocument();
+    expect(await screen.findByText('Kredensial tidak valid')).toBeInTheDocument();
+  });
+
+  it('URL lama /login dan / tanpa sesi → login Orang Tua; Admin & Tutor punya URL sendiri', async () => {
+    useFakeBackend();
+    renderApp('/login');
+    expect(await screen.findByRole('heading', { name: 'Selamat Datang, Ayah & Bunda!' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /admin|tutor/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Kembali ke beranda' })).toBeInTheDocument();
+    cleanup();
+    renderApp('/');
+    expect(await screen.findByRole('heading', { name: 'Selamat Datang, Ayah & Bunda!' })).toBeInTheDocument();
+    cleanup();
+    renderApp('/login/tutor');
+    expect(await screen.findByRole('heading', { name: 'Selamat Datang, Tutor!' })).toBeInTheDocument();
+    // Tautan landing page hanya untuk Orang Tua; portal staf tidak menautkannya.
+    expect(screen.queryByRole('link', { name: 'Kembali ke beranda' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Bimbel Mumtaz/ })).not.toBeInTheDocument();
   });
 
   it('route terproteksi tanpa sesi → halaman login', async () => {
     useFakeBackend();
     renderApp('/admin');
-    expect(await screen.findByRole('heading', { name: 'Masuk Admin / Tutor' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Selamat Datang, Admin!' })).toBeInTheDocument();
   });
 
   it('kredensial salah → pesan generik dari server', async () => {
     useFakeBackend();
-    renderApp('/login');
+    renderApp('/login/admin');
     await loginStaff('admin.demo', 'salah');
     expect(await screen.findByText('Kredensial tidak valid')).toBeInTheDocument();
   });
 
   it('Admin: menu Admin saja, tanpa menu Tutor/Orang Tua', async () => {
     useFakeBackend();
-    renderApp('/login');
+    renderApp('/login/admin');
     await loginStaff('admin.demo', TEST_ONLY_CREDENTIALS.adminPassword);
     expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
     expect(await navLinks()).toEqual(['Dashboard', 'Data Absensi', 'Penagihan', 'Honor Tutor', 'Master Data']);
@@ -46,7 +74,7 @@ describe('autentikasi & navigasi per role', () => {
 
   it('Tutor: menu Tutor saja; membuka /admin dialihkan ke /tutor', async () => {
     useFakeBackend();
-    renderApp('/login');
+    renderApp('/login/tutor');
     await loginStaff('farhan', TEST_ONLY_CREDENTIALS.tutorPassword);
     expect(await screen.findByRole('heading', { name: 'Halo, Farhan!' })).toBeInTheDocument();
     expect(await navLinks()).toEqual(['Dashboard', 'Form Absensi', 'Riwayat Mengajar', 'Honor Saya', 'Profil']);
@@ -61,22 +89,22 @@ describe('autentikasi & navigasi per role', () => {
     await user.type(await screen.findByLabelText(/ID Akses Orang Tua/), 'MUMTAZ-DEMO-PARENT-ACCESS-ONLY');
     await user.click(screen.getByRole('button', { name: 'Masuk' }));
     expect(await screen.findByRole('heading', { name: 'Beranda', level: 1 })).toBeInTheDocument();
-    expect(await navLinks()).toEqual(['Beranda', 'Catatan Belajar']);
+    expect(await navLinks()).toEqual(['Beranda', 'Catatan Belajar', 'Tagihan']);
   });
 
   it('logout membersihkan sesi dan kembali ke login', async () => {
     useFakeBackend();
-    renderApp('/login');
+    renderApp('/login/tutor');
     const user = await loginStaff('farhan', TEST_ONLY_CREDENTIALS.tutorPassword);
     await user.click(await screen.findByRole('button', { name: 'Logout' }));
-    expect(await screen.findByRole('heading', { name: 'Masuk Admin / Tutor' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Selamat Datang, Tutor!' })).toBeInTheDocument();
   });
 });
 
 describe('halaman berbasis periode', () => {
   it('mengganti bulan mengubah query (Okt 9 sesi → Nov 1 sesi)', async () => {
     useFakeBackend();
-    renderApp('/login');
+    renderApp('/login/admin');
     const user = await loginStaff('admin.demo', TEST_ONLY_CREDENTIALS.adminPassword);
     await user.click(await screen.findByRole('link', { name: 'Data Absensi' }));
 
@@ -92,7 +120,7 @@ describe('halaman berbasis periode', () => {
 
   it('Honor Tutor menampilkan tarif tunggal tanpa badge demo atau label simulasi', async () => {
     useFakeBackend();
-    renderApp('/login');
+    renderApp('/login/admin');
     const user = await loginStaff('admin.demo', TEST_ONLY_CREDENTIALS.adminPassword);
     await user.click(await screen.findByRole('link', { name: 'Honor Tutor' }));
     await screen.findByRole('heading', { name: 'Honor Tutor', level: 1 });
@@ -106,7 +134,7 @@ describe('halaman berbasis periode', () => {
 describe('Admin: validitas data (label AI)', () => {
   it('Perlu revisi: tabel hanya menampilkan validitas tanpa kolom approval', async () => {
     useFakeBackend();
-    renderApp('/login');
+    renderApp('/login/admin');
     const user = await loginStaff('admin.demo', TEST_ONLY_CREDENTIALS.adminPassword);
     await user.click(await screen.findByRole('link', { name: 'Data Absensi' }));
     await screen.findByRole('heading', { name: 'Data Absensi', level: 1 });
@@ -122,7 +150,7 @@ describe('Admin: validitas data (label AI)', () => {
 
   it('Detail: penjelasan anomali + koreksi label validitas oleh Admin', async () => {
     useFakeBackend();
-    renderApp('/login');
+    renderApp('/login/admin');
     const user = await loginStaff('admin.demo', TEST_ONLY_CREDENTIALS.adminPassword);
     await user.click(await screen.findByRole('link', { name: 'Data Absensi' }));
     await screen.findByRole('heading', { name: 'Data Absensi', level: 1 });
@@ -147,7 +175,7 @@ describe('Admin: validitas data (label AI)', () => {
 
   it('Admin menambah sesi atas nama tutor (CRUD), lalu menghapusnya', async () => {
     useFakeBackend();
-    renderApp('/login');
+    renderApp('/login/admin');
     const user = await loginStaff('admin.demo', TEST_ONLY_CREDENTIALS.adminPassword);
     await user.click(await screen.findByRole('link', { name: 'Data Absensi' }));
     await screen.findByRole('heading', { name: 'Data Absensi', level: 1 });
@@ -183,7 +211,7 @@ describe('Admin: validitas data (label AI)', () => {
 describe('Tutor: Form Absensi', () => {
   it('auto-fill kelas/sekolah, validasi di dekat field, sukses setelah server menyimpan', async () => {
     useFakeBackend();
-    renderApp('/login');
+    renderApp('/login/tutor');
     const user = await loginStaff('farhan', TEST_ONLY_CREDENTIALS.tutorPassword);
     await user.click(await screen.findByRole('link', { name: 'Form Absensi' }));
 
@@ -229,7 +257,7 @@ describe('Tutor: Form Absensi', () => {
 
   it('jam selesai sebelum jam mulai ditolak sebelum dikirim', async () => {
     useFakeBackend();
-    renderApp('/login');
+    renderApp('/login/tutor');
     const user = await loginStaff('farhan', TEST_ONLY_CREDENTIALS.tutorPassword);
     await user.click(await screen.findByRole('link', { name: 'Form Absensi' }));
     await user.type(await screen.findByLabelText(/^Jam mulai/), '17:00');
