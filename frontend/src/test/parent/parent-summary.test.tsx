@@ -53,7 +53,8 @@ describe('Ringkasan belajar tutor untuk Orang Tua', () => {
 
     await user.click(within(card).getByRole('button', { name: 'Baca selengkapnya' }));
     const dialog = await screen.findByRole('dialog', { name: 'Ringkasan tutor Oktober 2026' });
-    expect(within(dialog).getByRole('heading', { name: 'Review tutor' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('heading', { name: 'Ringkasan perkembangan' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('heading', { name: 'Fokus berikutnya' })).not.toBeInTheDocument();
     expect(within(dialog).getByText(/Dari catatan tutor/)).toBeInTheDocument();
     await user.keyboard('{Escape}');
 
@@ -115,17 +116,27 @@ describe('Ringkasan belajar tutor untuk Orang Tua', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(await within(sidePanel).findByText(/Perkalian dasar 1–5/)).toBeInTheDocument();
     expect(within(sidePanel).queryByRole('heading', { name: 'Catatan tutor' })).not.toBeInTheDocument();
-    expect(within(sidePanel).getByRole('heading', { name: 'Review tutor' })).toBeInTheDocument();
+    expect(within(sidePanel).getByRole('heading', { name: 'Fokus berikutnya' })).toBeInTheDocument();
     expect(within(sidePanel).getByText(/^1 \/ /)).toBeInTheDocument();
 
-    // Klik langsung tombol di kartu sesi kedua (30 Okt, memiliki catatan tutor) → panel menampilkan Catatan tutor di atas Review tutor.
+    // Klik langsung tombol di kartu sesi kedua (30 Okt, memiliki catatan tutor) → urutan section sesuai:
+    // Catatan tutor → Kelebihan → Perlu latihan → Ringkasan per mata pelajaran → Fokus berikutnya.
     await user.click(secondTrigger);
     expect(await within(sidePanel).findByText(/Kosakata aktivitas sehari-hari/)).toBeInTheDocument();
-    expect(within(sidePanel).getByRole('heading', { name: 'Catatan tutor' })).toBeInTheDocument();
     expect(
       within(sidePanel).getByText(/Siswa sangat percaya diri melafalkan kosakata baru/),
     ).toBeInTheDocument();
-    expect(within(sidePanel).getByRole('heading', { name: 'Review tutor' })).toBeInTheDocument();
+
+    const sectionHeadings = within(sidePanel)
+      .getAllByRole('heading', { level: 3 })
+      .map((heading) => heading.textContent);
+    expect(sectionHeadings).toEqual([
+      'Catatan tutor',
+      'Kelebihan',
+      'Perlu latihan',
+      'Ringkasan per mata pelajaran',
+      'Fokus berikutnya',
+    ]);
     expect(within(sidePanel).getByText(/^2 \/ /)).toBeInTheDocument();
 
     // Navigasi mundur lewat tombol Sebelumnya di footer panel → kembali ke sesi pertama.

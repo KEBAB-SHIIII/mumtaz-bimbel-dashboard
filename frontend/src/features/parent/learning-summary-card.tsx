@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import type { LearningSummaryStatus, LearningSummaryView } from '@mumtaz/contracts';
+import type { LearningSummaryScope, LearningSummaryStatus, LearningSummaryView } from '@mumtaz/contracts';
 import { Button } from '../../components/ui/actions/button';
 import { Chip, type ChipColor } from '../../components/ui/data-display/chip';
 import { InlineAlert } from '../../components/ui/feedback/states';
@@ -17,6 +17,19 @@ const STATUS_META: Record<LearningSummaryStatus, { label: string; color: ChipCol
   needs_attention: { label: 'Perlu pendampingan', color: 'orange' },
 };
 
+const POINT_CARD_TONE = {
+  positive: {
+    headingClass: 'text-ink-teal',
+    headerDotClass: 'bg-bar-teal ring-pastel-teal',
+    itemDotClass: 'bg-ink-teal/70',
+  },
+  attention: {
+    headingClass: 'text-ink-amber',
+    headerDotClass: 'bg-bar-amber ring-pastel-amber',
+    itemDotClass: 'bg-ink-amber/70',
+  },
+} as const;
+
 /** Blok catatan asli dari tutor yang diletakkan di bagian atas panel ringkasan sesi. */
 function TutorNoteBlock({ note, tutorName }: { note: string; tutorName?: string | undefined }) {
   return (
@@ -33,7 +46,7 @@ function TutorNoteBlock({ note, tutorName }: { note: string; tutorName?: string 
               <span className="text-meta text-muted">Tutor {tutorName}</span>
             )}
           </div>
-          <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-pretty [overflow-wrap:anywhere] text-text">
+          <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-pretty [overflow-wrap:anywhere] text-text">
             {note}
           </p>
         </div>
@@ -42,14 +55,72 @@ function TutorNoteBlock({ note, tutorName }: { note: string; tutorName?: string 
   );
 }
 
+/** Kartu daftar poin (`Kelebihan` / `Perlu latihan`) dengan pembeda visual bersih dan terstruktur. */
+function PointListCard({
+  title,
+  items,
+  tone,
+}: {
+  title: string;
+  items: readonly string[];
+  tone: keyof typeof POINT_CARD_TONE;
+}) {
+  const styles = POINT_CARD_TONE[tone];
+  return (
+    <section
+      aria-label={title}
+      className="rounded-xl border border-border bg-surface px-3.5 py-3"
+    >
+      <div className="flex items-center gap-2 border-b border-border/60 pb-2">
+        <span
+          aria-hidden
+          className={`size-2 shrink-0 rounded-full ring-2 ${styles.headerDotClass}`}
+        />
+        <h3 className={`text-meta font-semibold ${styles.headingClass}`}>{title}</h3>
+      </div>
+      <ul className="mt-2.5 space-y-2">
+        {items.map((item, idx) => (
+          <li key={idx} className="flex items-start gap-2.5 text-sm leading-relaxed text-pretty text-text">
+            <span
+              aria-hidden
+              className={`mt-[0.4375rem] size-1.5 shrink-0 rounded-full ${styles.itemDotClass}`}
+            />
+            <span className="min-w-0 flex-1">{item}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Blok penutup `Fokus berikutnya` khusus panel ringkasan per sesi. */
+function NextFocusBlock({ text }: { text: string }) {
+  return (
+    <section
+      aria-label="Fokus berikutnya"
+      className="rounded-xl border border-primary/20 bg-surface-muted/60 px-3.5 py-3"
+    >
+      <div className="flex items-center gap-2 border-b border-border/70 pb-2">
+        <span
+          aria-hidden
+          className="size-2 shrink-0 rounded-full bg-primary ring-2 ring-primary-subtle"
+        />
+        <h3 className="text-meta font-semibold text-text">Fokus berikutnya</h3>
+      </div>
+      <p className="mt-2.5 text-sm leading-relaxed text-pretty text-text">{text}</p>
+    </section>
+  );
+}
+
 /**
  * Isi detail ringkasan tutor yang dipakai bersama oleh:
- * - Panel ringkasan bulanan di Beranda (`MonthlyLearningSummaryCard`)
- * - Panel samping ringkasan per sesi di Catatan Belajar (`SessionSummaryPanel`)
+ * - Panel ringkasan bulanan di Beranda (`MonthlyLearningSummaryCard`, `scope="monthly"`)
+ * - Panel samping ringkasan per sesi di Catatan Belajar (`SessionSummaryPanel`, `scope="session"`)
  *
  * Beri `key={sessionId}` saat berganti sesi agar state lipat-buka daftar mapel ter-reset otomatis.
  */
 function SummaryBody({
+  scope,
   summary,
   isLoading,
   error,
@@ -58,6 +129,7 @@ function SummaryBody({
   tutorNote,
   tutorName,
 }: {
+  scope: LearningSummaryScope;
   summary: LearningSummaryView;
   isLoading: boolean;
   error: unknown;
@@ -76,7 +148,7 @@ function SummaryBody({
   const trimmedNote = tutorNote?.trim();
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Chip variant="bold" color={statusMeta.color}>
@@ -116,42 +188,33 @@ function SummaryBody({
         </InlineAlert>
       ) : null}
 
-      {trimmedNote && <TutorNoteBlock note={trimmedNote} tutorName={tutorName} />}
-
-      <section aria-label="Review tutor">
-        <h3 className="text-meta font-semibold text-text">Review tutor</h3>
-        <p className="mt-1 text-sm leading-relaxed text-pretty text-text">{summary.summary}</p>
-      </section>
+      {scope === 'session' ? (
+        trimmedNote ? <TutorNoteBlock note={trimmedNote} tutorName={tutorName} /> : null
+      ) : (
+        <section
+          aria-label="Ringkasan perkembangan"
+          className="rounded-xl border border-border bg-surface px-3.5 py-3"
+        >
+          <h3 className="text-meta font-semibold text-text">Ringkasan perkembangan</h3>
+          <p className="mt-1.5 text-sm leading-relaxed text-pretty text-text">{summary.summary}</p>
+        </section>
+      )}
 
       {(summary.strengths.length > 0 || summary.areas_to_improve.length > 0) && (
-        <div className={compact ? 'flex flex-col gap-2.5' : 'grid gap-3 sm:grid-cols-2'}>
+        <div className={compact ? 'flex flex-col gap-3' : 'grid gap-3 sm:grid-cols-2'}>
           {summary.strengths.length > 0 && (
-            <div className="rounded-lg bg-surface-muted/70 px-3.5 py-3">
-              <p className="text-meta font-semibold text-text">Kelebihan</p>
-              <ul className="mt-1.5 list-disc space-y-1 pl-4 text-sm text-pretty text-text">
-                {summary.strengths.map((item, idx) => (
-                  <li key={idx}>{item}</li>
-                ))}
-              </ul>
-            </div>
+            <PointListCard title="Kelebihan" items={summary.strengths} tone="positive" />
           )}
           {summary.areas_to_improve.length > 0 && (
-            <div className="rounded-lg bg-surface-muted/70 px-3.5 py-3">
-              <p className="text-meta font-semibold text-text">Perlu latihan</p>
-              <ul className="mt-1.5 list-disc space-y-1 pl-4 text-sm text-pretty text-text">
-                {summary.areas_to_improve.map((item, idx) => (
-                  <li key={idx}>{item}</li>
-                ))}
-              </ul>
-            </div>
+            <PointListCard title="Perlu latihan" items={summary.areas_to_improve} tone="attention" />
           )}
         </div>
       )}
 
       {summary.subjects_covered.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <p className="text-meta font-semibold text-text">Ringkasan per mata pelajaran</p>
-          <ul className="divide-y divide-border/80 overflow-hidden rounded-lg border border-border bg-surface">
+        <section aria-label="Ringkasan per mata pelajaran" className="flex flex-col gap-2">
+          <h3 className="text-meta font-semibold text-text">Ringkasan per mata pelajaran</h3>
+          <ul className="divide-y divide-border/80 overflow-hidden rounded-xl border border-border bg-surface">
             {visibleSubjects.map((item) => {
               const style = subjectStyle(item.subject_name);
               return (
@@ -181,10 +244,12 @@ function SummaryBody({
               </Button>
             </div>
           )}
-        </div>
+        </section>
       )}
 
-      <p className="text-meta text-muted">
+      {scope === 'session' && <NextFocusBlock text={summary.summary} />}
+
+      <p className="border-t border-border/60 pt-3 text-meta text-muted">
         Diperbarui {formatTimestamp(summary.generated_at)} · Dari catatan tutor.
       </p>
     </div>
@@ -285,7 +350,14 @@ export function MonthlyLearningSummaryCard({
                   description="Rangkuman perkembangan belajar dari catatan tutor."
                   closeLabel="Tutup ringkasan bulanan"
                 >
-                  <SummaryBody summary={summary} isLoading={isGenerating} error={error} onGenerate={onGenerate} compact />
+                  <SummaryBody
+                    scope="monthly"
+                    summary={summary}
+                    isLoading={isGenerating}
+                    error={error}
+                    onGenerate={onGenerate}
+                    compact
+                  />
                 </DockedSidePanel>
               )
             ) : (
@@ -297,7 +369,14 @@ export function MonthlyLearningSummaryCard({
                 description="Rangkuman perkembangan belajar dari catatan tutor."
                 closeLabel="Tutup ringkasan bulanan"
               >
-                <SummaryBody summary={summary} isLoading={isGenerating} error={error} onGenerate={onGenerate} compact />
+                <SummaryBody
+                  scope="monthly"
+                  summary={summary}
+                  isLoading={isGenerating}
+                  error={error}
+                  onGenerate={onGenerate}
+                  compact
+                />
               </SideDrawer>
             )}
           </>
@@ -326,7 +405,7 @@ export interface SessionSummaryPanelProps {
   isDesktop: boolean;
   /** Subjudul sesi aktif, mis. `"28 November 2026 · Bahasa Indonesia, Bahasa Inggris"`. */
   sessionLabel: string;
-  /** Catatan asli dari tutor pada sesi aktif (ditampilkan di bagian atas panel agar nyambung dengan review). */
+  /** Catatan asli dari tutor pada sesi aktif (ditampilkan di bagian atas panel). */
   tutorNote?: string | null | undefined;
   /** Nama tutor sesi aktif (ditampilkan sebagai label ringan pada blok Catatan tutor). */
   tutorName?: string | undefined;
@@ -381,6 +460,7 @@ export function SessionSummaryPanel({
   const content = summary ? (
     <SummaryBody
       key={sessionId ?? undefined}
+      scope="session"
       summary={summary}
       isLoading={isGenerating}
       error={error}
@@ -390,7 +470,7 @@ export function SessionSummaryPanel({
       compact
     />
   ) : (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3.5">
       {trimmedNote && <TutorNoteBlock note={trimmedNote} tutorName={tutorName} />}
       {error ? (
         <InlineAlert tone="danger" title="Ringkasan sesi belum dapat ditampilkan">
