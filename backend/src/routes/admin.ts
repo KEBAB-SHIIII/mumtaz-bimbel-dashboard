@@ -16,6 +16,8 @@ import {
   periodQuerySchema,
   adminRevenueQuerySchema,
   billingQuerySchema,
+  cancelFamilyPaymentQuerySchema,
+  markFamilyPaidRequestSchema,
   invoiceQuerySchema,
   setValidityRequestSchema,
   sheetExportHistoryQuerySchema,
@@ -46,6 +48,7 @@ import * as tutors from '../services/master-data/tutors.js';
 import { getPayrollPreview } from '../services/payroll-service.js';
 import { getBilling, getFamilyBilling } from '../services/billing/billing-service.js';
 import { billedName, invoiceFileName, renderInvoicePdf } from '../services/billing/invoice-pdf.js';
+import { cancelFamilyPayment, markFamilyPaid } from '../services/billing/payment-service.js';
 import { exportAttendanceToSheets, listExportHistory, type ExportDeps } from '../services/exports/attendance-export-service.js';
 
 const idOf = (params: unknown) => parseInput(idParamSchema, params).id;
@@ -106,6 +109,18 @@ export function adminRouter(ctx: ServiceContext, exportDeps: ExportDeps, anomaly
         'Cache-Control': 'no-store',
       })
       .send(pdf);
+  });
+
+  /** Tandai lunas seluruh anak satu keluarga pada periode (D-30). */
+  router.post('/admin/billing/families/:id/payment', async (req, res) => {
+    const input = parseInput(markFamilyPaidRequestSchema, req.body);
+    res.json(await markFamilyPaid(ctx, authOf(req).userId, idOf(req.params), input));
+  });
+
+  /** Batalkan status lunas keluarga pada periode (soft cancel; riwayat tetap ada). */
+  router.delete('/admin/billing/families/:id/payment', async (req, res) => {
+    const { period } = parseInput(cancelFamilyPaymentQuerySchema, req.query);
+    res.json(await cancelFamilyPayment(ctx, authOf(req).userId, idOf(req.params), period));
   });
 
   router.get('/admin/payroll/preview', async (req, res) => {

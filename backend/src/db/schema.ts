@@ -381,3 +381,38 @@ export const appSessions = pgTable(
   },
   (t) => [index('app_sessions_expire_idx').on(t.expire)],
 );
+
+/**
+ * Status lunas tagihan orang tua (D-30): satu baris aktif per murid per bulan (`period` = YYYY-MM berbasis
+ * `lesson_date`). `paid_amount` = snapshot total tagihan murid saat ditandai lunas; bila total berubah setelahnya,
+ * status turunan menjadi kurang/lebih bayar. Pembatalan mengisi `cancelled_at` (tanpa hard delete) sehingga
+ * riwayat tetap ada; menandai ulang menyisipkan baris baru.
+ */
+export const billingPayments = pgTable(
+  'billing_payments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    student_id: uuid('student_id')
+      .notNull()
+      .references(() => students.id, { onDelete: 'restrict' }),
+    period: varchar('period', { length: 7 }).notNull(),
+    paid_amount: money('paid_amount').notNull(),
+    paid_on: date('paid_on', { mode: 'string' }).notNull(),
+    recorded_by: uuid('recorded_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    recorded_at: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
+    cancelled_at: timestamp('cancelled_at', { withTimezone: true }),
+    cancelled_by: uuid('cancelled_by').references(() => users.id, { onDelete: 'restrict' }),
+  },
+  (t) => [
+    uniqueIndex('billing_payments_active_key').on(t.student_id, t.period).where(sql`${t.cancelled_at} IS NULL`),
+    index('billing_payments_period_idx').on(t.period),
+    check('billing_payments_period_check', sql`${t.period} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+    check('billing_payments_paid_amount_check', sql`${t.paid_amount} >= 0`),
+    check(
+      'billing_payments_cancel_pair_check',
+      sql`(${t.cancelled_at} IS NULL) = (${t.cancelled_by} IS NULL)`,
+    ),
+  ],
+);

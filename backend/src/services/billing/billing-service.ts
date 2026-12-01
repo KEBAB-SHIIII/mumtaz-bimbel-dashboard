@@ -1,4 +1,4 @@
-import { and, count, eq, inArray } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { Decimal } from 'decimal.js';
 import type {
   BillingFamily,
@@ -7,6 +7,7 @@ import type {
   BillingResponse,
   BillingStudent,
   ParentBillingResponse,
+  ParentBillsResponse,
 } from '@mumtaz/contracts';
 import { lessonSessions, parentStudents, users } from '../../db/schema.js';
 import { money } from '../../lib/format.js';
@@ -14,6 +15,7 @@ import { notFound } from '../../lib/http-error.js';
 import type { ServiceContext } from '../context.js';
 import { hhmm, lessonDateInPeriod, sessionsInPeriod, type SessionView } from '../attendance/session-query.js';
 import { assertParentLinked } from '../parent-service.js';
+import { activePayments, familyPayment, paymentOf } from './payment-status.js';
 
 function toLine(row: SessionView, amount: Decimal): BillingLine {
   return {
@@ -68,6 +70,7 @@ export async function billStudents(ctx: ServiceContext, period: BillingQuery['pe
     byStudent.set(row.student_id, entry);
   }
 
+  const payments = await activePayments(ctx.db, [...byStudent.keys()], [period]);
   const students: BillingStudent[] = [...byStudent.entries()]
     .map(([id, entry]) => ({
       student_id: id,
@@ -76,6 +79,7 @@ export async function billStudents(ctx: ServiceContext, period: BillingQuery['pe
       school_name: entry.first.school_name,
       sessions: entry.lines.length,
       total_amount: money(entry.total),
+      payment: paymentOf(money(entry.total), payments.get(id, period)),
       lines: entry.lines,
     }))
     .sort(byStudentName);
@@ -142,6 +146,7 @@ async function groupByFamily(ctx: ServiceContext, students: BillingStudent[]): P
         .sort((a, b) => a.localeCompare(b, 'id')),
       sessions: memberStudents.reduce((sum, student) => sum + student.sessions, 0),
       total_amount: money(memberStudents.reduce((sum, student) => sum.plus(student.total_amount), new Decimal(0))),
+      ...familyPayment(memberStudents.map((student) => student.payment)),
       students: memberStudents,
     };
   });
@@ -165,6 +170,8 @@ export async function getBilling(ctx: ServiceContext, query: BillingQuery): Prom
     families,
     total_sessions: families.reduce((sum, family) => sum + family.sessions, 0),
     total_amount: money(families.reduce((sum, family) => sum.plus(family.total_amount), new Decimal(0))),
+    paid_amount: money(students.reduce((sum, student) => sum.plus(student.payment.paid_amount ?? 0), new Decimal(0))),
+    outstanding_amount: money(students.reduce((sum, student) => sum.plus(student.payment.outstanding_amount), new Decimal(0))),
     warnings,
   };
 }
@@ -209,6 +216,56 @@ export async function getParentBilling(
     sessions: student?.sessions ?? 0,
     total_amount: student?.total_amount ?? money(0),
     pending_sessions: pending?.n ?? 0,
+    payment_status: student?.payment.status ?? 'unpaid',
+    paid_on: student?.payment.paid_on ?? null,
+    outstanding_amount: student?.payment.outstanding_amount ?? money(0),
     lines: (student?.lines ?? []).map(({ grade_source: _source, ...line }) => line),
+  };
+}
+
+/**
+ * `GET /parent/students/:student_id/bills` — semua bulan bertagihan satu anak (terbaru dulu) beserta status
+ * lunasnya, untuk tab Belum lunas / Lunas. Aturan hitung sama dengan `billStudents`: sesi approved yang
+ * bertarif snapshot, dikelompokkan per bulan `lesson_date`.
+ */
+export async function getParentBills(ctx: ServiceContext, parentUserId: string, studentId: string): Promise<ParentBillsResponse> {
+  await assertParentLinked(ctx, parentUserId, studentId);
+  const periodOf = sql<string>`to_char(${lessonSessions.lesson_date}, 'YYYY-MM')`;
+  const [billed, pending] = await Promise.all([
+    ctx.db
+      .select({ period: periodOf, sessions: count(), total: sql<string>`sum(${lessonSessions.rate_amount_snapshot})` })
+      .from(lessonSessions)
+      .where(
+        and(
+          eq(lessonSessions.student_id, studentId),
+          eq(lessonSessions.status, 'approved'),
+          isNotNull(lessonSessions.rate_amount_snapshot),
+        ),
+      )
+      .groupBy(periodOf)
+      .orderBy(desc(periodOf)),
+    ctx.db
+      .select({ period: periodOf, n: count() })
+      .from(lessonSessions)
+      .where(and(eq(lessonSessions.student_id, studentId), inArray(lessonSessions.status, ['pending', 'revision_requested'])))
+      .groupBy(periodOf),
+  ]);
+  const pendingOf = new Map(pending.map((row) => [row.period, row.n]));
+  const payments = await activePayments(ctx.db, [studentId], billed.map((row) => row.period));
+  return {
+    student_id: studentId,
+    bills: billed.map((row) => {
+      const total = money(row.total);
+      const payment = paymentOf(total, payments.get(studentId, row.period));
+      return {
+        period: row.period,
+        sessions: row.sessions,
+        total_amount: total,
+        pending_sessions: pendingOf.get(row.period) ?? 0,
+        payment_status: payment.status,
+        paid_on: payment.paid_on,
+        outstanding_amount: payment.outstanding_amount,
+      };
+    }),
   };
 }

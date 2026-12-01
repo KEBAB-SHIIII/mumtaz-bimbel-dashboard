@@ -70,6 +70,36 @@ describe('Penagihan Orang Tua', () => {
     expect(createUrl).toHaveBeenCalledTimes(1);
   });
 
+  it('tandai lunas lewat dialog → badge Lunas & filter Lunas; batalkan lunas → kembali Belum lunas', async () => {
+    useFakeBackend();
+    const user = await openBilling('2026-10');
+    const sari = () => {
+      const section = screen.getByRole('heading', { name: 'Sari', level: 2 }).closest('section');
+      if (!section) throw new Error('kartu Sari tidak ada');
+      return section;
+    };
+    await screen.findByRole('heading', { name: 'Sari', level: 2 });
+    expect(within(sari()).getByText('Belum lunas')).toBeInTheDocument();
+
+    await user.click(within(sari()).getByRole('button', { name: 'Tandai lunas Sari' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Tandai lunas' });
+    expect(within(dialog).getByLabelText(/Tanggal bayar/)).toHaveValue(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date()));
+    await user.click(within(dialog).getByRole('button', { name: 'Tandai lunas' }));
+    await waitFor(() => expect(within(sari()).getByText(/^Lunas · /)).toBeInTheDocument());
+
+    await user.click(screen.getByRole('radio', { name: 'Lunas' }));
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Wati', level: 2 })).not.toBeInTheDocument());
+    expect(screen.getByRole('heading', { name: 'Sari', level: 2 })).toBeInTheDocument();
+
+    await user.click(within(sari()).getByRole('button', { name: 'Batalkan lunas Sari' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Batalkan status lunas?' });
+    await user.click(within(confirm).getByRole('button', { name: 'Batalkan lunas' }));
+    // Filter Lunas aktif: kartu Sari hilang setelah dibatalkan.
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Sari', level: 2 })).not.toBeInTheDocument());
+    await user.click(screen.getByRole('radio', { name: 'Belum lunas' }));
+    await waitFor(() => expect(within(sari()).getByText('Belum lunas')).toBeInTheDocument());
+  });
+
   it('periode tanpa sesi yang ditagihkan → empty state', async () => {
     useFakeBackend();
     // Dropdown Periode hanya berisi bulan yang punya sesi; bulan kosong dibuka lewat URL.

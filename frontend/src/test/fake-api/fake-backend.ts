@@ -25,6 +25,7 @@ import {
   type TutorPayrollResponse,
   type BillingResponse,
   type BillingStudent,
+  type StudentPayment,
   type SessionStatus,
   type SessionValidity,
   type SheetExportRun,
@@ -320,6 +321,20 @@ export function createFakeBackend(options: { now?: () => Date; passwordRequired?
     };
   };
 
+  /** Status lunas (D-30) di memori: satu baris aktif per murid × periode; batal = `cancelled`. */
+  const payments: { student_id: string; period: string; paid_amount: number; paid_on: string; cancelled: boolean }[] = [];
+  const paymentFor = (studentId: string, period: string, total: number): StudentPayment => {
+    const row = payments.find((p) => p.student_id === studentId && p.period === period && !p.cancelled);
+    if (!row) return { status: 'unpaid' as const, paid_amount: null, paid_on: null, outstanding_amount: String(total) };
+    const outstanding = total - row.paid_amount;
+    return { status: outstanding === 0 ? ('paid' as const) : ('mismatch' as const), paid_amount: String(row.paid_amount), paid_on: row.paid_on, outstanding_amount: String(outstanding) };
+  };
+  const familyPaymentOf = (list: { payment: StudentPayment }[]) => ({
+    payment_status: list.some((s) => s.payment.status === 'mismatch') ? ('mismatch' as const) : list.every((s) => s.payment.status === 'paid') ? ('paid' as const) : ('unpaid' as const),
+    paid_on: list.map((s) => s.payment.paid_on).filter((d): d is string => d !== null).sort().at(-1) ?? null,
+    outstanding_amount: String(list.reduce((sum, s) => sum + Number(s.payment.outstanding_amount), 0)),
+  });
+
   /** Tagihan per murid: sesi approved bertarif snapshot (meniru `billStudents` backend). */
   const billStudents = (period: string, studentId?: string): BillingStudent[] => {
     const rows = inPeriod(period)
@@ -338,6 +353,7 @@ export function createFakeBackend(options: { now?: () => Date; passwordRequired?
           school_name: c.school_name,
           sessions: list.length,
           total_amount: String(total),
+          payment: paymentFor(id, period, total),
           lines: list.map((s) => {
             const line = core(s);
             return {
@@ -387,6 +403,7 @@ export function createFakeBackend(options: { now?: () => Date; passwordRequired?
         parent_names: parentIds.map((id) => users.find((u) => u.id === id)?.full_name ?? '').filter(Boolean).sort((a, b) => a.localeCompare(b, 'id')),
         sessions: g.students.reduce((sum, s) => sum + s.sessions, 0),
         total_amount: String(g.students.reduce((sum, s) => sum + Number(s.total_amount), 0)),
+        ...familyPaymentOf(g.students),
         students: g.students,
       };
     });
@@ -397,6 +414,8 @@ export function createFakeBackend(options: { now?: () => Date; passwordRequired?
       families,
       total_sessions: families.reduce((sum, f) => sum + f.sessions, 0),
       total_amount: String(families.reduce((sum, f) => sum + Number(f.total_amount), 0)),
+      paid_amount: String(studentsOut.reduce((sum, s) => sum + Number(s.payment.paid_amount ?? 0), 0)),
+      outstanding_amount: String(studentsOut.reduce((sum, s) => sum + Number(s.payment.outstanding_amount), 0)),
       warnings: [],
     };
   };
@@ -730,6 +749,36 @@ export function createFakeBackend(options: { now?: () => Date; passwordRequired?
     ],
     [
       'post',
+      /^\/admin\/billing\/families\/([^/]+)\/payment$/,
+      (req, [id]) => {
+        requireRole('admin');
+        const period = String(req.body.period ?? '');
+        const family = billing(period).families.find((f) => f.family_id === id);
+        if (!family) throw new FakeError(404, 'NOT_FOUND', 'Tagihan keluarga pada periode ini tidak ditemukan');
+        if (String(req.body.expected_total_amount) !== family.total_amount) {
+          throw new FakeError(409, 'CONFLICT', 'Tagihan berubah sejak halaman dimuat. Muat ulang lalu coba lagi.');
+        }
+        for (const student of family.students.filter((s) => s.payment.status !== 'paid')) {
+          for (const p of payments) if (p.student_id === student.student_id && p.period === period) p.cancelled = true;
+          payments.push({ student_id: student.student_id, period, paid_amount: Number(student.total_amount), paid_on: String(req.body.paid_on), cancelled: false });
+        }
+        return ok(billing(period).families.find((f) => f.family_id === id));
+      },
+    ],
+    [
+      'delete',
+      /^\/admin\/billing\/families\/([^/]+)\/payment$/,
+      (req, [id]) => {
+        requireRole('admin');
+        const period = req.params.period ?? '';
+        const family = billing(period).families.find((f) => f.family_id === id);
+        if (!family) throw new FakeError(404, 'NOT_FOUND', 'Tagihan keluarga pada periode ini tidak ditemukan');
+        for (const p of payments) if (family.students.some((s) => s.student_id === p.student_id) && p.period === period) p.cancelled = true;
+        return ok(billing(period).families.find((f) => f.family_id === id));
+      },
+    ],
+    [
+      'post',
       /^\/admin\/reports\/google-sheets\/attendance$/,
       (req) => {
         requireRole('admin');
@@ -1038,7 +1087,38 @@ export function createFakeBackend(options: { now?: () => Date; passwordRequired?
           sessions: student?.sessions ?? 0,
           total_amount: student?.total_amount ?? '0',
           pending_sessions: inPeriod(period).filter((s) => s.student_id === studentId && (s.status === 'pending' || s.status === 'revision_requested')).length,
+          payment_status: student?.payment.status ?? 'unpaid',
+          paid_on: student?.payment.paid_on ?? null,
+          outstanding_amount: student?.payment.outstanding_amount ?? '0',
           lines: student?.lines ?? [],
+        });
+      },
+    ],
+    [
+      'get',
+      /^\/parent\/students\/([^/]+)\/bills$/,
+      (_req, [studentId = '']) => {
+        const user = requireRole('parent');
+        if (!links.some((l) => l.parent_user_id === user.id && l.student_id === studentId)) {
+          throw new FakeError(403, 'FORBIDDEN', 'Anda tidak memiliki akses ke resource ini');
+        }
+        const periods = [...new Set(sessions.filter((s) => s.student_id === studentId && s.status === 'approved' && s.rate_amount_snapshot !== null).map((s) => s.lesson_date.slice(0, 7)))].sort().reverse();
+        return ok({
+          student_id: studentId,
+          bills: periods.map((period) => {
+            const student = billStudents(period, studentId)[0];
+            const total = Number(student?.total_amount ?? 0);
+            const payment = paymentFor(studentId, period, total);
+            return {
+              period,
+              sessions: student?.sessions ?? 0,
+              total_amount: String(total),
+              pending_sessions: inPeriod(period).filter((s) => s.student_id === studentId && (s.status === 'pending' || s.status === 'revision_requested')).length,
+              payment_status: payment.status,
+              paid_on: payment.paid_on,
+              outstanding_amount: payment.outstanding_amount,
+            };
+          }),
         });
       },
     ],
@@ -1141,6 +1221,11 @@ export function createFakeBackend(options: { now?: () => Date; passwordRequired?
       return subject.id;
     },
     /** Hook test: hubungkan anak tambahan ke akun orang tua (skenario orang tua dengan beberapa anak). */
+    /** Hook test: tandai lunas tagihan satu murid pada periode (nominal = total sekarang). */
+    markPaid(studentId: string, period: string, paidOn: string) {
+      const total = Number(billStudents(period, studentId)[0]?.total_amount ?? 0);
+      payments.push({ student_id: studentId, period, paid_amount: total, paid_on: paidOn, cancelled: false });
+    },
     linkStudent(parentUserId: string, studentId: string) {
       links = [...links, { parent_user_id: parentUserId, student_id: studentId, relationship: 'ibu' }];
     },

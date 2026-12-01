@@ -1,13 +1,17 @@
 import { PaginatedReportList } from '../../shared/paginated-report-list';
 import { SessionDisclosure } from '../../shared/session-disclosure';
-import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
-import { CalendarCheck, Download, ReceiptText, UsersRound } from 'lucide-react';
-import type { BillingFamily, BillingLine, BillingStudent } from '@mumtaz/contracts';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { CalendarCheck, CircleCheck, Download, ReceiptText, Undo2, UsersRound } from 'lucide-react';
+import { todayInBusinessTimeZone, type BillingFamily, type BillingLine, type BillingStudent } from '@mumtaz/contracts';
 import { Avatar } from '../../../components/ui/data-display/avatar';
 import { Button } from '../../../components/ui/actions/button';
 import { DataTable } from '../../../components/ui/data-display/data-table';
 import { EmptyState, InlineAlert, NoResultsState } from '../../../components/ui/feedback/states';
-import { SearchSelect } from '../../../components/ui/forms/field';
+import { FormField, Input, SearchSelect } from '../../../components/ui/forms/field';
+import { SegmentedControl } from '../../../components/ui/navigation/segmented-tabs';
+import { ConfirmDialog, Modal } from '../../../components/ui/overlay/dialog';
+import { useNotification } from '../../../components/ui/feedback/notification-provider';
 import { Card, PageHeader } from '../../../components/ui/surfaces/layout-primitives';
 import { PeriodSelector } from '../../../components/ui/forms/period-selector';
 import { QueryView } from '../../../components/ui/feedback/query-view';
@@ -19,8 +23,17 @@ import { formatPeriod, formatRupiah } from '../../../lib/format';
 import { usePeriodParam } from '../../../hooks/use-period-param';
 import { queryKeys } from '../../../lib/query-keys';
 import { useSearchState } from '../../../hooks/use-search-state';
-import { downloadInvoice, fetchBilling } from '../api';
+import { cancelFamilyPayment, downloadInvoice, fetchBilling, markFamilyPaid } from '../api';
+import { currentPeriod } from '../../../lib/period';
+import { PaymentBadge, paymentLabel } from '../../shared/payment-badge';
 import { BILLING_LINE_HEADERS, BillingMobileCard, BillingMobileSummary, billingLineColumns } from '../../shared/billing-lines';
+
+type StatusFilter = 'all' | 'unpaid' | 'paid';
+const STATUS_OPTIONS = [
+  { value: 'all', label: 'Semua' },
+  { value: 'unpaid', label: 'Belum lunas' },
+  { value: 'paid', label: 'Lunas' },
+] as const;
 
 /** Simpan blob sebagai file lewat tautan sementara (unduhan dipicu tombol, bukan navigasi). */
 function saveBlob(blob: Blob, fileName: string) {
@@ -61,7 +74,7 @@ function billedName(family: BillingFamily) {
 }
 
 /** Rincian satu anak di dalam kartu keluarga: sub-header (nama · kelas · sekolah, subtotal) + tabel sesi. */
-function StudentLines({ student, period }: { student: BillingStudent; period: string }) {
+function StudentLines({ student, period, showPayment }: { student: BillingStudent; period: string; showPayment: boolean }) {
   return (
     <section aria-label={`Tagihan ${student.student_name}`} className="border-t border-border/75 first:border-t-0">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-surface px-4 py-3 sm:px-5">
@@ -72,8 +85,9 @@ function StudentLines({ student, period }: { student: BillingStudent; period: st
             <p className="text-meta text-pretty text-muted">{student.grade} · {student.school_name}</p>
           </div>
         </div>
-        <p className="text-meta text-muted tabular-nums">
-          Subtotal · {student.sessions} sesi · <span className="font-semibold text-text">{formatRupiah(student.total_amount)}</span>
+        <p className="flex flex-wrap items-center gap-2 text-meta text-muted tabular-nums">
+          {showPayment && <PaymentBadge status={student.payment.status} paidOn={student.payment.paid_on} outstanding={student.payment.outstanding_amount} variant="subtle" />}
+          <span>Subtotal · {student.sessions} sesi · <span className="font-semibold text-text">{formatRupiah(student.total_amount)}</span></span>
         </p>
       </div>
       <DataTable
@@ -87,6 +101,119 @@ function StudentLines({ student, period }: { student: BillingStudent; period: st
         renderMobileFooter={() => <BillingMobileSummary sessions={student.sessions} totalAmount={student.total_amount} label="Subtotal" />}
       />
     </section>
+  );
+}
+
+/** Dialog tandai lunas: ringkasan keluarga + tanggal bayar (default & maks hari ini, WIB). */
+function MarkPaidDialog({ family, period, open, onClose }: { family: BillingFamily; period: string; open: boolean; onClose: () => void }) {
+  const today = todayInBusinessTimeZone();
+  const [paidOn, setPaidOn] = useState(today);
+  const queryClient = useQueryClient();
+  const notify = useNotification();
+  const name = billedName(family);
+  const mutation = useMutation({
+    mutationFn: () => markFamilyPaid(family.family_id, { period, paid_on: paidOn, expected_total_amount: family.total_amount }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'billing'] });
+      notify({ status: 'success', title: 'Tagihan ditandai lunas', description: `${name} · ${formatPeriod(period)}` });
+      onClose();
+    },
+    onError: async (error) => {
+      // Tagihan berubah sejak dimuat: segarkan agar Admin melihat total terbaru sebelum mencoba lagi.
+      if (toApiError(error).status === 409) await queryClient.invalidateQueries({ queryKey: ['admin', 'billing'] });
+    },
+  });
+  const renewing = family.payment_status === 'mismatch';
+
+  return (
+    <Modal
+      open={open}
+      onClose={mutation.isPending ? () => undefined : onClose}
+      title={renewing ? 'Perbarui pelunasan' : 'Tandai lunas'}
+      description={`${name} · ${formatPeriod(period)}`}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={mutation.isPending}>Batal</Button>
+          <Button variant="primary" onClick={() => mutation.mutate()} loading={mutation.isPending} disabled={!paidOn || paidOn > today}>
+            {renewing ? 'Perbarui pelunasan' : 'Tandai lunas'}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <dl className="rounded-lg border border-border bg-surface-muted/50 px-3.5 py-3 text-sm">
+          <div className="flex items-center justify-between gap-3">
+            <dt className="text-muted">Total tagihan · {family.sessions} sesi</dt>
+            <dd className="font-semibold text-text tabular-nums">{formatRupiah(family.total_amount)}</dd>
+          </div>
+          <div className="mt-1.5 flex items-start justify-between gap-3">
+            <dt className="text-muted">Anak</dt>
+            <dd className="text-end text-text">{family.students.map((student) => student.student_name).join(', ')}</dd>
+          </div>
+          {renewing && (
+            <div className="mt-1.5 flex items-center justify-between gap-3">
+              <dt className="text-muted">Status sekarang</dt>
+              <dd className="text-end font-medium text-danger">{paymentLabel(family.payment_status, family.paid_on, family.outstanding_amount)}</dd>
+            </div>
+          )}
+        </dl>
+        {period === currentPeriod() && (
+          <InlineAlert tone="warning" title="Bulan ini belum selesai">
+            Sesi baru yang disetujui setelah ini akan membuat status menjadi Kurang bayar.
+          </InlineAlert>
+        )}
+        <FormField id={`paid-on-${family.family_id}`} label="Tanggal bayar" required>
+          <Input id={`paid-on-${family.family_id}`} type="date" max={today} value={paidOn} onChange={(event) => setPaidOn(event.target.value)} required />
+        </FormField>
+        {mutation.isError && (
+          <InlineAlert tone="danger" title="Gagal menyimpan">{toApiError(mutation.error).message}</InlineAlert>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+/** Aksi status lunas di kartu keluarga: Tandai lunas / Perbarui pelunasan, atau Batalkan lunas bila sudah lunas. */
+function PaymentActions({ family, period }: { family: BillingFamily; period: string }) {
+  const [dialog, setDialog] = useState<'mark' | 'cancel' | null>(null);
+  const queryClient = useQueryClient();
+  const notify = useNotification();
+  const name = billedName(family);
+  const cancel = useMutation({
+    mutationFn: () => cancelFamilyPayment(family.family_id, period),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'billing'] });
+      notify({ status: 'success', title: 'Status lunas dibatalkan', description: `${name} · ${formatPeriod(period)}` });
+      setDialog(null);
+    },
+  });
+
+  return (
+    <>
+      {family.payment_status === 'paid' ? (
+        <Button variant="secondary" size="sm" className="shrink-0" icon={<Undo2 aria-hidden className="size-4" />} aria-label={`Batalkan lunas ${name}`} onClick={() => setDialog('cancel')}>
+          Batalkan lunas
+        </Button>
+      ) : (
+        <Button variant="secondary" size="sm" className="shrink-0" icon={<CircleCheck aria-hidden className="size-4" />} aria-label={`${family.payment_status === 'mismatch' ? 'Perbarui pelunasan' : 'Tandai lunas'} ${name}`} onClick={() => setDialog('mark')}>
+          {family.payment_status === 'mismatch' ? 'Perbarui pelunasan' : 'Tandai lunas'}
+        </Button>
+      )}
+      {dialog === 'mark' && <MarkPaidDialog family={family} period={period} open onClose={() => setDialog(null)} />}
+      <ConfirmDialog
+        open={dialog === 'cancel'}
+        onClose={() => setDialog(null)}
+        onConfirm={() => cancel.mutate()}
+        title="Batalkan status lunas?"
+        description={`Tagihan ${name} ${formatPeriod(period)} akan kembali berstatus Belum lunas. Riwayat pembayaran tetap tersimpan.`}
+        confirmLabel="Batalkan lunas"
+        cancelLabel="Kembali"
+        tone="danger"
+        loading={cancel.isPending}
+      >
+        {cancel.isError && <InlineAlert tone="danger" title="Gagal membatalkan">{toApiError(cancel.error).message}</InlineAlert>}
+      </ConfirmDialog>
+    </>
   );
 }
 
@@ -124,7 +251,10 @@ function FamilyInvoice({ family, period }: { family: BillingFamily; period: stri
           <div className="min-w-0 text-start sm:text-end">
             <p className="text-meta text-muted">Total tagihan · {family.sessions} sesi</p>
             <p className="text-base font-semibold tabular-nums text-text">{formatRupiah(family.total_amount)}</p>
+            <div className="mt-1"><PaymentBadge status={family.payment_status} paidOn={family.paid_on} outstanding={family.outstanding_amount} /></div>
           </div>
+          <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+          <PaymentActions family={family} period={period} />
           <Button
             variant="primary"
             size="sm"
@@ -136,6 +266,7 @@ function FamilyInvoice({ family, period }: { family: BillingFamily; period: stri
           >
             Unduh PDF
           </Button>
+          </div>
         </div>
       </div>
       {download.isError && (
@@ -145,7 +276,12 @@ function FamilyInvoice({ family, period }: { family: BillingFamily; period: stri
       )}
       <SessionDisclosure count={family.sessions} defaultOpen={false}>
         {family.students.map((student) => (
-          <StudentLines key={student.student_id} student={student} period={period} />
+          <StudentLines
+            key={student.student_id}
+            student={student}
+            period={period}
+            showPayment={family.students.length > 1 && student.payment.status !== family.payment_status}
+          />
         ))}
       </SessionDisclosure>
     </section>
@@ -158,7 +294,8 @@ function FamilyInvoice({ family, period }: { family: BillingFamily; period: stri
  */
 export function BillingPage() {
   const [period, setPeriod] = usePeriodParam();
-  const { values, update } = useSearchState(['family'] as const);
+  const { values, update } = useSearchState(['family', 'status'] as const);
+  const statusFilter: StatusFilter = values.status === 'unpaid' || values.status === 'paid' ? values.status : 'all';
   const billing = useQuery({
     queryKey: queryKeys.admin.billing(period),
     queryFn: () => fetchBilling(period),
@@ -199,6 +336,14 @@ export function BillingPage() {
         </div>
       </div>
 
+      <SegmentedControl
+        label="Status pembayaran"
+        options={STATUS_OPTIONS}
+        value={statusFilter}
+        onChange={(next) => update({ status: next === 'all' ? '' : next })}
+        className="self-start"
+      />
+
       <QueryView
         query={billing}
         skeleton={
@@ -211,7 +356,11 @@ export function BillingPage() {
         }
       >
         {(data) => {
-          const shown = values.family ? data.families.filter((family) => family.family_id === values.family) : data.families;
+          const shown = data.families.filter(
+            (family) =>
+              (!values.family || family.family_id === values.family) &&
+              (statusFilter === 'all' || (statusFilter === 'paid' ? family.payment_status === 'paid' : family.payment_status !== 'paid')),
+          );
           return (
           <>
             <div className="@container">
@@ -226,6 +375,9 @@ export function BillingPage() {
                   <dd className="mt-2 sm:mt-3">
                     <span className="block text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] text-text tabular-nums sm:text-[1.75rem]">
                       <CountUp value={Number(data.total_amount)} format={(value) => formatRupiah(String(value))} />
+                    </span>
+                    <span className="mt-1.5 block text-meta text-muted tabular-nums">
+                      Terbayar {formatRupiah(data.paid_amount)} · Belum {formatRupiah(data.outstanding_amount.replace(/^-/, ''))}
                     </span>
                   </dd>
                 </div>
@@ -268,8 +420,8 @@ export function BillingPage() {
             )}
             {shown.length === 0 ? (
               <Card className="rounded-xl shadow-xs">
-                {values.family ? (
-                  <NoResultsState onReset={() => update({ family: '' })} />
+                {values.family || statusFilter !== 'all' ? (
+                  <NoResultsState onReset={() => update({ family: '', status: '' })} />
                 ) : (
                   <EmptyState title="Belum ada tagihan" description={`Belum ada sesi yang ditagihkan pada ${formatPeriod(period)}.`} />
                 )}

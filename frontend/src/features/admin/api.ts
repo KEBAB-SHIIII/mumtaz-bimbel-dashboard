@@ -13,6 +13,7 @@ import {
   parentAccessCodeIssuedSchema,
   parentSchema,
   payrollPreviewResponseSchema,
+  billingFamilySchema,
   billingResponseSchema,
   sheetExportResponseSchema,
   sheetExportRunSchema,
@@ -74,6 +75,18 @@ export async function downloadInvoice(familyId: string, period: string): Promise
   const disposition = String(response.headers['content-disposition'] ?? '');
   const fileName = /filename="([^"]+)"/.exec(disposition)?.[1] ?? `tagihan-${period}.pdf`;
   return { blob: response.data, fileName };
+}
+
+/** Tandai lunas seluruh anak satu keluarga (D-30); `expected_total_amount` mencegah menimpa data usang (409). */
+export async function markFamilyPaid(familyId: string, input: { period: string; paid_on: string; expected_total_amount: string }) {
+  const { data } = await apiClient.post<unknown>(`/admin/billing/families/${encodeURIComponent(familyId)}/payment`, input);
+  return billingFamilySchema.parse(data);
+}
+
+/** Batalkan status lunas keluarga pada periode (riwayat tetap tersimpan di server). */
+export async function cancelFamilyPayment(familyId: string, period: string) {
+  const { data } = await apiClient.delete<unknown>(`/admin/billing/families/${encodeURIComponent(familyId)}/payment`, { params: { period } });
+  return billingFamilySchema.parse(data);
 }
 
 export const fetchPayrollPreview = (period: string) =>

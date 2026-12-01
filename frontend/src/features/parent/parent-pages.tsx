@@ -335,7 +335,16 @@ interface ParentContext {
 }
 
 /** Status muat/gagal/kosong daftar anak + pemilih anak & bulan yang dipakai semua halaman parent. */
-export function ParentPageFrame({ title, children }: { title: string; children: (ctx: ParentContext) => ReactNode }) {
+export function ParentPageFrame({
+  title,
+  showPeriod = true,
+  children,
+}: {
+  title: string;
+  /** `false` untuk halaman yang tidak dibatasi satu bulan (mis. Tagihan berisi daftar bulan). */
+  showPeriod?: boolean;
+  children: (ctx: ParentContext) => ReactNode;
+}) {
   const [period, setPeriod] = usePeriodParam();
   const { students, items, selected, select } = useSelectedStudent();
 
@@ -374,7 +383,7 @@ export function ParentPageFrame({ title, children }: { title: string; children: 
     // HP: anak & periode sebaris (anak mengisi sisa lebar, nama terpotong bila panjang); sm+: seperti semula.
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:flex-wrap sm:items-end">
       <StudentSelector items={items} selected={selected} onSelect={select} />
-      <PeriodSelector value={period} onChange={setPeriod} hideLabel compactOnMobile />
+      {showPeriod && <PeriodSelector value={period} onChange={setPeriod} hideLabel compactOnMobile />}
     </div>
   );
   return <>{children({ student: selected, period, controls })}</>;
