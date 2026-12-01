@@ -302,6 +302,8 @@ function SessionNoteBoard({
             ? `${formatLessonDate(activeSession.lesson_date)} · ${activeSession.subject_name}`
             : ''
         }
+        tutorNote={activeSession?.learning_notes}
+        tutorName={activeSession?.tutor_name}
         summary={activeSession ? sessionSummaries[activeSession.id] : undefined}
         isGenerating={activeSession ? Boolean(pendingSessions[activeSession.id]) : false}
         error={activeSession ? sessionErrors[activeSession.id] : undefined}

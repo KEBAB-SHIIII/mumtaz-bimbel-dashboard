@@ -17,6 +17,31 @@ const STATUS_META: Record<LearningSummaryStatus, { label: string; color: ChipCol
   needs_attention: { label: 'Perlu pendampingan', color: 'orange' },
 };
 
+/** Blok catatan asli dari tutor yang diletakkan di bagian atas panel ringkasan sesi. */
+function TutorNoteBlock({ note, tutorName }: { note: string; tutorName?: string | undefined }) {
+  return (
+    <section
+      aria-label="Catatan tutor"
+      className="rounded-xl border border-primary/15 bg-primary-subtle/35 px-3.5 py-3"
+    >
+      <div className="flex items-stretch gap-2.5">
+        <span aria-hidden className="my-0.5 w-0.5 shrink-0 rounded-full bg-primary/55" />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+            <h3 className="text-meta font-semibold text-primary">Catatan tutor</h3>
+            {tutorName && (
+              <span className="text-meta text-muted">Tutor {tutorName}</span>
+            )}
+          </div>
+          <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-pretty [overflow-wrap:anywhere] text-text">
+            {note}
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /**
  * Isi detail ringkasan tutor yang dipakai bersama oleh:
  * - Panel ringkasan bulanan di Beranda (`MonthlyLearningSummaryCard`)
@@ -30,12 +55,16 @@ function SummaryBody({
   error,
   onGenerate,
   compact = false,
+  tutorNote,
+  tutorName,
 }: {
   summary: LearningSummaryView;
   isLoading: boolean;
   error: unknown;
   onGenerate: () => void;
   compact?: boolean;
+  tutorNote?: string | null | undefined;
+  tutorName?: string | undefined;
 }) {
   const [expanded, setExpanded] = useState(false);
   const statusMeta = STATUS_META[summary.overall_status];
@@ -44,9 +73,10 @@ function SummaryBody({
     hasManySubjects && !expanded
       ? summary.subjects_covered.slice(0, MAX_COLLAPSED_SUBJECTS)
       : summary.subjects_covered;
+  const trimmedNote = tutorNote?.trim();
 
   return (
-    <div className="flex flex-col gap-3.5">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Chip variant="bold" color={statusMeta.color}>
@@ -86,7 +116,12 @@ function SummaryBody({
         </InlineAlert>
       ) : null}
 
-      <p className="text-sm leading-relaxed text-pretty text-text">{summary.summary}</p>
+      {trimmedNote && <TutorNoteBlock note={trimmedNote} tutorName={tutorName} />}
+
+      <section aria-label="Review tutor">
+        <h3 className="text-meta font-semibold text-text">Review tutor</h3>
+        <p className="mt-1 text-sm leading-relaxed text-pretty text-text">{summary.summary}</p>
+      </section>
 
       {(summary.strengths.length > 0 || summary.areas_to_improve.length > 0) && (
         <div className={compact ? 'flex flex-col gap-2.5' : 'grid gap-3 sm:grid-cols-2'}>
@@ -291,6 +326,10 @@ export interface SessionSummaryPanelProps {
   isDesktop: boolean;
   /** Subjudul sesi aktif, mis. `"28 November 2026 · Bahasa Indonesia, Bahasa Inggris"`. */
   sessionLabel: string;
+  /** Catatan asli dari tutor pada sesi aktif (ditampilkan di bagian atas panel agar nyambung dengan review). */
+  tutorNote?: string | null | undefined;
+  /** Nama tutor sesi aktif (ditampilkan sebagai label ringan pada blok Catatan tutor). */
+  tutorName?: string | undefined;
   summary: LearningSummaryView | undefined;
   isGenerating: boolean;
   error: unknown;
@@ -324,6 +363,8 @@ export function SessionSummaryPanel({
   panelId,
   isDesktop,
   sessionLabel,
+  tutorNote,
+  tutorName,
   summary,
   isGenerating,
   error,
@@ -335,6 +376,7 @@ export function SessionSummaryPanel({
   onNext,
 }: SessionSummaryPanelProps) {
   const isOpen = sessionId !== null;
+  const trimmedNote = tutorNote?.trim();
 
   const content = summary ? (
     <SummaryBody
@@ -343,26 +385,33 @@ export function SessionSummaryPanel({
       isLoading={isGenerating}
       error={error}
       onGenerate={onGenerate}
+      tutorNote={tutorNote}
+      tutorName={tutorName}
       compact
     />
-  ) : error ? (
-    <InlineAlert tone="danger" title="Ringkasan sesi belum dapat ditampilkan">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span>{toApiError(error).message}</span>
-        <Button
-          variant="secondary"
-          size="sm"
-          loading={isGenerating}
-          onClick={onGenerate}
-        >
-          Coba lagi
-        </Button>
-      </div>
-    </InlineAlert>
   ) : (
-    <p role="status" className="py-4 text-sm text-muted">
-      Menyiapkan ringkasan tutor…
-    </p>
+    <div className="flex flex-col gap-4">
+      {trimmedNote && <TutorNoteBlock note={trimmedNote} tutorName={tutorName} />}
+      {error ? (
+        <InlineAlert tone="danger" title="Ringkasan sesi belum dapat ditampilkan">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>{toApiError(error).message}</span>
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={isGenerating}
+              onClick={onGenerate}
+            >
+              Coba lagi
+            </Button>
+          </div>
+        </InlineAlert>
+      ) : (
+        <p role="status" className="py-2 text-sm text-muted">
+          Menyiapkan ringkasan tutor…
+        </p>
+      )}
+    </div>
   );
 
   const footer =
