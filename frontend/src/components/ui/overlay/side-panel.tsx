@@ -166,9 +166,9 @@ export interface DockedSidePanelProps extends SidePanelSharedProps {
 /**
  * Panel samping non-modal (`<aside>`) di slot kanan `AppShell` untuk desktop.
  *
- * Dirender lewat React Portal ke slot `rightPanel` tepat di bawah header dashboard sehingga:
- * - Tepi atas dan gaya bingkai (`rounded-xl border shadow-sm`) sejajar persis dengan frame utama,
- *   tidak memotong atau menempel pada header dashboard.
+ * Dirender lewat React Portal ke slot `rightPanel` `AppShell` sehingga:
+ * - Tinggi penuh `h-dvh` dari tepi atas hingga tepi bawah dan menempel rapi di tepi kanan
+ *   dengan garis pemisah `border-s`, sejajar dengan sidebar kiri.
  * - Tetap berada di luar `<main>` dan div kartu — ruang baca lega serta tidak menimpa kartu.
  * - Memakai `<aside>` (bukan `<dialog>` / `role="dialog"`) karena halaman tetap interaktif
  *   sehingga pengguna bebas mengklik kartu sesi lain untuk langsung mengganti isi panel.
@@ -219,12 +219,12 @@ export function DockedSidePanel({
       animate={{ opacity: 1, x: 0 }}
       transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
       className={cn(
-        'flex flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-sm',
+        'flex flex-col overflow-hidden bg-surface',
         rightPanelSlot
-          ? // Mode utama (di bawah header AppShell): lebar proporsional agar frame tengah tetap lega.
-            'h-full w-[22.5rem] xl:w-[24rem] 2xl:w-[26rem]'
+          ? // Mode utama di slot kanan AppShell: tinggi penuh tanpa jarak, menempel di tepi kanan.
+            'h-full w-[22.5rem] border-s border-border shadow-xs xl:w-[24rem] 2xl:w-[26rem]'
           : // Fallback aman bila komponen dipakai di luar AppShell (mis. unit test terisolasi).
-            'lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6.5rem)]',
+            'rounded-xl border border-border shadow-sm lg:sticky lg:top-0 lg:max-h-dvh',
         className,
       )}
     >
