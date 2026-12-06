@@ -137,6 +137,18 @@ describe('submit absensi', () => {
     expect(adminCreateAttendanceRequestSchema.safeParse({ tutor_id: UNKNOWN_ID, ...editable, learning_notes: exactMin }).success).toBe(true);
   });
 
+  it('murid/tutor yang belum dipilih memberi pesan yang jelas, bukan "Invalid UUID"', () => {
+    const { client_submission_id: _cid, ...editable } = validSubmitRequest;
+    const messageAt = (result: { error?: { issues: { path: PropertyKey[]; message: string }[] } }, field: string) =>
+      result.error?.issues.find((issue) => issue.path[0] === field)?.message;
+
+    expect(messageAt(submitAttendanceRequestSchema.safeParse({ ...validSubmitRequest, student_id: '' }), 'student_id')).toBe('Pilih murid');
+    expect(messageAt(reviseAttendanceRequestSchema.safeParse({ ...editable, student_id: '' }), 'student_id')).toBe('Pilih murid');
+    const adminResult = adminCreateAttendanceRequestSchema.safeParse({ ...editable, tutor_id: '', student_id: '' });
+    expect(messageAt(adminResult, 'tutor_id')).toBe('Pilih tutor');
+    expect(messageAt(adminResult, 'student_id')).toBe('Pilih murid');
+  });
+
   it.each(schemaInvalidSubmitCases)('menolak $name pada field $field', ({ body, field }) => {
     const result = submitAttendanceRequestSchema.safeParse(body);
     expect(result.success).toBe(false);
