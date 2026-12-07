@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { CalendarCheck, ReceiptText } from 'lucide-react';
+import { CalendarCheck, ClipboardList, ReceiptText } from 'lucide-react';
 import { DataTable } from '../../components/ui/data-display/data-table';
 import { EmptyState, InlineAlert } from '../../components/ui/feedback/states';
 import { QueryView } from '../../components/ui/feedback/query-view';
@@ -30,8 +30,8 @@ function BillingContent({ studentId, studentName, period }: { studentId: string;
           <dl className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
             <div className="col-span-2 flex flex-col justify-between rounded-xl border border-primary/20 bg-primary-subtle/25 p-4 shadow-xs sm:col-span-1 sm:p-5">
               <dt className="flex items-center gap-2 text-xs font-medium text-text/80 sm:text-sm">
-                <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary-subtle text-primary">
-                  <ReceiptText className="size-4" />
+                <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary-subtle text-primary">
+                  <ReceiptText aria-hidden="true" strokeWidth={1.85} className="size-4" />
                 </span>
                 <span>{isCurrentPeriod ? 'Tagihan sementara' : 'Total tagihan'}</span>
               </dt>
@@ -43,8 +43,8 @@ function BillingContent({ studentId, studentName, period }: { studentId: string;
             </div>
             <div className="col-span-2 flex flex-col justify-between rounded-xl border border-border bg-surface p-4 shadow-xs sm:col-span-1 sm:p-5">
               <dt className="flex items-center gap-2 text-xs font-medium text-muted sm:text-sm">
-                <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-lg bg-info-subtle text-info">
-                  <CalendarCheck className="size-4" />
+                <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-lg bg-info-subtle text-info">
+                  <CalendarCheck aria-hidden="true" strokeWidth={1.85} className="size-4" />
                 </span>
                 <span>Sesi ditagihkan</span>
               </dt>
@@ -72,7 +72,10 @@ function BillingContent({ studentId, studentName, period }: { studentId: string;
           ) : (
             <section aria-labelledby="billing-lines-title" className="overflow-hidden rounded-xl border border-border bg-surface shadow-xs">
               <div className="border-b border-border/75 bg-surface-muted/55 px-4 py-3.5 sm:px-5">
-                <h2 id="billing-lines-title" className="text-card-title text-text">Rincian sesi</h2>
+                <h2 id="billing-lines-title" className="flex items-center gap-2 text-card-title text-text">
+                  <ClipboardList aria-hidden="true" strokeWidth={1.85} className="size-4 shrink-0 text-muted" />
+                  <span>Rincian sesi</span>
+                </h2>
               </div>
               <DataTable
                 caption={`Rincian tagihan ${studentName} ${formatPeriod(period)}`}

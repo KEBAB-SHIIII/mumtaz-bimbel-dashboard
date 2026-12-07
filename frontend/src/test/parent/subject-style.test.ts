@@ -5,15 +5,33 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { sessionCardStyle, subjectStyle } from '../../features/parent/subject-style';
 
-describe('subjectStyle: identitas warna mapel', () => {
-  it('mapel tak dikenal tetap mendapat nada warna tanpa error', () => {
+describe('subjectStyle: identitas warna & ikon dinamis mapel', () => {
+  it('mapel tak dikenal tetap mendapat nada warna, badge, dan ikon fallback tanpa error', () => {
     expect(subjectStyle('Seni Rupa').barClass).toMatch(/^bg-bar-(blue|teal|amber|sky)$/);
+    expect(subjectStyle('Seni Rupa').badgeClass).toMatch(/^bg-pastel-(blue|teal|amber|sky) text-ink-(blue|teal|amber|sky)$/);
     expect(subjectStyle('').barClass).toMatch(/^bg-bar-(blue|teal|amber|sky)$/);
+    expect(subjectStyle('').iconKey).toBe('general');
+    expect(subjectStyle('Pramuka').iconKey).toBe('general');
   });
 
-  it('warna deterministik: nama sama (beda huruf besar) → kelas sama', () => {
+  it('warna & ikon deterministik: nama sama (beda huruf besar) → gaya sama', () => {
     expect(subjectStyle('Bahasa Inggris')).toEqual(subjectStyle('bahasa inggris'));
     expect(subjectStyle('Matematika').barClass).toMatch(/^bg-bar-(blue|teal|amber|sky)$/);
+  });
+
+  it('memetakan ikon secara dinamis untuk mapel baru berdasarkan kata kunci kategori', () => {
+    expect(subjectStyle('Matematika Olimpiade').iconKey).toBe('math');
+    expect(subjectStyle('Calistung Dasar').iconKey).toBe('math');
+    expect(subjectStyle('Mengaji, Tajwid, dan Hafalan').iconKey).toBe('religion');
+    expect(subjectStyle('Tahfidz Quran').iconKey).toBe('religion');
+    expect(subjectStyle('Bahasa Jepang').iconKey).toBe('language');
+    expect(subjectStyle('Public Speaking').iconKey).toBe('language');
+    expect(subjectStyle('Fisika Dasar').iconKey).toBe('science');
+    expect(subjectStyle('Ekonomi').iconKey).toBe('social');
+    expect(subjectStyle('Seni Musik').iconKey).toBe('art');
+    expect(subjectStyle('Mewarnai').iconKey).toBe('art');
+    expect(subjectStyle('Robotika').iconKey).toBe('tech');
+    expect(subjectStyle('Kaligrafi').iconKey).toBe('writing');
   });
 
   it('sesi multi-mapel memakai gaya mapel pertama (termasuk mapel bernama koma)', () => {

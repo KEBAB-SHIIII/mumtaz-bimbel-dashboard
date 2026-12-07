@@ -102,18 +102,24 @@ describe('Beranda Orang Tua', () => {
     expect(within(subjects).getAllByRole('listitem')).toHaveLength(5);
   });
 
-  it('isi Beranda tanpa ikon/ilustrasi (maskot & ikon lucide dihapus)', async () => {
+  it('ikon dekoratif di Beranda bersifat aria-hidden dan hadir di setiap bagian utama', async () => {
     useFakeBackend();
     const user = await loginParentA();
     await choosePeriod('2026-10');
-    await user.click(await screen.findByRole('button', { name: 'Buat ringkasan bulanan' }));
+    await user.click(await screen.findByRole('button', { name: 'Lihat ringkasan bulanan' }));
     await screen.findByText('Berkembang baik');
     const regions = [
       screen.getByRole('list', { name: 'Ringkasan bulan ini' }),
-      screen.getByRole('region', { name: 'Ringkasan belajar Oktober' }),
+      screen.getByRole('region', { name: 'Ringkasan tutor Oktober' }),
       screen.getByRole('region', { name: 'Sesi terakhir' }),
       screen.getByRole('region', { name: 'Pelajaran bulan ini' }),
     ];
-    for (const region of regions) expect(region.querySelector('svg')).toBeNull();
+    for (const region of regions) {
+      const svgs = Array.from(region.querySelectorAll('svg'));
+      expect(svgs.length).toBeGreaterThan(0);
+      for (const svg of svgs) {
+        expect(svg).toHaveAttribute('aria-hidden', 'true');
+      }
+    }
   });
 });
