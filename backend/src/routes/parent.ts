@@ -3,6 +3,7 @@ import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import {
   generateMonthlySummaryRequestSchema,
+  parentBillingQuerySchema,
   parentDashboardQuerySchema,
   periodQuerySchema,
   uuidSchema,
@@ -13,6 +14,7 @@ import type { LearningSummaryProvider } from '../integrations/learning-summary/t
 import type { Logger } from '../lib/logger.js';
 import { parseInput } from '../lib/validation.js';
 import type { ServiceContext } from '../services/context.js';
+import { getParentBilling } from '../services/billing/billing-service.js';
 import { getParentDashboardSummary } from '../services/dashboard-service.js';
 import {
   generateMonthlyLearningSummary,
@@ -64,6 +66,12 @@ export function parentRouter(ctx: ServiceContext, summaryDeps: ParentRouterSumma
     const { student_id } = parseInput(studentParamSchema, req.params);
     const { period } = parseInput(periodQuerySchema, req.query);
     res.json(await getParentProgress(ctx, authOf(req).userId, student_id, period));
+  });
+
+  router.get('/parent/students/:student_id/billing', async (req, res) => {
+    const { student_id } = parseInput(studentParamSchema, req.params);
+    const { period } = parseInput(parentBillingQuerySchema, req.query);
+    res.json(await getParentBilling(ctx, authOf(req).userId, student_id, period));
   });
 
   router.get('/parent/students/:student_id/summaries', async (req, res) => {

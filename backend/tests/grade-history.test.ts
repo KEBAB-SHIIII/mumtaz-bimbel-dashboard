@@ -89,8 +89,8 @@ describe('dated class history',()=>{
  it('mixed-class billing exposes each line class and sums stored amounts',async()=>{
   const fresh=await adminCreateAttendance(ctx,payload('2026-11-12'));await approve(fresh.id);
   const bill=await getBilling(ctx,{period:'2026-11',student_id:studentId});
-  expect(new Set((bill.students[0]?.lines ?? []).map(l=>l.grade))).toEqual(new Set(['3 SD','4 SD']));
-  expect(Number(bill.total_amount)).toBe((bill.students[0]?.lines ?? []).reduce((sum,line)=>sum+Number(line.amount),0));
+  expect(new Set((bill.families[0]?.students[0]?.lines ?? []).map(l=>l.grade))).toEqual(new Set(['3 SD','4 SD']));
+  expect(Number(bill.total_amount)).toBe((bill.families[0]?.students[0]?.lines ?? []).reduce((sum,line)=>sum+Number(line.amount),0));
  });
  it('saving the same effective date updates its entry and keeps an audit trail',async()=>{
   const before=await getGradeHistory(ctx,studentId);

@@ -11,7 +11,7 @@ import {
   billingResponseSchema,
   tutorDashboardSummarySchema,
 } from '@mumtaz/contracts';
-import { EXPECTED_PAYROLL_2026_10, STUDENT_IDS, SUBJECT_IDS, TUTOR_IDS, SESSION_IDS } from '@mumtaz/contracts/fixtures';
+import { EXPECTED_PAYROLL_2026_10, STUDENT_IDS, SUBJECT_IDS, TUTOR_IDS, SESSION_IDS, USER_IDS } from '@mumtaz/contracts/fixtures';
 import { invoiceFileName, invoiceNumber } from '../src/services/billing/invoice-pdf.js';
 import { eq } from 'drizzle-orm';
 import { lessonSessionSubjects, subjects } from '../src/db/schema.js';
@@ -155,16 +155,16 @@ describe('Payroll preview (estimasi honor)', () => {
 });
 
 describe('Penagihan Orang Tua', () => {
-  it('per murid: hanya sesi yang dihitung, tarif per sesi (snapshot), subtotal & total tagihan', async () => {
+  it('per keluarga: hanya sesi yang dihitung, tarif per sesi (snapshot), subtotal & total tagihan', async () => {
     const body = billingResponseSchema.parse((await admin.get('/admin/billing?period=2026-10').expect(200)).body);
-    expect(body.students.map((student) => [student.student_name, student.sessions, student.total_amount])).toEqual([
-      ['Aisyah', 2, '180000'],
-      ['Bima', 1, '80000'],
-      ['Citra', 1, '80000'],
+    expect(body.families.map((family) => [family.parent_names, family.students.map((student) => student.student_name), family.total_amount])).toEqual([
+      [['Budi'], ['Citra'], '80000'],
+      [['Sari'], ['Aisyah'], '180000'],
+      [['Wati'], ['Bima'], '80000'],
     ]);
     expect(body).toMatchObject({ total_sessions: 4, total_amount: '340000', warnings: [] });
-    const aisyah = body.students[0];
-    expect(aisyah).toMatchObject({ grade: '3 SD', school_name: 'SD Harapan Bangsa', parent_names: ['Sari'] });
+    const aisyah = body.families[1]?.students[0];
+    expect(aisyah).toMatchObject({ grade: '3 SD', school_name: 'SD Harapan Bangsa', sessions: 2 });
     expect(aisyah?.lines.map((line) => [line.lesson_date, line.amount])).toEqual([
       ['2026-10-01', '90000'],
       ['2026-10-31', '90000'],
@@ -176,27 +176,27 @@ describe('Penagihan Orang Tua', () => {
 
   it('filter satu murid; murid tanpa sesi dihitung → daftar kosong', async () => {
     const one = billingResponseSchema.parse((await admin.get(`/admin/billing?period=2026-10&student_id=${STUDENT_IDS.murid2}`).expect(200)).body);
-    expect(one.students.map((student) => student.student_name)).toEqual(['Bima']);
+    expect(one.families.flatMap((family) => family.students).map((student) => student.student_name)).toEqual(['Bima']);
     const none = billingResponseSchema.parse((await admin.get(`/admin/billing?period=2026-10&student_id=${STUDENT_IDS.lutfi}`).expect(200)).body);
-    expect(none).toMatchObject({ students: [], total_sessions: 0, total_amount: '0' });
+    expect(none).toMatchObject({ families: [], total_sessions: 0, total_amount: '0' });
   });
 
-  it('invoice PDF satu murid: application/pdf, nama file, tanpa cache; murid tanpa tagihan → 404', async () => {
-    const res = await admin.get(`/admin/billing/${STUDENT_IDS.murid1}/invoice.pdf?period=2026-10`).buffer(true).parse((response, callback) => {
+  it('invoice PDF keluarga: application/pdf, nama file orang tua, tanpa cache; tanpa tagihan → 404', async () => {
+    const res = await admin.get(`/admin/billing/families/${USER_IDS.parentA}/invoice.pdf?period=2026-10`).buffer(true).parse((response, callback) => {
       const chunks: Buffer[] = [];
       response.on('data', (chunk: Buffer) => chunks.push(chunk));
       response.on('end', () => callback(null, Buffer.concat(chunks)));
     });
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toBe('application/pdf');
-    expect(res.headers['content-disposition']).toBe('attachment; filename="Tagihan Aisyah - Oktober 2026.pdf"');
+    expect(res.headers['content-disposition']).toBe('attachment; filename="Tagihan Sari - Oktober 2026.pdf"');
     expect(res.headers['cache-control']).toBe('no-store');
     const pdf = res.body as Buffer;
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
     expect(pdf.length).toBeGreaterThan(1500);
 
-    expect((await admin.get(`/admin/billing/${STUDENT_IDS.lutfi}/invoice.pdf?period=2026-10`)).status).toBe(404);
-    expect((await admin.get(`/admin/billing/${STUDENT_IDS.murid1}/invoice.pdf`)).status).toBe(422);
+    expect((await admin.get(`/admin/billing/families/${USER_IDS.dedi}/invoice.pdf?period=2026-10`)).status).toBe(404);
+    expect((await admin.get(`/admin/billing/families/${USER_IDS.parentA}/invoice.pdf`)).status).toBe(422);
   });
 
   it('nomor invoice & nama file deterministik', () => {

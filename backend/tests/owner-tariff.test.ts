@@ -33,7 +33,7 @@ describe('tarif owner melalui API dan snapshot', () => {
     const id = created.body.id as string;
     await admin.patch(`/admin/attendance/${id}/validity`, { validity: 'valid' }).expect(200);
     const billing = billingResponseSchema.parse((await admin.get(`/admin/billing?period=2026-11&student_id=${student.id}`).expect(200)).body);
-    expect(billing.students[0]?.total_amount).toBe(String(gross));
+    expect(billing.families[0]?.students[0]?.total_amount).toBe(String(gross));
     const payroll = payrollPreviewResponseSchema.parse((await admin.get('/admin/payroll/preview?period=2026-11').expect(200)).body);
     expect(payroll.tutors.flatMap((tutor) => tutor.sessions).find((line) => line.session_id === id)).toMatchObject({
       gross_amount: String(gross), admin_fee: '15000', net_amount: String(gross - 15_000),

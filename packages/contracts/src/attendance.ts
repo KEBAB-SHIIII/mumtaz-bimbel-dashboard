@@ -55,6 +55,10 @@ const subjectIdsSchema = z
   .max(MAX_SUBJECTS_PER_SESSION, `Maksimal ${MAX_SUBJECTS_PER_SESSION} mata pelajaran per sesi`)
   .refine((ids) => new Set(ids).size === ids.length, 'Mata pelajaran tidak boleh dobel');
 
+/** Pesan ramah pengguna untuk pilihan murid/tutor yang masih kosong (bukan "Invalid UUID" bawaan Zod). */
+const sessionStudentIdSchema = z.uuid('Pilih murid');
+const sessionTutorIdSchema = z.uuid('Pilih tutor');
+
 /**
  * Field editable sesi (Tutor & Admin). Validasi bentuk saja; aturan domain
  * (murid & mata pelajaran aktif, tanggal tidak di masa depan menurut
@@ -62,7 +66,7 @@ const subjectIdsSchema = z
  * dari jam mulai–selesai.
  */
 const editableSessionFields = {
-  student_id: uuidSchema,
+  student_id: sessionStudentIdSchema,
   subject_ids: subjectIdsSchema,
   lesson_date: isoDateSchema,
   start_time: lessonTimeSchema,
@@ -97,7 +101,7 @@ export type ReviseAttendanceRequest = z.infer<typeof reviseAttendanceRequestSche
 
 /** `POST /admin/attendance` — Admin mencatat sesi atas nama tutor (CRUD penuh, revisi PM). */
 export const adminCreateAttendanceRequestSchema = z
-  .strictObject({ tutor_id: uuidSchema, ...editableSessionFields })
+  .strictObject({ tutor_id: sessionTutorIdSchema, ...editableSessionFields })
   .superRefine(timeRangeIssue);
 export type AdminCreateAttendanceRequest = z.infer<typeof adminCreateAttendanceRequestSchema>;
 

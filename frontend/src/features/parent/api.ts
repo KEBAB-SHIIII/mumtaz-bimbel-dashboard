@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   generateMonthlySummaryResponseSchema,
   generateSessionSummaryResponseSchema,
+  parentBillingResponseSchema,
   parentDashboardSummarySchema,
   parentLearningSummariesResponseSchema,
   parentProgressResponseSchema,
@@ -52,4 +53,10 @@ export async function generateSessionSummary(studentId: string, sessionId: strin
     { timeout: LEARNING_SUMMARY_TIMEOUT_MS },
   );
   return generateSessionSummaryResponseSchema.parse(data);
+}
+
+/** Tagihan satu anak (schema strict: field internal Admin akan ditolak). */
+export async function fetchParentBilling(studentId: string, period: string) {
+  const { data } = await apiClient.get<unknown>(`/parent/students/${encodeURIComponent(studentId)}/billing`, { params: { period } });
+  return parentBillingResponseSchema.parse(data);
 }

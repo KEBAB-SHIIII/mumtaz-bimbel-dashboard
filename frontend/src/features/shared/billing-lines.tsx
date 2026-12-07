@@ -1,14 +1,36 @@
+import type { ColumnDef } from '@tanstack/react-table';
 import { Calendar, Clock, UserRound } from 'lucide-react';
-import type { BillingLine } from '@mumtaz/contracts';
-import { formatDuration, formatLessonDate, formatLessonTime, formatRupiah } from '../../../lib/format';
+import type { ParentBillingLine } from '@mumtaz/contracts';
+import { formatDuration, formatLessonDate, formatLessonTime, formatRupiah } from '../../lib/format';
+
+/**
+ * Rincian tagihan per sesi yang dipakai bersama Penagihan Admin dan Tagihan Orang Tua.
+ * `BillingLineView` = field yang aman ditampilkan ke keduanya (subset dari `BillingLine` Admin).
+ */
+export type BillingLineView = ParentBillingLine;
+
+/** Kolom tabel rincian sesi (desktop); generic agar cocok untuk baris Admin maupun Orang Tua. */
+export function billingLineColumns<T extends BillingLineView>(): ColumnDef<T, unknown>[] {
+  return [
+    { id: 'no', header: 'No', cell: ({ row }) => row.index + 1 },
+    { id: 'date', header: 'Tanggal les', meta: { cardTitle: true }, cell: ({ row }) => <span className="whitespace-nowrap">{formatLessonDate(row.original.lesson_date)}</span> },
+    { id: 'time', header: 'Jam', cell: ({ row }) => <span className="whitespace-nowrap">{formatLessonTime(row.original.start_time, row.original.end_time)}</span> },
+    { id: 'subject', header: 'Mata pelajaran', cell: ({ row }) => <div>{row.original.subject_name}<p className="text-meta text-muted">{row.original.grade}</p></div> },
+    { id: 'tutor', header: 'Tutor', cell: ({ row }) => row.original.tutor_name },
+    { id: 'duration', header: 'Durasi', cell: ({ row }) => <span className="whitespace-nowrap">{formatDuration(row.original.duration_minutes)}</span> },
+    { id: 'amount', header: () => <span className="block text-right">Tarif per sesi</span>, cell: ({ row }) => <span className="block text-right tabular-nums">{formatRupiah(row.original.amount)}{row.original.hourly_rate && <span className="block text-meta text-muted">{formatRupiah(row.original.hourly_rate)}/jam</span>}</span> },
+  ];
+}
+
+export const BILLING_LINE_HEADERS = ['No', 'Tanggal les', 'Jam', 'Mata pelajaran', 'Tutor', 'Durasi', 'Tarif per sesi'];
 
 interface BillingMobileCardProps {
-  line: BillingLine;
+  line: BillingLineView;
   number: number;
 }
 
 /**
- * Kartu rincian sesi khusus tampilan mobile (`< 640px`) pada halaman Penagihan Orang Tua.
+ * Kartu rincian sesi khusus tampilan mobile (`< 640px`) pada Penagihan Admin & Tagihan Orang Tua.
  * Disusun menjadi 3 section ringan agar tiap sesi terpisah jelas dan nominal tarif cepat dipindai:
  * 1. Pita header (nomor sesi, tanggal les, dan pil durasi).
  * 2. Bagian isi terstruktur (strip jam + tutor dan blok mata pelajaran beraksen sage dengan badge kelas).
@@ -94,14 +116,16 @@ export function BillingMobileCard({ line, number }: BillingMobileCardProps) {
 interface BillingMobileSummaryProps {
   sessions: number;
   totalAmount: string;
+  /** Default "Total tagihan"; "Subtotal" untuk rincian satu anak di kartu keluarga Admin. */
+  label?: string;
 }
 
 /** Ringkasan total tagihan khusus tampilan mobile di bawah daftar kartu rincian sesi. */
-export function BillingMobileSummary({ sessions, totalAmount }: BillingMobileSummaryProps) {
+export function BillingMobileSummary({ sessions, totalAmount, label = 'Total tagihan' }: BillingMobileSummaryProps) {
   return (
     <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-primary/20 bg-primary-subtle/35 px-3.5 py-3">
       <div className="min-w-0">
-        <p className="text-meta font-semibold text-primary">Total tagihan</p>
+        <p className="text-meta font-semibold text-primary">{label}</p>
         <p className="text-meta text-muted tabular-nums">{sessions} sesi</p>
       </div>
       <p className="text-base font-semibold tracking-tight text-text tabular-nums">

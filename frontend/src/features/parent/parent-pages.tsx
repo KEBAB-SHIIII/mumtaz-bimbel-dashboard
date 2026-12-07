@@ -51,7 +51,14 @@ function useSelectedStudent() {
 function StudentSelector({ items, selected, onSelect }: { items: ParentStudent[]; selected: ParentStudent; onSelect: (id: string) => void }) {
   if (items.length <= 1) return null;
   return (
-    <FilterSelect label="Anak" value={selected.id} onChange={onSelect} options={items.map((student) => ({ value: student.id, label: student.full_name }))} />
+    <FilterSelect
+      label="Anak"
+      hideLabelOnMobile
+      className="min-w-0 max-sm:w-full max-sm:justify-between"
+      value={selected.id}
+      onChange={onSelect}
+      options={items.map((student) => ({ value: student.id, label: student.full_name }))}
+    />
   );
 }
 
@@ -328,7 +335,7 @@ interface ParentContext {
 }
 
 /** Status muat/gagal/kosong daftar anak + pemilih anak & bulan yang dipakai semua halaman parent. */
-function ParentPageFrame({ title, children }: { title: string; children: (ctx: ParentContext) => ReactNode }) {
+export function ParentPageFrame({ title, children }: { title: string; children: (ctx: ParentContext) => ReactNode }) {
   const [period, setPeriod] = usePeriodParam();
   const { students, items, selected, select } = useSelectedStudent();
 
@@ -364,16 +371,17 @@ function ParentPageFrame({ title, children }: { title: string; children: (ctx: P
   }
 
   const controls = (
-    <div className="flex flex-wrap items-end gap-2">
+    // HP: anak & periode sebaris (anak mengisi sisa lebar, nama terpotong bila panjang); sm+: seperti semula.
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:flex-wrap sm:items-end">
       <StudentSelector items={items} selected={selected} onSelect={select} />
-      <PeriodSelector value={period} onChange={setPeriod} hideLabel />
+      <PeriodSelector value={period} onChange={setPeriod} hideLabel compactOnMobile />
     </div>
   );
   return <>{children({ student: selected, period, controls })}</>;
 }
 
 /** Identitas anak sebagai baris polos (tanpa kartu berwarna): avatar DiceBear, nama, kelas · sekolah. */
-function ChildCard({ student, children }: { student: ParentStudent; children?: ReactNode }) {
+export function ChildCard({ student, children }: { student: ParentStudent; children?: ReactNode }) {
   return (
     <section aria-label="Data anak" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-center gap-3">

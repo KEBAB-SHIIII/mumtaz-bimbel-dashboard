@@ -62,12 +62,12 @@ export const fetchAdminStudentGrowth = (year?: number) =>
 export const fetchAdminRegistrationSources = () =>
   get(adminRegistrationSourcesSchema, '/admin/dashboard/registration-sources');
 
-export const fetchBilling = (period: string, studentId?: string) =>
-  get(billingResponseSchema, '/admin/billing', { period, student_id: studentId });
+/** Tagihan per keluarga (orang tua); filter nama orang tua/anak dilakukan di klien. */
+export const fetchBilling = (period: string) => get(billingResponseSchema, '/admin/billing', { period });
 
-/** Unduh invoice PDF satu murid (Axios + cookie session); nama file dari header server. */
-export async function downloadInvoice(studentId: string, period: string): Promise<{ blob: Blob; fileName: string }> {
-  const response = await apiClient.get<Blob>(`/admin/billing/${encodeURIComponent(studentId)}/invoice.pdf`, {
+/** Unduh invoice PDF gabungan satu keluarga (Axios + cookie session); nama file dari header server. */
+export async function downloadInvoice(familyId: string, period: string): Promise<{ blob: Blob; fileName: string }> {
+  const response = await apiClient.get<Blob>(`/admin/billing/families/${encodeURIComponent(familyId)}/invoice.pdf`, {
     params: { period },
     responseType: 'blob',
   });

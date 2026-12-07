@@ -24,6 +24,7 @@ import {
   type PayrollPreviewResponse,
   type TutorPayrollResponse,
   type BillingResponse,
+  type BillingStudent,
   type SessionStatus,
   type SessionValidity,
   type SheetExportRun,
@@ -319,8 +320,8 @@ export function createFakeBackend(options: { now?: () => Date; passwordRequired?
     };
   };
 
-  /** Penagihan: sesi approved bertarif snapshot per murid (meniru `GET /admin/billing`). */
-  const billing = (period: string, studentId?: string): BillingResponse => {
+  /** Tagihan per murid: sesi approved bertarif snapshot (meniru `billStudents` backend). */
+  const billStudents = (period: string, studentId?: string): BillingStudent[] => {
     const rows = inPeriod(period)
       .filter((s) => s.status === 'approved' && s.rate_amount_snapshot !== null && (!studentId || s.student_id === studentId))
       .sort((a, b) => a.lesson_date.localeCompare(b.lesson_date) || a.id.localeCompare(b.id));
@@ -335,7 +336,6 @@ export function createFakeBackend(options: { now?: () => Date; passwordRequired?
           student_name: c.student_name,
           grade: c.grade,
           school_name: c.school_name,
-          parent_names: links.filter((l) => l.student_id === id).map((l) => users.find((u) => u.id === l.parent_user_id)?.full_name ?? '').filter(Boolean),
           sessions: list.length,
           total_amount: String(total),
           lines: list.map((s) => {
@@ -354,12 +354,49 @@ export function createFakeBackend(options: { now?: () => Date; passwordRequired?
         };
       })
       .sort((a, b) => a.student_name.localeCompare(b.student_name));
-    const totalAmount = studentsOut.reduce((sum, s) => sum + Number(s.total_amount), 0);
+    return studentsOut;
+  };
+
+  /** Penagihan per keluarga (meniru `GET /admin/billing`): komponen terhubung orang tua aktif ↔ murid. */
+  const billing = (period: string): BillingResponse => {
+    const studentsOut = billStudents(period);
+    const ids = new Set(studentsOut.map((s) => s.student_id));
+    const active = (id: string) => users.some((u) => u.id === id && u.is_active);
+    const famLinks = links.filter((l) => ids.has(l.student_id) && active(l.parent_user_id));
+    const root = new Map<string, string>();
+    const find = (n: string): string => {
+      const p = root.get(n) ?? n;
+      return p === n ? n : find(p);
+    };
+    for (const l of famLinks) {
+      const [a, b] = [find(`s:${l.student_id}`), find(`p:${l.parent_user_id}`)];
+      if (a !== b) root.set(a, b);
+    }
+    const groups = new Map<string, { students: BillingStudent[]; parents: Set<string> }>();
+    for (const s of studentsOut) {
+      const key = find(`s:${s.student_id}`);
+      const g = groups.get(key) ?? { students: [], parents: new Set<string>() };
+      g.students.push(s);
+      groups.set(key, g);
+    }
+    for (const l of famLinks) groups.get(find(`p:${l.parent_user_id}`))?.parents.add(l.parent_user_id);
+    const families = [...groups.values()].map((g) => {
+      const parentIds = [...g.parents].sort();
+      return {
+        family_id: parentIds[0] ?? (g.students[0] as BillingStudent).student_id,
+        parent_names: parentIds.map((id) => users.find((u) => u.id === id)?.full_name ?? '').filter(Boolean).sort((a, b) => a.localeCompare(b, 'id')),
+        sessions: g.students.reduce((sum, s) => sum + s.sessions, 0),
+        total_amount: String(g.students.reduce((sum, s) => sum + Number(s.total_amount), 0)),
+        students: g.students,
+      };
+    });
+    const label = (f: (typeof families)[number]) => f.parent_names[0] ?? f.students[0]?.student_name ?? '';
+    families.sort((a, b) => Number(a.parent_names.length === 0) - Number(b.parent_names.length === 0) || label(a).localeCompare(label(b), 'id'));
     return {
       period,
-      students: studentsOut,
-      total_sessions: studentsOut.reduce((sum, s) => sum + s.sessions, 0),
-      total_amount: String(totalAmount),
+      families,
+      total_sessions: families.reduce((sum, f) => sum + f.sessions, 0),
+      total_amount: String(families.reduce((sum, f) => sum + Number(f.total_amount), 0)),
       warnings: [],
     };
   };
@@ -676,17 +713,18 @@ export function createFakeBackend(options: { now?: () => Date; passwordRequired?
       /^\/admin\/billing$/,
       (req) => {
         requireRole('admin');
-        return ok(billing(req.params.period ?? '', req.params.student_id));
+        return ok(billing(req.params.period ?? ''));
       },
     ],
     [
       'get',
-      /^\/admin\/billing\/([^/]+)\/invoice\.pdf$/,
+      /^\/admin\/billing\/families\/([^/]+)\/invoice\.pdf$/,
       (req, [id]) => {
         requireRole('admin');
-        const student = billing(req.params.period ?? '', id).students[0];
-        if (!student) throw new FakeError(404, 'NOT_FOUND', 'Tagihan murid pada periode ini tidak ditemukan');
-        const fileName = `Tagihan ${student.student_name} - ${formatPeriod(req.params.period ?? '')}.pdf`;
+        const family = billing(req.params.period ?? '').families.find((f) => f.family_id === id);
+        if (!family) throw new FakeError(404, 'NOT_FOUND', 'Tagihan keluarga pada periode ini tidak ditemukan');
+        const name = family.parent_names.length > 0 ? family.parent_names.join(' & ') : (family.students[0]?.student_name ?? 'Siswa');
+        const fileName = `Tagihan ${name} - ${formatPeriod(req.params.period ?? '')}.pdf`;
         return { status: 200, data: new Blob(['%PDF-fake'], { type: 'application/pdf' }), headers: { 'content-disposition': `attachment; filename="${fileName}"` } };
       },
     ],
@@ -983,6 +1021,24 @@ export function createFakeBackend(options: { now?: () => Date; passwordRequired?
           }, new Map<string, number>())]
             .map(([name, sessions]) => ({ name, sessions }))
             .sort((a, b) => b.sessions - a.sessions || a.name.localeCompare(b.name, 'id')),
+        });
+      },
+    ],
+    [
+      'get',
+      /^\/parent\/students\/([^/]+)\/billing$/,
+      (req, [studentId = '']) => {
+        const user = requireRole('parent');
+        const period = req.params.period ?? '';
+        linkedApproved(user.id, studentId, period);
+        const student = billStudents(period, studentId)[0];
+        return ok({
+          period,
+          student_id: studentId,
+          sessions: student?.sessions ?? 0,
+          total_amount: student?.total_amount ?? '0',
+          pending_sessions: inPeriod(period).filter((s) => s.student_id === studentId && (s.status === 'pending' || s.status === 'revision_requested')).length,
+          lines: student?.lines ?? [],
         });
       },
     ],

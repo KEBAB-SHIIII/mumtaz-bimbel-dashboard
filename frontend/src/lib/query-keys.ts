@@ -15,7 +15,7 @@ export const queryKeys = {
     attendance: (filters: object) => ['admin', 'attendance', 'list', filters] as const,
     attendanceDetail: (id: string) => ['admin', 'attendance', 'detail', id] as const,
     attendanceOptions: ['admin', 'attendance', 'options'] as const,
-    billing: (period: string, studentId: string) => ['admin', 'billing', period, studentId] as const,
+    billing: (period: string) => ['admin', 'billing', period] as const,
     payroll: (period: string) => ['admin', 'payroll', period] as const,
     exportHistory: ['admin', 'export-history'] as const,
     masterData: (entity: string, filters: object) => ['admin', 'master-data', entity, filters] as const,
@@ -34,5 +34,6 @@ export const queryKeys = {
     dashboard: (studentId: string, period: string) => ['parent', 'dashboard', studentId, period] as const,
     progress: (studentId: string, period: string) => ['parent', 'progress', studentId, period] as const,
     summaries: (studentId: string, period: string) => ['parent', 'summaries', studentId, period] as const,
+    billing: (studentId: string, period: string) => ['parent', 'billing', studentId, period] as const,
   },
 };

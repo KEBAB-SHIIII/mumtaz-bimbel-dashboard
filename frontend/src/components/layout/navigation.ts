@@ -90,6 +90,7 @@ export const NAVIGATION: Record<Role, NavGroup[]> = {
       items: [
         { to: '/orang-tua-murid', label: 'Beranda', icon: House, end: true },
         { to: '/orang-tua-murid/riwayat', label: 'Catatan Belajar', icon: NotebookText },
+        { to: '/orang-tua-murid/tagihan', label: 'Tagihan', icon: ReceiptText },
       ],
     },
   ],
