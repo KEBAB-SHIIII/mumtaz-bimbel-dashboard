@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { BookOpen, CalendarDays, Clock } from 'lucide-react';
+import { BookHeart, BookOpen, CalendarDays, Clock, Languages, Layers, Palette, Sparkles, type LucideIcon } from 'lucide-react';
 import {
   LEARNING_NOTES_MIN,
   MAX_SUBJECTS_PER_SESSION,
@@ -10,6 +10,7 @@ import {
   isoDateSchema,
   todayInBusinessTimeZone,
   type AttendanceOptions,
+  type SubjectCategory,
 } from '@mumtaz/contracts';
 import { apiClient } from '../../lib/api-client';
 import { useSession } from '../auth/session';
@@ -26,6 +27,7 @@ import {
 } from '../../components/ui/forms/field';
 import { cn } from '../../lib/cn';
 import { formatDuration } from '../../lib/format';
+import { SubjectBadge } from './subject-icon';
 
 /** Nilai mentah form HTML; dikonversi & divalidasi schema kontrak saat submit. */
 export interface AttendanceFormValues {
@@ -99,21 +101,44 @@ export function attendanceValuesOf(session: {
   };
 }
 
+/** Ikon header section untuk masing-masing kategori mata pelajaran. */
+const SUBJECT_CATEGORY_ICONS: Record<SubjectCategory, LucideIcon> = {
+  general: BookOpen,
+  language: Languages,
+  religion: BookHeart,
+  early_childhood: Sparkles,
+  arts_skills: Palette,
+  other: Layers,
+};
+
 /**
  * Mengelompokkan daftar mata pelajaran aktif ke section kategori sesuai urutan tetap
- * (`SUBJECT_CATEGORY_OPTIONS`), mengurutkan abjad di tiap section, dan menyembunyikan section kosong.
+ * (`SUBJECT_CATEGORY_OPTIONS`), melampirkan ikon kategori dan badge ikon dinamis tiap mapel,
+ * mengurutkan abjad di tiap section, dan menyembunyikan section kosong.
  */
 export function groupSubjectsByCategory(subjects: AttendanceOptions['subjects']): CheckboxOptionGroup[] {
   const groups: CheckboxOptionGroup[] = [];
   for (const category of SUBJECT_CATEGORY_OPTIONS) {
+    const CategoryIcon = SUBJECT_CATEGORY_ICONS[category];
     const options = subjects
       .filter((subject) => subject.category === category)
       .sort((a, b) => a.name.localeCompare(b.name, 'id'))
-      .map((subject) => ({ value: subject.id, label: subject.name }));
+      .map((subject) => ({
+        value: subject.id,
+        label: subject.name,
+        icon: (
+          <SubjectBadge
+            name={subject.name}
+            size="sm"
+            className="ring-1 ring-inset ring-border/60 transition-transform duration-150 group-hover:scale-105 motion-reduce:transition-none"
+          />
+        ),
+      }));
     if (options.length > 0) {
       groups.push({
         key: category,
         label: SUBJECT_CATEGORY_LABELS[category],
+        icon: <CategoryIcon aria-hidden="true" strokeWidth={1.85} className="size-3.5 shrink-0 text-primary/80" />,
         options,
       });
     }

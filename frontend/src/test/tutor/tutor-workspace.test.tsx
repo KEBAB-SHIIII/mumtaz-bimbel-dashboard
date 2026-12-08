@@ -318,7 +318,7 @@ describe('Tutor: Form Absensi (sectioned form & panduan statis)', () => {
     expectDecorativeIcons(guide);
   });
 
-  it('mengelompokkan pilihan mata pelajaran per section kategori dan menyembunyikan section kosong', async () => {
+  it('mengelompokkan pilihan mata pelajaran per section kategori, menyertakan ikon dinamis dekoratif tiap mapel & header kategori, dan menyembunyikan section kosong', async () => {
     useFakeBackend();
     await openAt('/tutor/absensi', 'farhan', tutorPassword);
 
@@ -326,10 +326,21 @@ describe('Tutor: Form Absensi (sectioned form & panduan statis)', () => {
     const generalSection = await screen.findByRole('group', { name: 'Mata Pelajaran Umum' });
     const languageSection = screen.getByRole('group', { name: 'Bahasa' });
 
-    expect(within(generalSection).getByRole('checkbox', { name: 'IPA' })).toBeInTheDocument();
-    expect(within(generalSection).getByRole('checkbox', { name: 'Matematika' })).toBeInTheDocument();
-    expect(within(languageSection).getByRole('checkbox', { name: 'Bahasa Indonesia' })).toBeInTheDocument();
-    expect(within(languageSection).getByRole('checkbox', { name: 'Bahasa Inggris' })).toBeInTheDocument();
+    const ipa = within(generalSection).getByRole('checkbox', { name: 'IPA' });
+    const math = within(generalSection).getByRole('checkbox', { name: 'Matematika' });
+    const indo = within(languageSection).getByRole('checkbox', { name: 'Bahasa Indonesia' });
+    const eng = within(languageSection).getByRole('checkbox', { name: 'Bahasa Inggris' });
+
+    for (const checkbox of [ipa, math, indo, eng]) {
+      const label = checkbox.closest('label');
+      expect(label).toBeTruthy();
+      expect(label?.querySelector('div')).toBeNull();
+      expectDecorativeIcons(label as HTMLElement);
+    }
+
+    // Header section kategori juga memiliki ikon dekoratif tanpa merusak accessible group name.
+    expectDecorativeIcons(generalSection);
+    expectDecorativeIcons(languageSection);
 
     // Kategori tanpa mapel aktif pada fixture tidak boleh merender header section kosong.
     expect(screen.queryByRole('group', { name: 'Agama & Mengaji' })).not.toBeInTheDocument();

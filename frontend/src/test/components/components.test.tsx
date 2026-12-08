@@ -447,7 +447,7 @@ describe('CheckboxGroupField (mode section / grouped grid) & groupSubjectsByCate
     expect(label?.className).not.toContain('whitespace-nowrap');
   });
 
-  it('groupSubjectsByCategory mengelompokkan mapel sesuai urutan kategori tetap, urut abjad, dan menyembunyikan kategori kosong', () => {
+  it('groupSubjectsByCategory mengelompokkan mapel sesuai urutan kategori tetap, urut abjad, menyembunyikan kategori kosong, dan menyertakan ikon dinamis dekoratif', () => {
     const groups = groupSubjectsByCategory([
       { id: '1', name: 'Matematika', category: 'general' },
       { id: '2', name: 'TIKOM', category: 'arts_skills' },
@@ -460,5 +460,28 @@ describe('CheckboxGroupField (mode section / grouped grid) & groupSubjectsByCate
       { key: 'religion', label: 'Agama & Mengaji', names: ['Mengaji, Tajwid, dan Hafalan'] },
       { key: 'arts_skills', label: 'Seni, Olahraga & Teknologi', names: ['TIKOM'] },
     ]);
+
+    renderUi(
+      <CheckboxGroupField
+        id="mapel-icons"
+        legend="Mata pelajaran"
+        groups={groups}
+        value={[]}
+        onChange={() => undefined}
+      />,
+    );
+
+    const generalSection = screen.getByRole('group', { name: 'Mata Pelajaran Umum' });
+    const sectionHeading = within(generalSection).getByText('Mata Pelajaran Umum');
+    const sectionHeaderIcon = sectionHeading.parentElement?.querySelector('svg');
+    expect(sectionHeaderIcon).toBeInTheDocument();
+    expect(sectionHeaderIcon).toHaveAttribute('aria-hidden', 'true');
+
+    const mathCheckbox = within(generalSection).getByRole('checkbox', { name: 'Matematika' });
+    const mathLabel = mathCheckbox.closest('label');
+    expect(mathLabel?.querySelector('div')).toBeNull();
+    const mathBadgeIcon = mathLabel?.querySelector('svg');
+    expect(mathBadgeIcon).toBeInTheDocument();
+    expect(mathBadgeIcon).toHaveAttribute('aria-hidden', 'true');
   });
 });

@@ -192,12 +192,16 @@ export function describedBy(id: string, error?: string, hint?: string): string |
 export interface CheckboxOption {
   value: string;
   label: string;
+  /** Ikon dekoratif opsional di sebelah kiri label pilihan (`aria-hidden="true"`). */
+  icon?: ReactNode;
 }
 
 /** Kelompok/section pilihan pada `CheckboxGroupField` mode grid seragam. */
 export interface CheckboxOptionGroup {
   key: string;
   label: string;
+  /** Ikon dekoratif opsional untuk header section (`aria-hidden="true"`). */
+  icon?: ReactNode;
   options: CheckboxOption[];
 }
 
@@ -242,11 +246,14 @@ function renderCheckboxOption({
       key={option.value}
       className={cn(
         uniform
-          ? 'flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-sm leading-snug transition-colors duration-150 pointer-coarse:min-h-11 motion-reduce:transition-none'
-          : 'inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm transition-colors duration-150 pointer-coarse:min-h-11 motion-reduce:transition-none',
+          ? 'group flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-sm leading-snug transition-colors duration-150 pointer-coarse:min-h-11 motion-reduce:transition-none'
+          : 'group inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm transition-colors duration-150 pointer-coarse:min-h-11 motion-reduce:transition-none',
         'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus-ring',
-        checked ? 'border-primary bg-primary-subtle font-medium text-text' : 'border-border-strong bg-surface text-text hover:bg-surface-muted',
-        !checked && full && 'cursor-not-allowed opacity-50',
+        checked
+          ? 'border-primary bg-primary-subtle font-medium text-text shadow-xs'
+          : full
+            ? 'cursor-not-allowed border-border-strong bg-surface text-text opacity-50'
+            : 'border-border-strong bg-surface text-text hover:border-primary/45 hover:bg-surface-muted/70',
       )}
     >
       <input
@@ -256,6 +263,7 @@ function renderCheckboxOption({
         disabled={!checked && full}
         onChange={(event) => onToggle(option.value, event.target.checked)}
       />
+      {option.icon}
       <span className={cn(uniform && 'min-w-0 break-words')}>{option.label}</span>
     </label>
   );
@@ -300,9 +308,10 @@ export function CheckboxGroupField({
                 aria-labelledby={headingId}
                 className="@container flex flex-col gap-2 rounded-lg border border-border bg-surface-muted/40 p-3"
               >
-                <p id={headingId} className="text-xs font-semibold tracking-wide text-muted">
-                  {group.label}
-                </p>
+                <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted">
+                  {group.icon}
+                  <p id={headingId}>{group.label}</p>
+                </div>
                 <div className={cn('grid grid-cols-1 gap-2 @[26rem]:grid-cols-2', columns === 'default' && '@[40rem]:grid-cols-3')}>
                   {group.options.map((option) =>
                     renderCheckboxOption({
