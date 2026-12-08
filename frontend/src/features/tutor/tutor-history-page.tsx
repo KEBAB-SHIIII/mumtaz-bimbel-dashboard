@@ -10,6 +10,7 @@ import { LoadingSwitch, SkeletonDataTable } from '../../components/ui/feedback/s
 import { EmptyState, ErrorState, NoResultsState } from '../../components/ui/feedback/states';
 import { FilterSelect } from '../../components/ui/forms/filter-select';
 import { PeriodSelector } from '../../components/ui/forms/period-selector';
+import { HelpPopover } from '../../components/ui/overlay/help-popover';
 import { Card, PageHeader } from '../../components/ui/surfaces/layout-primitives';
 import { usePeriodParam } from '../../hooks/use-period-param';
 import { useRealtimeDate } from '../../hooks/use-realtime-date';
@@ -201,13 +202,32 @@ export function TutorHistoryPage() {
             </div>
           </div>
 
-          <Link
-            to="/tutor/absensi"
-            className="inline-flex min-h-9 w-full shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-3.5 py-2 text-sm font-medium whitespace-nowrap text-primary-foreground shadow-xs transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring sm:w-auto pointer-coarse:min-h-11 motion-reduce:transition-none"
-          >
-            <NotebookPen aria-hidden="true" strokeWidth={1.85} className="size-4" />
-            Isi absensi
-          </Link>
+          <div className="flex items-center gap-2 sm:shrink-0">
+            <HelpPopover label="Status dan filter riwayat" title="Periode & arti status" align="end">
+              <p>Periode mengikuti tanggal les berlangsung, bukan tanggal Anda mengisi form.</p>
+              <ul className="space-y-1">
+                <li>
+                  <strong className="font-semibold text-text">Valid</strong>: disetujui dan masuk hitungan honor.
+                </li>
+                <li>
+                  <strong className="font-semibold text-text">Menunggu validasi</strong>: sedang diperiksa.
+                </li>
+                <li>
+                  <strong className="font-semibold text-text">Perlu revisi</strong>: perbaiki lewat tombol Revisi pada baris sesi.
+                </li>
+                <li>
+                  <strong className="font-semibold text-text">Ditolak</strong>: tidak memenuhi validasi dan tidak masuk honor.
+                </li>
+              </ul>
+            </HelpPopover>
+            <Link
+              to="/tutor/absensi"
+              className="inline-flex min-h-9 w-full min-w-0 flex-1 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-3.5 py-2 text-sm font-medium whitespace-nowrap text-primary-foreground shadow-xs transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring sm:w-auto sm:flex-none pointer-coarse:min-h-11 motion-reduce:transition-none"
+            >
+              <NotebookPen aria-hidden="true" strokeWidth={1.85} className="size-4" />
+              Isi absensi
+            </Link>
+          </div>
         </search>
 
         {list.isError && !list.data ? (

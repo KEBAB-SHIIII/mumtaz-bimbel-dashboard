@@ -9,6 +9,7 @@ import { useNotification } from '../../components/ui/feedback/notification-provi
 import { InlineAlert } from '../../components/ui/feedback/states';
 import { FormField, describedBy } from '../../components/ui/forms/field';
 import { PasswordInput } from '../../components/ui/forms/password-input';
+import { HelpPopover } from '../../components/ui/overlay/help-popover';
 import { Card, PageHeader } from '../../components/ui/surfaces/layout-primitives';
 import { toApiError } from '../../lib/api-error';
 import { applyServerErrors, validateWith } from '../../lib/form';
@@ -43,7 +44,18 @@ export function TutorProfilePage() {
  */
 function TutorIdentityCard({ user }: { user: AuthUser }) {
   return (
-    <Card leading={<SectionIconBadge icon={UserRound} tone="primary" />} title="Data akun" className="min-w-0">
+    <Card
+      leading={<SectionIconBadge icon={UserRound} tone="primary" />}
+      title="Data akun"
+      help={
+        <HelpPopover label="Data akun">
+          <p>
+            Data identitas dan kontak tutor dikelola oleh Admin. Hubungi Admin jika perlu memperbarui profil akun Anda.
+          </p>
+        </HelpPopover>
+      }
+      className="min-w-0"
+    >
       <div className="flex flex-col gap-4 p-4 sm:p-5 lg:gap-5">
         <div className="flex items-center gap-3.5 text-start lg:flex-col lg:items-center lg:gap-0 lg:text-center">
           <Avatar seed={user.id} name={user.full_name} size={72} decorative className="size-14 lg:size-18" />
@@ -141,6 +153,14 @@ function TutorProfileForm({ user }: { user: AuthUser }) {
     <Card
       leading={<SectionIconBadge icon={ShieldCheck} tone="primary" />}
       title="Ganti password"
+      help={
+        <HelpPopover label="Ganti password">
+          <p>
+            Password baru minimal {PASSWORD_MIN_LENGTH} karakter dan berbeda dari password lama. Setelah disimpan, sesi di perangkat lain otomatis dikeluarkan.
+          </p>
+          <p>Jika lupa password saat masuk, hubungi Admin untuk melakukan reset password melalui Admin.</p>
+        </HelpPopover>
+      }
       description="Sesi di perangkat lain akan dikeluarkan setelah password diganti."
       className="min-w-0"
     >

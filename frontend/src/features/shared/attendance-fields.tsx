@@ -25,6 +25,7 @@ import {
   describedBy,
   type CheckboxOptionGroup,
 } from '../../components/ui/forms/field';
+import { HelpPopover } from '../../components/ui/overlay/help-popover';
 import { cn } from '../../lib/cn';
 import { formatDuration } from '../../lib/format';
 import { SubjectBadge } from './subject-icon';
@@ -327,25 +328,42 @@ export function AttendanceFields({
   if (grouped) {
     return (
       <>
-        <fieldset className={cn('min-w-0 space-y-4', spanFull)}>
-          <legend className="w-full border-b border-border pb-2 text-sm font-semibold text-text">
+        <fieldset className={cn('relative min-w-0 space-y-4', spanFull)}>
+          <legend className="w-full border-b border-border pb-2 pe-9 text-sm font-semibold text-text">
             <span className="inline-flex items-center gap-2">
               <CalendarDays aria-hidden="true" strokeWidth={1.85} className="size-4 shrink-0 text-primary" />
               <span>1. Siswa &amp; jadwal</span>
             </span>
           </legend>
+          <div className="absolute top-0 end-0">
+            <HelpPopover label="Data siswa dan jadwal" title="1. Siswa & jadwal" align="end">
+              <p>
+                Tanggal les menentukan masuk ke periode bulan honor dan tagihan mana, serta menyesuaikan kelas anak saat sesi berlangsung.
+              </p>
+              <p>
+                Durasi dihitung otomatis dari jam mulai dan selesai (format 24 jam). Memilih 1 sampai {MAX_SUBJECTS_PER_SESSION} mata pelajaran dalam satu sesi tetap dihitung 1 tarif sesi.
+              </p>
+            </HelpPopover>
+          </div>
           <div className={cn('grid grid-cols-1 gap-x-4 gap-y-4 pt-1', layout === 'grid' && 'md:grid-cols-2')}>
             {sessionDetailsFields}
           </div>
         </fieldset>
 
-        <fieldset className={cn('min-w-0 space-y-4', spanFull)}>
-          <legend className="w-full border-b border-border pb-2 text-sm font-semibold text-text">
+        <fieldset className={cn('relative min-w-0 space-y-4', spanFull)}>
+          <legend className="w-full border-b border-border pb-2 pe-9 text-sm font-semibold text-text">
             <span className="inline-flex items-center gap-2">
               <BookOpen aria-hidden="true" strokeWidth={1.85} className="size-4 shrink-0 text-primary" />
               <span>2. Materi &amp; catatan belajar</span>
             </span>
           </legend>
+          <div className="absolute top-0 end-0">
+            <HelpPopover label="Materi dan catatan belajar" title="2. Materi & catatan belajar" align="end">
+              <p>
+                Materi dan catatan minimal {LEARNING_NOTES_MIN} karakter akan dibaca oleh orang tua dan digunakan untuk menyusun ringkasan perkembangan belajar anak.
+              </p>
+            </HelpPopover>
+          </div>
           <div className="flex flex-col gap-4 pt-1">
             {learningRecordFields}
           </div>

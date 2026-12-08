@@ -8,6 +8,7 @@ import { Button } from '../../components/ui/actions/button';
 import { useNotification } from '../../components/ui/feedback/notification-provider';
 import { LoadingSwitch, Skeleton, SkeletonForm } from '../../components/ui/feedback/skeleton';
 import { EmptyState, ErrorState, InlineAlert } from '../../components/ui/feedback/states';
+import { HelpPopover } from '../../components/ui/overlay/help-popover';
 import { Card, PageHeader } from '../../components/ui/surfaces/layout-primitives';
 import { toApiError } from '../../lib/api-error';
 import { formatLessonDate } from '../../lib/format';
@@ -45,11 +46,21 @@ function AttendanceGuideCard() {
   const titleId = useId();
   return (
     <aside aria-labelledby={titleId} className="rounded-xl border border-border bg-surface p-4 shadow-xs sm:p-5 lg:sticky lg:top-20">
-      <div className="flex items-center gap-2.5 border-b border-border pb-2.5 sm:pb-3">
-        <SectionIconBadge icon={BookOpenCheck} tone="primary" />
-        <h2 id={titleId} className="text-sm font-semibold text-balance text-text">
-          Panduan singkat
-        </h2>
+      <div className="flex items-center justify-between gap-2 border-b border-border pb-2.5 sm:pb-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <SectionIconBadge icon={BookOpenCheck} tone="primary" />
+          <h2 id={titleId} className="text-sm font-semibold text-balance text-text">
+            Panduan singkat
+          </h2>
+        </div>
+        <HelpPopover label="Panduan absensi" title="Alur validasi absensi" align="end">
+          <p>
+            Absensi akan dicek otomatis setelah dikirim. Bila sesuai, sesi menjadi Valid dan masuk ke hitungan honor serta catatan belajar orang tua.
+          </p>
+          <p>
+            Jika ada data yang perlu diperbaiki, statusnya menjadi Perlu revisi dan dapat Anda ubah di Riwayat Mengajar.
+          </p>
+        </HelpPopover>
       </div>
       <ol className="mt-3 space-y-2.5 text-sm sm:mt-4 sm:space-y-3.5">
         {CHECKLIST_ITEMS.map((item, index) => (

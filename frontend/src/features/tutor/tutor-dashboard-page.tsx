@@ -20,6 +20,7 @@ import { EmptyState, InlineAlert } from '../../components/ui/feedback/states';
 import { PeriodSelector } from '../../components/ui/forms/period-selector';
 import { AnimatedList } from '../../components/ui/motion/animated-list';
 import { CountUp } from '../../components/ui/motion/count-up';
+import { HelpPopover } from '../../components/ui/overlay/help-popover';
 import { Card, PageHeader } from '../../components/ui/surfaces/layout-primitives';
 import { usePeriodParam } from '../../hooks/use-period-param';
 import { useRealtimeDate } from '../../hooks/use-realtime-date';
@@ -222,7 +223,7 @@ export function TutorDashboardPage() {
                 {/* Blok Utama: 2 kartu fokus setara (Pendapatan bersih & Total sesi) */}
                 <dl className="grid grid-cols-1 gap-2.5 @xl:grid-cols-2 sm:gap-4">
                   <div className="group relative flex flex-col justify-between rounded-xl border border-primary/20 bg-primary-subtle/25 p-4 shadow-xs transition-[border-color,box-shadow] duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus-ring hover:border-primary/35 hover:shadow-sm sm:p-5 motion-reduce:transition-none">
-                    <dt className="flex items-center justify-between gap-3 text-sm font-medium text-muted">
+                    <dt className="flex items-center justify-between gap-2 text-sm font-medium text-muted">
                       <span className="flex items-center gap-2">
                         <SectionIconBadge icon={Wallet} tone="primary" />
                         <Link
@@ -232,7 +233,17 @@ export function TutorDashboardPage() {
                           Pendapatan bersih
                         </Link>
                       </span>
-                      <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-primary/70 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none" />
+                      <span className="flex shrink-0 items-center gap-1.5">
+                        <HelpPopover label="Pendapatan bersih" align="end" className="relative z-10">
+                          <p>
+                            Estimasi honor bersih setelah potongan admin hanya dari sesi berstatus Disetujui (Valid) pada bulan terpilih.
+                          </p>
+                          <p>
+                            Sesi menunggu validasi, perlu revisi, atau ditolak belum masuk hitungan. Klik kartu untuk membuka Honor Saya.
+                          </p>
+                        </HelpPopover>
+                        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-primary/70 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none" />
+                      </span>
                     </dt>
                     <dd className="mt-2 sm:mt-3">
                       <span className="block text-2xl font-semibold tracking-tight text-text tabular-nums sm:text-[1.75rem]">
@@ -246,7 +257,7 @@ export function TutorDashboardPage() {
                   </div>
 
                   <div className="group relative flex flex-col justify-between rounded-xl border border-border bg-surface p-4 shadow-xs transition-[border-color,box-shadow] duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus-ring hover:border-border-strong hover:shadow-sm sm:p-5 motion-reduce:transition-none">
-                    <dt className="flex items-center justify-between gap-3 text-sm font-medium text-muted">
+                    <dt className="flex items-center justify-between gap-2 text-sm font-medium text-muted">
                       <span className="flex items-center gap-2">
                         <SectionIconBadge icon={CalendarCheck} tone="info" />
                         <Link
@@ -256,7 +267,30 @@ export function TutorDashboardPage() {
                           Total sesi
                         </Link>
                       </span>
-                      <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted/70 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none" />
+                      <span className="flex shrink-0 items-center gap-1.5">
+                        <HelpPopover label="Total sesi" align="end" className="relative z-10">
+                          <p>Total seluruh sesi yang sudah Anda input pada bulan terpilih beserta proporsi warna bar status:</p>
+                          <ul className="space-y-1">
+                            <li className="flex items-center gap-2">
+                              <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-success" />
+                              <span>Hijau: Disetujui (Valid)</span>
+                            </li>
+                            <li className="flex items-center gap-2">
+                              <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-info" />
+                              <span>Biru: Menunggu validasi</span>
+                            </li>
+                            <li className="flex items-center gap-2">
+                              <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-warning" />
+                              <span>Kuning: Perlu revisi</span>
+                            </li>
+                            <li className="flex items-center gap-2">
+                              <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-danger" />
+                              <span>Merah: Ditolak</span>
+                            </li>
+                          </ul>
+                        </HelpPopover>
+                        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted/70 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none" />
+                      </span>
                     </dt>
                     <dd className="mt-2 sm:mt-3">
                       <span className="block text-2xl font-semibold tracking-tight text-text tabular-nums sm:text-[1.75rem]">
@@ -309,6 +343,12 @@ export function TutorDashboardPage() {
       <Card
         leading={<SectionIconBadge icon={History} tone="neutral" />}
         title="Sesi terbaru"
+        help={
+          <HelpPopover label="Sesi terbaru">
+            <p>Menampilkan hingga 5 sesi terbaru yang Anda catat pada bulan terpilih.</p>
+            <p>Klik baris mana saja untuk melihat detail sesi, alasan revisi dari Admin, atau mengirim perbaikan data.</p>
+          </HelpPopover>
+        }
         description={formatPeriod(period)}
         actions={
           <Link to={`/tutor/riwayat?period=${period}`} className={LINK_CLASS}>
