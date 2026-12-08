@@ -84,20 +84,23 @@ function demoId(prefix: string, n: number) {
 }
 
 /** State in-memory; `createFakeBackend()` membuat salinan bersih (mis. per test). */
-export function createFakeBackend(options: { now?: () => Date; passwordRequired?: boolean } = {}) {
+export function createFakeBackend(options: { now?: () => Date; passwordRequired?: boolean; parentAccessCodes?: Record<string, string> } = {}) {
   const now = options.now ?? (() => new Date());
   let counter = 1000;
   const nextId = (prefix: string) => demoId(prefix, (counter += 1));
 
   const users = fixtureUsers.map((u) => ({ ...u }));
-  const passwordRequired = new Set<string>(options.passwordRequired ? users.filter((u) => u.role === 'tutor').map((u) => u.id) : []);
+  const passwordRequired = new Set<string>(options.passwordRequired ? users.filter((u) => u.role === 'tutor' || u.role === 'parent').map((u) => u.id) : []);
   const passwords = new Map<string, string>(
     users
       .filter((u) => u.role !== 'parent')
       .map((u) => [u.id, u.role === 'admin' ? TEST_ONLY_CREDENTIALS.adminPassword : TEST_ONLY_CREDENTIALS.tutorPassword]),
   );
   const parentCodes = new Map<string, string>(
-    Object.entries(TEST_ONLY_CREDENTIALS.parentAccessCodes).map(([id, code]) => [normalizeParentAccessCode(code), id]),
+    Object.entries({ ...TEST_ONLY_CREDENTIALS.parentAccessCodes, ...options.parentAccessCodes }).map(([id, code]) => [
+      normalizeParentAccessCode(code),
+      id,
+    ]),
   );
   const tutors: Tutor[] = fixtureTutors.map((t) => {
     const user = users.find((u) => u.id === t.user_id);
@@ -240,9 +243,12 @@ export function createFakeBackend(options: { now?: () => Date; passwordRequired?
     };
   };
 
-  const requireRole = (role: AuthUser['role']) => {
+  const requireRole = (role: AuthUser['role'], allowLocked = false) => {
     const user = requireUser();
     if (user.role !== role) throw new FakeError(403, 'FORBIDDEN', 'Anda tidak memiliki akses ke resource ini');
+    if (!allowLocked && (role === 'tutor' || role === 'parent') && passwordRequired.has(user.id)) {
+      throw new FakeError(403, 'PASSWORD_CHANGE_REQUIRED', role === 'parent' ? 'Ganti ID Akses untuk melanjutkan' : 'Ganti password untuk melanjutkan');
+    }
     return user;
   };
 
@@ -482,8 +488,8 @@ export function createFakeBackend(options: { now?: () => Date; passwordRequired?
   type Handler = (req: FakeRequest, match: string[]) => FakeResponse;
   const routes: [string, RegExp, Handler][] = [
     ['get', /^\/health$/, () => ok({ status: 'ok' })],
-    ['get', /^\/(admin|tutor|parent)\/periods$/, () => {
-      const user = requireUser();
+    ['get', /^\/(admin|tutor|parent)\/periods$/, (_req, [role]) => {
+      const user = requireRole(role as AuthUser['role']);
       const visible = sessions.filter((session) => user.role === 'admin' || (user.role === 'tutor'
         ? session.tutor_id === tutorIdOf(user)
         : session.status === 'approved' && links.some((link) => link.parent_user_id === user.id && link.student_id === session.student_id)));
@@ -915,11 +921,28 @@ export function createFakeBackend(options: { now?: () => Date; passwordRequired?
         const code = `DEMO-${String(counter).padStart(4, '0')}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
         users.push({ id, full_name: String(req.body.full_name), username: null, email: typeof req.body.email === 'string' ? req.body.email : null, role: 'parent', is_active: true });
         parentCodes.set(normalizeParentAccessCode(code), id);
+        passwordRequired.add(id);
         const studentLinks = Array.isArray(req.body.student_links) ? (req.body.student_links as { student_id: string; relationship?: string | null }[]) : [];
         links = [...links, ...studentLinks.map((l) => ({ parent_user_id: id, student_id: l.student_id, relationship: l.relationship ?? null }))];
         const user = users.find((u) => u.id === id);
         if (!user) throw new FakeError(500, 'INTERNAL_ERROR', 'Gagal');
         return ok({ parent: toParent(user), access_code: code }, 201);
+      },
+    ],
+    [
+      'post',
+      /^\/admin\/parents\/([^/]+)\/rotate-access-code$/,
+      (_req, [id]) => {
+        requireRole('admin');
+        const user = users.find((u) => u.id === id && u.role === 'parent');
+        if (!user) throw new FakeError(404, 'NOT_FOUND', 'Orang tua/wali tidak ditemukan');
+        for (const [norm, owner] of [...parentCodes.entries()]) {
+          if (owner === id) parentCodes.delete(norm);
+        }
+        const code = `DEMO-${String((counter += 1)).padStart(4, '0')}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+        parentCodes.set(normalizeParentAccessCode(code), user.id);
+        passwordRequired.add(user.id);
+        return ok({ parent: toParent(user), access_code: code });
       },
     ],
 
@@ -1010,7 +1033,7 @@ export function createFakeBackend(options: { now?: () => Date; passwordRequired?
       'patch',
       /^\/tutor\/me\/password$/,
       (req) => {
-        const user = requireRole('tutor');
+        const user = requireRole('tutor', true);
         if (passwords.get(user.id) !== req.body.current_password) throw new FakeError(422, 'VALIDATION_FAILED', 'Password saat ini tidak sesuai');
         passwords.set(user.id, String(req.body.new_password));
         passwordRequired.delete(user.id);
@@ -1020,6 +1043,27 @@ export function createFakeBackend(options: { now?: () => Date; passwordRequired?
     ],
 
     // Parent
+    [
+      'patch',
+      /^\/parent\/me\/access-code$/,
+      (req) => {
+        const user = requireRole('parent', true);
+        const currentNorm = normalizeParentAccessCode(String(req.body.current_access_code ?? ''));
+        const nextNorm = normalizeParentAccessCode(String(req.body.new_access_code ?? ''));
+        if (parentCodes.get(currentNorm) !== user.id) {
+          throw new FakeError(422, 'VALIDATION_FAILED', 'ID Akses saat ini tidak sesuai', [{ field: 'current_access_code', message: 'ID Akses saat ini tidak sesuai' }]);
+        }
+        const existingOwner = parentCodes.get(nextNorm);
+        if (existingOwner && existingOwner !== user.id) {
+          throw new FakeError(409, 'CONFLICT', 'ID Akses tidak dapat digunakan. Pilih kombinasi lain.', [{ field: 'new_access_code', message: 'ID Akses tidak dapat digunakan. Pilih kombinasi lain.' }]);
+        }
+        parentCodes.delete(currentNorm);
+        parentCodes.set(nextNorm, user.id);
+        passwordRequired.delete(user.id);
+        csrfToken = `demo-csrf-${user.id}-rotated`;
+        return ok({ csrf_token: csrfToken });
+      },
+    ],
     [
       'get',
       /^\/parent\/me\/students$/,

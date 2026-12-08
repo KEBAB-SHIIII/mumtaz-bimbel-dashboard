@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   LEARNING_NOTES_MIN,
   PAGE_SIZE_MAX,
+  PARENT_ACCESS_CODE_MIN_LENGTH,
   formatCalendarDate,
   formatPeriodLabel,
   formatTimeRange,
@@ -19,9 +20,11 @@ import {
   updateSubjectRequestSchema,
   SHEET_EXPORT_HEADERS,
   adminCreateAttendanceRequestSchema,
+  changeParentAccessCodeRequestSchema,
   changePasswordRequestSchema,
   createParentRequestSchema,
   createTutorRequestSchema,
+  evaluateParentAccessCodeRules,
   formatSheetDate,
   formatSheetDuration,
   isDateInPeriod,
@@ -108,6 +111,54 @@ describe('auth', () => {
     const same = changePasswordRequestSchema.safeParse({ current_password: 'sama-12345', new_password: 'sama-12345' });
     expect(same.success).toBe(false);
     expect(same.error?.issues[0]?.path).toEqual(['new_password']);
+  });
+
+  it('ganti ID Akses orang tua: wajib minimal 6 karakter, huruf besar, angka, simbol (bukan spasi/tanda hubung), dan berbeda dari kode saat ini', () => {
+    expect(PARENT_ACCESS_CODE_MIN_LENGTH).toBe(6);
+    expect(evaluateParentAccessCodeRules('Bunda@26')).toEqual({
+      minLength: true,
+      hasUppercase: true,
+      hasDigit: true,
+      hasSymbol: true,
+      noWhitespace: true,
+    });
+
+    // Valid: 6 karakter, 8 karakter, dan lebih panjang dengan simbol selain tanda hubung.
+    expect(changeParentAccessCodeRequestSchema.safeParse({ current_access_code: '7K3M-9X2P', new_access_code: 'Ibu@26' }).success).toBe(true);
+    expect(changeParentAccessCodeRequestSchema.safeParse({ current_access_code: '7K3M-9X2P', new_access_code: 'Mumtaz#2026' }).success).toBe(true);
+
+    // Terlalu pendek (< 6)
+    const tooShort = changeParentAccessCodeRequestSchema.safeParse({ current_access_code: '7K3M-9X2P', new_access_code: 'Ib@26' });
+    expect(tooShort.success).toBe(false);
+    expect(tooShort.error?.issues[0]?.path).toEqual(['new_access_code']);
+
+    // Tanpa huruf besar
+    expect(changeParentAccessCodeRequestSchema.safeParse({ current_access_code: '7K3M-9X2P', new_access_code: 'bunda@26' }).success).toBe(false);
+
+    // Tanpa angka
+    expect(changeParentAccessCodeRequestSchema.safeParse({ current_access_code: '7K3M-9X2P', new_access_code: 'Bunda@Ab' }).success).toBe(false);
+
+    // Tanpa simbol atau hanya tanda hubung (dihapus oleh normalisasi HMAC)
+    expect(changeParentAccessCodeRequestSchema.safeParse({ current_access_code: '7K3M-9X2P', new_access_code: 'Bunda2026' }).success).toBe(false);
+    expect(changeParentAccessCodeRequestSchema.safeParse({ current_access_code: '7K3M-9X2P', new_access_code: 'Bunda-26' }).success).toBe(false);
+
+    // Mengandung spasi
+    expect(changeParentAccessCodeRequestSchema.safeParse({ current_access_code: '7K3M-9X2P', new_access_code: 'Bunda @26' }).success).toBe(false);
+
+    // Sama setelah normalisasi (beda huruf kapital / tanda hubung saja)
+    const sameNormalized = changeParentAccessCodeRequestSchema.safeParse({
+      current_access_code: 'bunda@26',
+      new_access_code: 'Bunda@26',
+    });
+    expect(sameNormalized.success).toBe(false);
+    expect(sameNormalized.error?.issues[0]?.path).toEqual(['new_access_code']);
+
+    // Field tambahan ditolak (strict)
+    expect(changeParentAccessCodeRequestSchema.safeParse({
+      current_access_code: '7K3M-9X2P',
+      new_access_code: 'Bunda@26',
+      role: 'admin',
+    }).success).toBe(false);
   });
 });
 

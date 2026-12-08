@@ -4,6 +4,7 @@ import {
   loginResponseSchema,
   meResponseSchema,
   type AuthUser,
+  type ChangeParentAccessCodeRequest,
   type ChangePasswordRequest,
   type LoginRequest,
   type ParentAccessRequest,
@@ -49,5 +50,11 @@ export async function logout(): Promise<void> {
 
 export async function changePassword(input: ChangePasswordRequest): Promise<void> {
   const { data } = await apiClient.patch<unknown>('/tutor/me/password', input);
+  setCsrfToken(csrfResponseSchema.parse(data).csrf_token);
+}
+
+/** Ganti ID Akses pribadi Orang Tua di halaman Profil dan perbarui CSRF token sesi. */
+export async function changeParentAccessCode(input: ChangeParentAccessCodeRequest): Promise<void> {
+  const { data } = await apiClient.patch<unknown>('/parent/me/access-code', input);
   setCsrfToken(csrfResponseSchema.parse(data).csrf_token);
 }

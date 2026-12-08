@@ -2,7 +2,7 @@ import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/re
 import { Menu } from 'lucide-react';
 import { Suspense, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
-import { ROLE_LABEL, ROLE_LOGIN, useLogoutMutation, useSession } from '../../features/auth/session';
+import { ROLE_LABEL, ROLE_LOGIN, profilePathFor, useLogoutMutation, useSession } from '../../features/auth/session';
 import { cn } from '../../lib/cn';
 import { PageSkeleton } from '../ui/feedback/skeleton';
 import { RouteSkeletonContent } from './route-skeleton';
@@ -63,9 +63,13 @@ export function AppShell() {
   // Sesi baru saja berakhir (logout/401): route guard sedang mengarahkan ke login, jangan render shell.
   if (!user) return null;
   const isParent = user.role === 'parent';
+  const credentialRequired = Boolean(profilePathFor(user.role) && user.must_change_password);
+  const searchLockHint = isParent
+    ? 'Ganti ID Akses di Profil untuk membuka pencarian menu'
+    : 'Ganti password di Profil untuk membuka pencarian menu';
 
   const sidebarProps = {
-    passwordRequired: user.role === 'tutor' && Boolean(user.must_change_password),
+    passwordRequired: credentialRequired,
     role: user.role,
     userId: user.id,
     fullName: user.full_name,
@@ -127,10 +131,10 @@ export function AppShell() {
               className="min-w-0 flex-1 empty:before:block empty:before:h-6 empty:before:w-40 empty:before:animate-pulse-soft empty:before:rounded-md empty:before:bg-surface-muted motion-reduce:empty:before:animate-none"
             />
             <div ref={setActionsSlot} className="hidden items-center gap-2 lg:flex lg:empty:hidden" />
-            {sidebarProps.passwordRequired ? (
-              <button type="button" disabled aria-label="Cari menu" title="Ganti password di Profil untuk membuka pencarian menu" className="rounded-md border border-border px-3 py-2 text-sm text-muted opacity-60">Cari menu…</button>
+            {credentialRequired ? (
+              <button type="button" disabled aria-label="Cari menu" title={searchLockHint} className="cursor-not-allowed rounded-md border border-border px-3 py-2 text-sm text-muted opacity-60">Cari menu…</button>
             ) : <NavSearch role={user.role} />}
-            <RefreshButton role={user.role} disabled={sidebarProps.passwordRequired} />
+            <RefreshButton role={user.role} disabled={credentialRequired} />
             <AccountMenu userId={user.id} fullName={user.full_name} role={user.role} roleLabel={ROLE_LABEL[user.role]} onLogout={handleLogout} />
           </header>
 
@@ -165,7 +169,7 @@ export function AppShell() {
           className="sticky top-0 z-40 hidden h-dvh shrink-0 lg:block empty:hidden"
         />
 
-        {isParent && <ParentBottomNav />}
+        {isParent && <ParentBottomNav locked={credentialRequired} />}
       </div>
     </HeaderSlotContext.Provider>
   );

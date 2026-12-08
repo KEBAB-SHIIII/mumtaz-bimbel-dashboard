@@ -26,7 +26,7 @@ export function PasswordInput({ className, disabled, visibilityLabel = 'password
         aria-pressed={visible}
         aria-controls={props.id}
         onClick={() => setVisible((value) => !value)}
-        className="absolute inset-y-0 end-0 flex w-11 items-center justify-center rounded-e-md text-muted hover:text-text focus-visible:-outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+        className="absolute inset-y-0 end-0 flex w-11 cursor-pointer items-center justify-center rounded-e-md text-muted hover:text-text focus-visible:-outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
       >
         {visible ? <EyeOff aria-hidden className="size-4" /> : <Eye aria-hidden className="size-4" />}
       </button>

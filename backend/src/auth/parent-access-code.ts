@@ -1,4 +1,4 @@
-import { createHmac, randomBytes } from 'node:crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { normalizeParentAccessCode } from '@mumtaz/contracts';
 
 const CROCKFORD_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -36,4 +36,11 @@ export function generateParentAccessCode(): string {
 /** HMAC-SHA-256 (hex, 64 karakter) dari kode ternormalisasi dengan pepper server. */
 export function digestParentAccessCode(code: string, pepper: string): string {
   return createHmac('sha256', pepper).update(normalizeParentAccessCode(code)).digest('hex');
+}
+
+/** Bandingkan digest ID Akses secara constant-time agar tidak membocorkan informasi timing. */
+export function verifyParentAccessCode(storedHash: string, candidateCode: string, pepper: string): boolean {
+  const stored = Buffer.from(storedHash, 'hex');
+  const candidate = Buffer.from(digestParentAccessCode(candidateCode, pepper), 'hex');
+  return stored.length === candidate.length && timingSafeEqual(stored, candidate);
 }

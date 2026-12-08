@@ -99,7 +99,7 @@ export function createApp({
   api.use(adminRouter(ctx, { exporter: sheetsExporter, logger }, anomalyQueue));
   api.use(tutorRouter(ctx, limiters, anomalyQueue));
   api.use(
-    parentRouter(ctx, {
+    parentRouter(ctx, limiters, {
       provider: learningSummaryProvider,
       timeoutMs: env.LEARNING_SUMMARY_TIMEOUT_MS,
       logger,

@@ -89,7 +89,7 @@ describe('autentikasi & navigasi per role', () => {
     await user.type(await screen.findByLabelText(/ID Akses Orang Tua/), 'MUMTAZ-DEMO-PARENT-ACCESS-ONLY');
     await user.click(screen.getByRole('button', { name: 'Masuk' }));
     expect(await screen.findByRole('heading', { name: 'Beranda', level: 1 })).toBeInTheDocument();
-    expect(await navLinks()).toEqual(['Beranda', 'Catatan Belajar', 'Tagihan']);
+    expect(await navLinks()).toEqual(['Beranda', 'Catatan Belajar', 'Tagihan', 'Profil']);
   });
 
   it('logout membersihkan sesi dan kembali ke login', async () => {

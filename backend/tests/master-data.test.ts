@@ -173,7 +173,7 @@ describe('Master Data → Siswa & Mapel', () => {
 });
 
 describe('Master Data → Orang Tua & ID Akses', () => {
-  it('create: kode mentah dikembalikan sekali, GET tidak pernah memuatnya', async () => {
+  it('create: kode mentah dikembalikan sekali, GET tidak pernah memuatnya, wali wajib buat ID Akses pribadi saat login pertama', async () => {
     const res = await admin.post('/admin/parents', {
       full_name: 'Wali Demo C',
       email: 'wali-c@example.test',
@@ -190,6 +190,11 @@ describe('Master Data → Orang Tua & ID Akses', () => {
     expect(JSON.stringify(detail.body)).not.toMatch(/access_code|hash/);
 
     const parent = await new TestClient(t.app).loginParent(issued.access_code);
+    await parent.get('/parent/me/students').expect(403);
+    const changed = await parent
+      .patch('/parent/me/access-code', { current_access_code: issued.access_code, new_access_code: 'WaliC@26' })
+      .expect(200);
+    parent.csrf = changed.body.csrf_token as string;
     const students = await parent.get('/parent/me/students').expect(200);
     expect(students.body.items.map((s: { id: string }) => s.id)).toEqual([STUDENT_IDS.murid2]);
   });
@@ -213,7 +218,8 @@ describe('Master Data → Orang Tua & ID Akses', () => {
       access_code: 'MUMTAZ-DEMO-PARENT-B-ACCESS-ONLY',
     });
     expect(oldCode.status).toBe(401);
-    await new TestClient(t.app).loginParent(rotated.access_code);
+    const fresh = await new TestClient(t.app).loginParent(rotated.access_code);
+    expect((await fresh.get('/auth/me')).body.user.must_change_password).toBe(true);
   });
 
   it('PATCH student_links mengganti seluruh relasi', async () => {
