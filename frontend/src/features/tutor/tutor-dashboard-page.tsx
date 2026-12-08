@@ -9,6 +9,7 @@ import {
   History,
   NotebookPen,
   Wallet,
+  XCircle,
   type LucideIcon,
 } from 'lucide-react';
 import { Link } from 'react-router';
@@ -34,7 +35,7 @@ import { TutorSessionDialog, useTutorSessionPanel } from './tutor-session-dialog
 
 const LINK_CLASS = 'inline-flex items-center gap-1 rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11';
 
-type StatusMetricTone = 'success' | 'info' | 'warning';
+type StatusMetricTone = 'success' | 'info' | 'warning' | 'danger';
 
 /**
  * Pasangan warna semantik design system (`tokens.css`) untuk kartu status cepat saat nilainya > 0.
@@ -56,6 +57,11 @@ const STATUS_TILE_TONES: Record<StatusMetricTone, { activeCard: string; activeIc
     activeIcon: 'text-warning',
     activeValue: 'text-warning-strong',
   },
+  danger: {
+    activeCard: 'border-danger/40 bg-danger-subtle/60 hover:border-danger/60',
+    activeIcon: 'text-danger',
+    activeValue: 'text-danger-strong',
+  },
 };
 
 /** Aksi utama tutor: penuh lebar di HP agar simetris, sejajar dengan pemilih periode di layar lebih besar. */
@@ -71,7 +77,7 @@ function FillAttendanceCta() {
   );
 }
 
-/** Skeleton loading yang mengikuti hierarki 2-tingkat (2 kartu utama + 3 kartu status kompak). */
+/** Skeleton loading yang mengikuti hierarki 2-tingkat (2 kartu utama + 4 kartu status kompak). */
 function DashboardMetricsSkeleton() {
   return (
     <SkeletonRegion label="Memuat ringkasan dashboard…" className="@container flex flex-col gap-2.5 sm:gap-4">
@@ -84,8 +90,8 @@ function DashboardMetricsSkeleton() {
           </div>
         ))}
       </div>
-      <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
-        {[0, 1, 2].map((i) => (
+      <div className="grid grid-cols-2 gap-2 @2xl:grid-cols-4 sm:gap-2.5">
+        {[0, 1, 2, 3].map((i) => (
           <div
             key={i}
             className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface px-3 py-2.5 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:px-4 sm:py-3"
@@ -126,8 +132,8 @@ function SessionStatusBar({ counts, total }: { counts: TutorDashboardSummary['st
  * Item status cepat kompak pada baris kedua hierarki metrik Dashboard Tutor.
  * - Saat `value > 0`: memakai latar, border, ikon, dan angka berwarna sesuai `tone` design system.
  * - Saat `value === 0`: tampil netral (putih + border netral) agar tidak memunculkan warna kosong.
- * - Mobile (`< sm`): 3 kolom sejajar dengan urutan alami label → angka (menjaga source order DOM).
- * - Tablet/Desktop (`≥ sm`): baris horizontal ikon semantik + label + angka + panah.
+ * - Kontainer sempit (`< @2xl`): grid 2 kolom agar label tetap terbaca tanpa menumpuk.
+ * - Kontainer lebar (`≥ @2xl`): 4 kolom sejajar ikon semantik + label + angka + panah.
  */
 function StatusMetricTile({
   label,
@@ -178,7 +184,7 @@ function StatusMetricTile({
 /**
  * Halaman utama Dashboard Tutor:
  * menampilkan ringkasan estimasi honor bersih, total sesi & distribusi status,
- * 3 pintasan status cepat, serta 5 sesi terbaru dengan ikon mapel dinamis.
+ * 4 pintasan status cepat, serta 5 sesi terbaru dengan ikon mapel dinamis.
  */
 export function TutorDashboardPage() {
   const user = useCurrentUser();
@@ -310,8 +316,8 @@ export function TutorDashboardPage() {
                   </div>
                 </dl>
 
-                {/* Baris Status Cepat: 3 kolom sejajar ringkas di HP maupun desktop */}
-                <dl className="grid grid-cols-3 gap-2 sm:gap-2.5">
+                {/* Baris Status Cepat: 2x2 pada kontainer sempit, 4 kolom sejajar mulai @2xl */}
+                <dl className="grid grid-cols-2 gap-2 @2xl:grid-cols-4 sm:gap-2.5">
                   <StatusMetricTile
                     label="Disetujui"
                     value={data.status_counts.approved}
@@ -332,6 +338,13 @@ export function TutorDashboardPage() {
                     to={`/tutor/riwayat?period=${period}&status=revision_requested`}
                     icon={AlertCircle}
                     tone="warning"
+                  />
+                  <StatusMetricTile
+                    label="Ditolak"
+                    value={data.status_counts.rejected}
+                    to={`/tutor/riwayat?period=${period}&status=rejected`}
+                    icon={XCircle}
+                    tone="danger"
                   />
                 </dl>
               </div>

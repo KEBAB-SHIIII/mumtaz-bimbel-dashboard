@@ -148,11 +148,16 @@ describe('Tutor: Dashboard (Calm Editorial Workspace)', () => {
     expect(metricLink.closest('div')?.className ?? '').toContain('has-[:focus-visible]:outline-2');
     expectDecorativeIcons(metricLink.closest('dl') as HTMLElement);
 
-    // Baris 3 status sejajar ringkas di mobile tanpa CSS order terbalik (source order DOM utuh).
+    // Baris 4 status (2x2 mobile, 4 kolom @2xl) tanpa CSS order terbalik (source order DOM utuh).
     const approvedLink = screen.getByRole('link', { name: 'Disetujui' });
     const statusDl = approvedLink.closest('dl') as HTMLElement;
-    expect(statusDl.className).toContain('grid-cols-3');
+    expect(statusDl.className).toContain('grid-cols-2');
+    expect(statusDl.className).toContain('@2xl:grid-cols-4');
     expect(approvedLink.closest('div')?.className ?? '').not.toContain('flex-col-reverse');
+    expect(within(statusDl).getByRole('link', { name: 'Ditolak' })).toHaveAttribute(
+      'href',
+      '/tutor/riwayat?period=2026-10&status=rejected',
+    );
     expectDecorativeIcons(statusDl);
 
     const recentSection = (await screen.findByRole('heading', { name: 'Sesi terbaru' })).closest('section') as HTMLElement;
@@ -175,7 +180,7 @@ describe('Tutor: Dashboard (Calm Editorial Workspace)', () => {
     expect(await within(panel).findByText('2 / 5')).toBeInTheDocument();
   });
 
-  it('memberi warna semantik design system pada kartu status saat nilainya > 0 dan netral saat 0', async () => {
+  it('memberi warna semantik design system pada 4 kartu status saat nilainya > 0 dan netral saat 0', async () => {
     useFakeBackend();
     await openAt('/tutor?period=2026-10', 'noreen', tutorPassword);
     await screen.findByRole('heading', { name: 'Halo, Noreen!', level: 2 });
@@ -183,16 +188,20 @@ describe('Tutor: Dashboard (Calm Editorial Workspace)', () => {
     const approvedTile = (await screen.findByRole('link', { name: 'Disetujui' })).closest('div');
     const pendingTile = screen.getByRole('link', { name: 'Menunggu validasi' }).closest('div');
     const revisionTile = screen.getByRole('link', { name: 'Perlu revisi' }).closest('div');
+    const rejectedTile = screen.getByRole('link', { name: 'Ditolak' }).closest('div');
 
     expect(approvedTile?.className ?? '').toContain('border-success');
     expect(approvedTile?.className ?? '').toContain('bg-success-subtle');
-    expect(revisionTile?.className ?? '').toContain('border-warning');
-    expect(revisionTile?.className ?? '').toContain('bg-warning-subtle');
     expect(pendingTile?.className ?? '').toContain('border-info');
     expect(pendingTile?.className ?? '').toContain('bg-info-subtle');
+    expect(revisionTile?.className ?? '').toContain('border-warning');
+    expect(revisionTile?.className ?? '').toContain('bg-warning-subtle');
+    expect(rejectedTile?.className ?? '').toContain('border-danger');
+    expect(rejectedTile?.className ?? '').toContain('bg-danger-subtle');
+    expect(rejectedTile).toHaveTextContent('1');
   });
 
-  it('periode kosong (0 sesi): tidak merender NaN dan ketiga kartu status tetap netral', async () => {
+  it('periode kosong (0 sesi): tidak merender NaN dan keempat kartu status tetap netral', async () => {
     useFakeBackend();
     await openAt('/tutor?period=2026-08', 'farhan', tutorPassword);
     await screen.findByRole('heading', { name: 'Halo, Farhan!', level: 2 });
@@ -204,6 +213,10 @@ describe('Tutor: Dashboard (Calm Editorial Workspace)', () => {
     expect(screen.getByRole('link', { name: 'Disetujui' }).closest('div')?.className ?? '').not.toContain('border-success');
     expect(screen.getByRole('link', { name: 'Menunggu validasi' }).closest('div')?.className ?? '').not.toContain('border-info');
     expect(screen.getByRole('link', { name: 'Perlu revisi' }).closest('div')?.className ?? '').not.toContain('border-warning');
+    const rejectedTile = screen.getByRole('link', { name: 'Ditolak' }).closest('div');
+    expect(rejectedTile).toHaveTextContent('0');
+    expect(rejectedTile?.className ?? '').not.toContain('border-danger');
+    expect(rejectedTile?.className ?? '').not.toContain('bg-danger-subtle');
   });
 });
 
