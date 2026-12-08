@@ -10,6 +10,7 @@ import { AccountMenu } from './header/account-menu';
 import { ParentBottomNav } from './parent-bottom-nav';
 import { HeaderSlotContext } from './header/header-slot';
 import { NavSearch } from './header/nav-search';
+import { RefreshButton } from './header/refresh-button';
 import { Sidebar } from './sidebar/sidebar';
 import { useSidebarCollapsed } from './sidebar/use-sidebar-collapsed';
 
@@ -129,6 +130,7 @@ export function AppShell() {
             {sidebarProps.passwordRequired ? (
               <button type="button" disabled aria-label="Cari menu" title="Ganti password di Profil untuk membuka pencarian menu" className="rounded-md border border-border px-3 py-2 text-sm text-muted opacity-60">Cari menu…</button>
             ) : <NavSearch role={user.role} />}
+            <RefreshButton role={user.role} disabled={sidebarProps.passwordRequired} />
             <AccountMenu userId={user.id} fullName={user.full_name} role={user.role} roleLabel={ROLE_LABEL[user.role]} onLogout={handleLogout} />
           </header>
 
