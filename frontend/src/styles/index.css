@@ -9,6 +9,7 @@
     font-family: var(--font-sans);
     background-color: var(--color-background);
     color: var(--color-text);
+    scroll-padding-top: 4.5rem;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }

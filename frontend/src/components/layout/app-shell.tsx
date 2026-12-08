@@ -19,7 +19,7 @@ const DESKTOP_QUERY = '(min-width: 64rem)';
 
 /**
  * Shell aplikasi per role (docs/design/03-layout.md): sidebar berkelompok yang bisa diciutkan (≥ 1024px)
- * atau drawer (< 1024px), header di atas area konten utama, frame konten utama, serta slot sidebar kanan
+ * atau drawer (< 1024px), header sticky di atas area konten utama, frame konten utama, serta slot sidebar kanan
  * setinggi layar penuh (`h-dvh`) yang menempel di tepi kanan untuk panel detail non-modal di desktop.
  */
 export function AppShell() {
@@ -112,7 +112,7 @@ export function AppShell() {
         </Dialog>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="z-30 flex h-16 shrink-0 items-center gap-2 px-3 sm:gap-3 sm:px-6 lg:sticky lg:top-0 lg:bg-background/85 lg:ps-2 lg:pe-4 lg:backdrop-blur-md">
+          <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-2 border-b border-border/70 bg-background/90 px-3 backdrop-blur-md sm:gap-3 sm:px-6 lg:border-b-0 lg:bg-background/85 lg:ps-2 lg:pe-4">
             {/* Orang Tua memakai tab bawah di HP, bukan drawer. */}
             {!isParent && (
               <button

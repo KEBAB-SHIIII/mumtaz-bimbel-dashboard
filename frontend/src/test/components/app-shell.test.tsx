@@ -128,6 +128,36 @@ describe('AppShell: drawer HP/tablet', () => {
 });
 
 describe('AppShell: header', () => {
+  const expectStickyHeader = () => {
+    const header = screen.getByRole('banner');
+    const classes = header.className.split(/\s+/);
+    expect(classes).toContain('sticky');
+    expect(classes).toContain('top-0');
+    expect(classes).toContain('backdrop-blur-md');
+    expect(classes).toContain('border-b');
+    expect(classes).toContain('lg:border-b-0');
+    expect(classes).not.toContain('lg:sticky');
+    expect(classes).not.toContain('lg:top-0');
+  };
+
+  it('tetap sticky di mobile dan tablet (< 1024px) pada dashboard Admin', async () => {
+    await loginAdmin();
+    expectStickyHeader();
+  });
+
+  it('tetap sticky di mobile dan tablet (< 1024px) pada dashboard Tutor', async () => {
+    renderApp('/login/tutor');
+    await loginStaff('farhan', TEST_ONLY_CREDENTIALS.tutorPassword);
+    await screen.findByRole('heading', { name: 'Halo, Farhan!' });
+    expectStickyHeader();
+  });
+
+  it('tetap sticky di mobile dan tablet (< 1024px) pada dashboard Orang Tua', async () => {
+    await loginParentA();
+    await screen.findByRole('heading', { name: 'Beranda', level: 1 });
+    expectStickyHeader();
+  });
+
   it('pencarian menu melompat ke halaman yang dipilih, termasuk submenu', async () => {
     const user = await loginAdmin();
     await user.click(screen.getByRole('button', { name: 'Cari menu' }));
