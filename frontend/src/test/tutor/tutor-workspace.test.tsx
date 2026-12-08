@@ -171,6 +171,15 @@ describe('Tutor: Dashboard (Calm Editorial Workspace)', () => {
     // HTML5 phrasing content: tidak ada <div> atau <p> di dalam <button>.
     expect(firstButton.querySelector('div, p')).toBeNull();
     expectDecorativeIcons(firstButton);
+    // Di mobile, metadata Sesi terbaru memakai 2 baris konsisten (tanggal di atas, durasi di bawah tanpa titik menggantung) dan span melampaui kolom badge.
+    const metaRow = firstButton.querySelector('time')?.closest('.row-start-3');
+    expect(metaRow?.className ?? '').toContain('col-span-2');
+    expect(metaRow?.className ?? '').toContain('flex-col');
+    expect(metaRow?.className ?? '').toContain('sm:flex-row');
+    expect(metaRow?.className ?? '').toContain('pe-6');
+    expect(metaRow?.className ?? '').toContain('sm:pe-0');
+    const durationDot = metaRow?.querySelector('span[aria-hidden="true"].hidden.sm\\:inline');
+    expect(durationDot).toBeInTheDocument();
     await user.click(firstButton);
 
     const panel = await screen.findByRole('complementary', { name: 'Detail sesi' });

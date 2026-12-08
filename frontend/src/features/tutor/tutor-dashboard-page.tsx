@@ -407,11 +407,15 @@ export function TutorDashboardPage() {
                       <span className="col-start-2 col-span-2 row-start-2 line-clamp-1 text-sm text-muted sm:col-span-1 sm:col-start-2 sm:line-clamp-none sm:break-words">
                         {item.subject_name}
                       </span>
-                      <span className="col-start-2 row-start-3 mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-meta text-muted tabular-nums">
-                        <span className="font-medium text-primary">{relativeDate}</span>
-                        <span aria-hidden="true">·</span>
-                        <time dateTime={item.lesson_date}>{formatLessonDate(item.lesson_date)}</time>
-                        <span aria-hidden="true">·</span>
+                      <span className="col-start-2 col-span-2 row-start-3 mt-0.5 flex flex-col gap-0.5 pe-6 text-meta text-muted tabular-nums sm:col-span-1 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-1.5 sm:pe-0">
+                        <span className="inline-flex flex-wrap items-baseline gap-x-1.5">
+                          <span className="font-medium text-primary">{relativeDate}</span>
+                          <span aria-hidden="true">·</span>
+                          <time dateTime={item.lesson_date}>{formatLessonDate(item.lesson_date)}</time>
+                        </span>
+                        <span aria-hidden="true" className="hidden sm:inline">
+                          ·
+                        </span>
                         <span>{formatDuration(item.duration_minutes)}</span>
                       </span>
                       <span className="col-start-3 row-start-1 justify-self-end self-start sm:row-span-3 sm:self-center">
