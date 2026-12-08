@@ -256,6 +256,24 @@ describe('Tutor: Riwayat Mengajar (toolbar <search> & auto-close panel)', () => 
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Buang perubahan revisi?' })).not.toBeInTheDocument());
     await screen.findByRole('complementary', { name: 'Detail sesi' });
   });
+
+  it('menjaga proporsi lebar kolom tabel tetap konsisten antar bulan tanpa menumpuk ke kiri', async () => {
+    mockDesktopViewport(true);
+    useFakeBackend();
+    await openHistory('farhan', '2026-10');
+
+    const table = await screen.findByRole('table');
+    expect(table.className).toContain('table-fixed');
+    const octoberHeaderClasses = within(table).getAllByRole('columnheader').map((th) => th.className);
+    for (const className of octoberHeaderClasses) {
+      expect(className).not.toContain('w-px');
+    }
+
+    await choosePeriod('2026-11');
+    const novemberTable = await screen.findByRole('table');
+    const novemberHeaderClasses = within(novemberTable).getAllByRole('columnheader').map((th) => th.className);
+    expect(novemberHeaderClasses).toEqual(octoberHeaderClasses);
+  });
 });
 
 describe('Tutor: Form Absensi (sectioned form & panduan statis)', () => {

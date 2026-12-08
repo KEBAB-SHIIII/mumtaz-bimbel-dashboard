@@ -22,12 +22,29 @@ import { TutorSessionDialog, useTutorSessionPanel } from './tutor-session-dialog
 
 const PAGE_SIZE = 20;
 
+/**
+ * Proporsi lebar tetap untuk kolom tabel Riwayat Mengajar (dipakai bersama `table-fixed`).
+ * Kolom `Materi` sengaja tidak dikunci persentasenya agar menampung sisa lebar secara merata,
+ * sehingga tata letak kolom identik di setiap bulan terlepas dari panjang teks isi sel.
+ */
+const HISTORY_COLUMN_WIDTHS = {
+  date: 'w-[12%]',
+  student: 'w-[12%]',
+  grade: 'w-[8%]',
+  subject: 'w-[18%]',
+  duration: 'w-[10%]',
+  validity: 'w-[12%]',
+  actions: 'w-30',
+} as const;
+
 /** Sel tabel/kartu mobile untuk mata pelajaran lengkap dengan badge ikon dinamis. */
 function SubjectCell({ name }: { name: string }) {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex min-w-0 items-center gap-2">
       <SubjectBadge name={name} size="sm" />
-      <span className="min-w-0 break-words">{name}</span>
+      <span className="min-w-0 line-clamp-2 break-words" title={name}>
+        {name}
+      </span>
     </div>
   );
 }
@@ -55,6 +72,7 @@ export function TutorHistoryPage() {
     {
       id: 'date',
       header: 'Tanggal les',
+      meta: { headerClassName: HISTORY_COLUMN_WIDTHS.date },
       cell: ({ row }) => (
         <div className="flex flex-wrap items-baseline gap-x-1.5 whitespace-nowrap sm:block">
           <time dateTime={row.original.lesson_date} className="font-medium text-text tabular-nums sm:block">
@@ -65,40 +83,75 @@ export function TutorHistoryPage() {
         </div>
       ),
     },
-    { accessorKey: 'student_name', header: 'Siswa', meta: { cardTitle: true } },
-    { accessorKey: 'grade', header: 'Kelas', cell: ({ row }) => <span className="whitespace-nowrap">{row.original.grade}</span> },
+    {
+      accessorKey: 'student_name',
+      header: 'Siswa',
+      meta: { cardTitle: true, headerClassName: HISTORY_COLUMN_WIDTHS.student },
+      cell: ({ row }) => (
+        <span className="line-clamp-2 break-words" title={row.original.student_name}>
+          {row.original.student_name}
+        </span>
+      ),
+    },
+    {
+      accessorKey: 'grade',
+      header: 'Kelas',
+      meta: { headerClassName: HISTORY_COLUMN_WIDTHS.grade },
+      cell: ({ row }) => <span className="whitespace-nowrap">{row.original.grade}</span>,
+    },
     {
       accessorKey: 'subject_name',
       header: 'Mata pelajaran',
+      meta: { headerClassName: HISTORY_COLUMN_WIDTHS.subject },
       cell: ({ row }) => <SubjectCell name={row.original.subject_name} />,
     },
-    { id: 'duration', header: 'Durasi', cell: ({ row }) => <span className="whitespace-nowrap tabular-nums">{formatDuration(row.original.duration_minutes)}</span> },
-    { id: 'validity', header: 'Validitas data', cell: ({ row }) => <ValidityBadge validity={row.original.validity} /> },
-    { id: 'material', header: 'Materi', meta: { grow: true }, cell: ({ row }) => <p className="line-clamp-2 sm:max-w-xs sm:min-w-48">{row.original.learning_material}</p> },
+    {
+      id: 'duration',
+      header: 'Durasi',
+      meta: { headerClassName: HISTORY_COLUMN_WIDTHS.duration },
+      cell: ({ row }) => <span className="whitespace-nowrap tabular-nums">{formatDuration(row.original.duration_minutes)}</span>,
+    },
+    {
+      id: 'validity',
+      header: 'Validitas data',
+      meta: { headerClassName: HISTORY_COLUMN_WIDTHS.validity },
+      cell: ({ row }) => <ValidityBadge validity={row.original.validity} />,
+    },
+    {
+      id: 'material',
+      header: 'Materi',
+      cell: ({ row }) => (
+        <p className="line-clamp-2 break-words" title={row.original.learning_material}>
+          {row.original.learning_material}
+        </p>
+      ),
+    },
     {
       id: 'actions',
-      meta: { stickyRight: true },
+      meta: { stickyRight: true, headerClassName: HISTORY_COLUMN_WIDTHS.actions, cellClassName: 'text-end' },
       header: () => <span className="sr-only">Aksi</span>,
       cell: ({ row }) => {
         const needsRevision = row.original.status === 'revision_requested';
         const isActive = panel.selected?.id === row.original.id;
         return (
-          <Button
-            variant={isActive || needsRevision ? 'primary' : 'secondary'}
-            size="sm"
-            title={needsRevision ? 'Revisi sesi' : 'Detail sesi'}
-            icon={
-              needsRevision
-                ? <PencilLine aria-hidden="true" strokeWidth={1.85} className="size-4" />
-                : <Eye aria-hidden="true" strokeWidth={1.85} className="size-4" />
-            }
-            aria-label={`${needsRevision ? 'Revisi' : 'Detail'} sesi ${row.original.student_name} ${formatLessonDate(row.original.lesson_date)}`}
-            aria-expanded={isActive}
-            aria-controls={isActive ? panel.panelId : undefined}
-            onClick={(event) => panel.openSession(row.original, event.currentTarget)}
-          >
-            {needsRevision ? 'Revisi' : 'Detail'}
-          </Button>
+          <div className="flex justify-end">
+            <Button
+              variant={isActive || needsRevision ? 'primary' : 'secondary'}
+              size="sm"
+              title={needsRevision ? 'Revisi sesi' : 'Detail sesi'}
+              icon={
+                needsRevision
+                  ? <PencilLine aria-hidden="true" strokeWidth={1.85} className="size-4" />
+                  : <Eye aria-hidden="true" strokeWidth={1.85} className="size-4" />
+              }
+              aria-label={`${needsRevision ? 'Revisi' : 'Detail'} sesi ${row.original.student_name} ${formatLessonDate(row.original.lesson_date)}`}
+              aria-expanded={isActive}
+              aria-controls={isActive ? panel.panelId : undefined}
+              onClick={(event) => panel.openSession(row.original, event.currentTarget)}
+            >
+              {needsRevision ? 'Revisi' : 'Detail'}
+            </Button>
+          </div>
         );
       },
     },
@@ -172,6 +225,7 @@ export function TutorHistoryPage() {
                   data={list.data.items}
                   getRowId={(row) => row.id}
                   isFetching={list.isFetching}
+                  tableClassName="table-fixed min-w-[60rem]"
                   pagination={{
                     page,
                     pageSize: PAGE_SIZE,
