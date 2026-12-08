@@ -1,18 +1,29 @@
 import { useQuery } from '@tanstack/react-query';
 import { BookOpen, CalendarDays, Clock } from 'lucide-react';
-import { attendanceOptionsSchema, isoDateSchema } from '@mumtaz/contracts';
+import {
+  LEARNING_NOTES_MIN,
+  MAX_SUBJECTS_PER_SESSION,
+  SUBJECT_CATEGORY_LABELS,
+  SUBJECT_CATEGORY_OPTIONS,
+  attendanceOptionsSchema,
+  durationBetween,
+  isoDateSchema,
+  todayInBusinessTimeZone,
+  type AttendanceOptions,
+} from '@mumtaz/contracts';
 import { apiClient } from '../../lib/api-client';
 import { useSession } from '../auth/session';
 import type { ReactNode } from 'react';
 import { Controller, useWatch, type UseFormReturn } from 'react-hook-form';
 import {
-  LEARNING_NOTES_MIN,
-  MAX_SUBJECTS_PER_SESSION,
-  durationBetween,
-  todayInBusinessTimeZone,
-  type AttendanceOptions,
-} from '@mumtaz/contracts';
-import { CheckboxGroupField, FormField, Input, SearchSelect, Textarea, describedBy } from '../../components/ui/forms/field';
+  CheckboxGroupField,
+  FormField,
+  Input,
+  SearchSelect,
+  Textarea,
+  describedBy,
+  type CheckboxOptionGroup,
+} from '../../components/ui/forms/field';
 import { cn } from '../../lib/cn';
 import { formatDuration } from '../../lib/format';
 
@@ -88,6 +99,28 @@ export function attendanceValuesOf(session: {
   };
 }
 
+/**
+ * Mengelompokkan daftar mata pelajaran aktif ke section kategori sesuai urutan tetap
+ * (`SUBJECT_CATEGORY_OPTIONS`), mengurutkan abjad di tiap section, dan menyembunyikan section kosong.
+ */
+export function groupSubjectsByCategory(subjects: AttendanceOptions['subjects']): CheckboxOptionGroup[] {
+  const groups: CheckboxOptionGroup[] = [];
+  for (const category of SUBJECT_CATEGORY_OPTIONS) {
+    const options = subjects
+      .filter((subject) => subject.category === category)
+      .sort((a, b) => a.name.localeCompare(b.name, 'id'))
+      .map((subject) => ({ value: subject.id, label: subject.name }));
+    if (options.length > 0) {
+      groups.push({
+        key: category,
+        label: SUBJECT_CATEGORY_LABELS[category],
+        options,
+      });
+    }
+  }
+  return groups;
+}
+
 const HINTS = {
   lesson_date: 'Tanggal sesi berlangsung; tidak boleh di masa depan.',
   subject_ids: `Boleh lebih dari satu (maksimal ${MAX_SUBJECTS_PER_SESSION}); tarif tetap per sesi.`,
@@ -149,6 +182,7 @@ export function AttendanceFields({
   const datedStudent = dated.data?.students.find((s) => s.id === studentId);
   const selected = options.students.find((student) => student.id === studentId);
   const duration = startTime && endTime ? durationBetween(startTime, endTime) : null;
+  const subjectGroups = groupSubjectsByCategory(options.subjects);
   const id = (name: string) => `${idPrefix}-${name}`;
   const control = (name: keyof AttendanceFormValues, hint?: string) => ({
     id: id(name),
@@ -204,7 +238,8 @@ export function AttendanceFields({
             required
             hint={HINTS.subject_ids}
             error={errors.subject_ids?.message}
-            options={options.subjects.map((subject) => ({ value: subject.id, label: subject.name }))}
+            groups={subjectGroups}
+            columns={layout === 'stacked' ? 'compact' : 'default'}
             value={field.value}
             onChange={field.onChange}
             max={MAX_SUBJECTS_PER_SESSION}

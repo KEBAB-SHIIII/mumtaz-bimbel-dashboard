@@ -281,6 +281,26 @@ describe('Tutor: Form Absensi (sectioned form & panduan statis)', () => {
     expect(within(guide).getAllByRole('listitem')).toHaveLength(3);
     expectDecorativeIcons(guide);
   });
+
+  it('mengelompokkan pilihan mata pelajaran per section kategori dan menyembunyikan section kosong', async () => {
+    useFakeBackend();
+    await openAt('/tutor/absensi', 'farhan', tutorPassword);
+
+    await screen.findByRole('heading', { name: 'Form Absensi', level: 1 });
+    const generalSection = await screen.findByRole('group', { name: 'Mata Pelajaran Umum' });
+    const languageSection = screen.getByRole('group', { name: 'Bahasa' });
+
+    expect(within(generalSection).getByRole('checkbox', { name: 'IPA' })).toBeInTheDocument();
+    expect(within(generalSection).getByRole('checkbox', { name: 'Matematika' })).toBeInTheDocument();
+    expect(within(languageSection).getByRole('checkbox', { name: 'Bahasa Indonesia' })).toBeInTheDocument();
+    expect(within(languageSection).getByRole('checkbox', { name: 'Bahasa Inggris' })).toBeInTheDocument();
+
+    // Kategori tanpa mapel aktif pada fixture tidak boleh merender header section kosong.
+    expect(screen.queryByRole('group', { name: 'Agama & Mengaji' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Calistung & Pra-Sekolah' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Seni, Olahraga & Teknologi' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Lainnya' })).not.toBeInTheDocument();
+  });
 });
 
 describe('Tutor: Honor Saya & Profil (Calm Editorial Workspace)', () => {

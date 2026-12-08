@@ -24,13 +24,20 @@ describe('subjectStyle: identitas warna & ikon dinamis mapel', () => {
     expect(subjectStyle('Calistung Dasar').iconKey).toBe('math');
     expect(subjectStyle('Mengaji, Tajwid, dan Hafalan').iconKey).toBe('religion');
     expect(subjectStyle('Tahfidz Quran').iconKey).toBe('religion');
+    expect(subjectStyle("Muroja'ah").iconKey).toBe('religion');
+    expect(subjectStyle("Qur'an Hadis").iconKey).toBe('religion');
+    expect(subjectStyle('Akidah Akhlak').iconKey).toBe('religion');
+    expect(subjectStyle('Sejarah Kebudayaan Islam').iconKey).toBe('religion');
     expect(subjectStyle('Bahasa Jepang').iconKey).toBe('language');
+    expect(subjectStyle('Bahasa Dayak').iconKey).toBe('language');
     expect(subjectStyle('Public Speaking').iconKey).toBe('language');
     expect(subjectStyle('Fisika Dasar').iconKey).toBe('science');
     expect(subjectStyle('Ekonomi').iconKey).toBe('social');
     expect(subjectStyle('Seni Musik').iconKey).toBe('art');
     expect(subjectStyle('Mewarnai').iconKey).toBe('art');
+    expect(subjectStyle('PJOK').iconKey).toBe('sport');
     expect(subjectStyle('Robotika').iconKey).toBe('tech');
+    expect(subjectStyle('TIKOM').iconKey).toBe('tech');
     expect(subjectStyle('Kaligrafi').iconKey).toBe('writing');
   });
 

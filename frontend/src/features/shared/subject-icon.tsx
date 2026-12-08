@@ -1,4 +1,5 @@
 import {
+  Activity,
   BookHeart,
   BookOpen,
   Calculator,
@@ -21,6 +22,7 @@ const SUBJECT_ICON_MAP: Record<SubjectIconKey, LucideIcon> = {
   science: FlaskConical,
   social: Globe,
   art: Palette,
+  sport: Activity,
   tech: Laptop,
   writing: PenLine,
   general: BookOpen,

@@ -14,6 +14,7 @@ export type SubjectIconKey =
   | 'science'
   | 'social'
   | 'art'
+  | 'sport'
   | 'tech'
   | 'writing'
   | 'general';
@@ -59,7 +60,7 @@ const SUBJECT_ICON_RULES: ReadonlyArray<{ key: SubjectIconKey; pattern: RegExp }
   },
   {
     key: 'religion',
-    pattern: /\b(mengaji|ngaji|tajwid|hafalan|tahfidz|tahfiz|iqro|iqra|quran|al-?quran|pai|agama|fiqih|fikih|akidah|aqidah|hadits|hadis|sirah)\b/i,
+    pattern: /\b(mengaji|ngaji|tajwid|hafalan|tahfidz|tahfiz|muroja'?ah|muraja'?ah|iqro|iqra|qur'?an|al-?qur'?an|pai|agama|fiqih|fikih|akidah|aqidah|akhlak|hadits|hadis|sirah|islam)\b/i,
   },
   {
     key: 'science',
@@ -71,15 +72,19 @@ const SUBJECT_ICON_RULES: ReadonlyArray<{ key: SubjectIconKey; pattern: RegExp }
   },
   {
     key: 'language',
-    pattern: /\b(bahasa|inggris|english|arab|arabic|mandarin|jepang|jerman|prancis|vocabulary|grammar|speaking|literasi)\b/i,
+    pattern: /\b(bahasa|inggris|english|arab|arabic|dayak|mandarin|jepang|jerman|prancis|vocabulary|grammar|speaking|literasi)\b/i,
   },
   {
     key: 'art',
     pattern: /\b(mewarnai|menggambar|gambar|seni|lukis|sbk|sbdp|prakarya|kerajinan|musik|tari)\b/i,
   },
   {
+    key: 'sport',
+    pattern: /\b(pjok|olahraga|penjas|penjaskes)\b/i,
+  },
+  {
     key: 'tech',
-    pattern: /\b(komputer|tik|informatika|coding|koding|pemrograman|robotika|robotik|desain)\b/i,
+    pattern: /\b(komputer|tik|tikom|informatika|coding|koding|pemrograman|robotika|robotik|desain)\b/i,
   },
   {
     key: 'writing',
