@@ -148,11 +148,27 @@ describe('Master Data → Siswa & Mapel', () => {
     expect(wildcard.body.total).toBe(0);
   });
 
-  it('nama mapel unik case-insensitive → 409', async () => {
-    const res = await admin.post('/admin/subjects', { name: 'matematika' });
-    expect(res.status).toBe(409);
-    expect(res.body.error.details[0].field).toBe('name');
-    subjectSchema.parse((await admin.post('/admin/subjects', { name: 'Mengaji' }).expect(201)).body);
+  it('nama mapel unik case-insensitive → 409, kategori wajib saat tambah dan bisa diubah', async () => {
+    const missingCategory = await admin.post('/admin/subjects', { name: 'Tajwid' });
+    expect(missingCategory.status).toBe(422);
+    expect(missingCategory.body.error.details).toEqual(
+      expect.arrayContaining([expect.objectContaining({ field: 'category' })]),
+    );
+    expect((await admin.post('/admin/subjects', { name: 'Tajwid', category: 'invalid' })).status).toBe(422);
+
+    const dup = await admin.post('/admin/subjects', { name: 'matematika', category: 'general' });
+    expect(dup.status).toBe(409);
+    expect(dup.body.error.details[0].field).toBe('name');
+
+    const created = subjectSchema.parse(
+      (await admin.post('/admin/subjects', { name: 'Mengaji', category: 'religion' }).expect(201)).body,
+    );
+    expect(created.category).toBe('religion');
+
+    const moved = subjectSchema.parse(
+      (await admin.patch(`/admin/subjects/${created.id}`, { category: 'other' }).expect(200)).body,
+    );
+    expect(moved.category).toBe('other');
   });
 });
 

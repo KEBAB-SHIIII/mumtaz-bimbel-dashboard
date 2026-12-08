@@ -1,4 +1,5 @@
 import { and, asc, count, eq, inArray, like, ne, sql } from 'drizzle-orm';
+import { inferSubjectCategory } from '@mumtaz/contracts';
 import type { Database } from './client.js';
 import {
   anomalyFlags, lessonSessions, lessonSessionSubjects, studentGradeHistory, students, subjects, tutors, users,
@@ -88,7 +89,14 @@ export async function refreshRealData(db: Database, records: Record<string, stri
 
     const now = options.now ?? new Date();
     if (newSubjects.length) {
-      await tx.insert(subjects).values(newSubjects.map((name) => ({ id: subjectIds.get(name) as string, name, is_active: true, created_at: now, updated_at: now })));
+      await tx.insert(subjects).values(newSubjects.map((name) => ({
+        id: subjectIds.get(name) as string,
+        name,
+        category: inferSubjectCategory(name),
+        is_active: true,
+        created_at: now,
+        updated_at: now,
+      })));
     }
     await tx.update(subjects).set({ is_active: true, updated_at: now }).where(and(inArray(subjects.id, [...subjectIds.values()]), eq(subjects.is_active, false)));
 

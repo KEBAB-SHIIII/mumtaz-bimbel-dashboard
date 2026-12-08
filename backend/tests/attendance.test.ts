@@ -44,7 +44,12 @@ describe('POST /tutor/attendance', () => {
   it('opsi Form Absensi = semua murid & mapel aktif (tanpa penugasan), dengan auto-fill kelas/sekolah', async () => {
     const options = attendanceOptionsSchema.parse((await tutorA.get('/tutor/attendance-options').expect(200)).body);
     expect(options.students).toHaveLength(12);
-    expect(options.subjects.map((subject) => subject.name)).toEqual(['Bahasa Indonesia', 'Bahasa Inggris', 'IPA', 'Matematika']);
+    expect(options.subjects.map(({ name, category }) => ({ name, category }))).toEqual([
+      { name: 'Bahasa Indonesia', category: 'language' },
+      { name: 'Bahasa Inggris', category: 'language' },
+      { name: 'IPA', category: 'general' },
+      { name: 'Matematika', category: 'general' },
+    ]);
     expect(options.students.find((student) => student.id === STUDENT_IDS.murid1)).toMatchObject({
       full_name: 'Aisyah',
       grade: '3 SD',
@@ -354,6 +359,12 @@ describe('Admin: Data Absensi, validitas & CRUD', () => {
     const options = adminAttendanceOptionsSchema.parse((await admin.get('/admin/attendance-options').expect(200)).body);
     expect(options.tutors.map((tutor) => tutor.full_name)).toContain('Farhan');
     expect(options.students).toHaveLength(12);
+    expect(options.subjects.map(({ name, category }) => ({ name, category }))).toEqual([
+      { name: 'Bahasa Indonesia', category: 'language' },
+      { name: 'Bahasa Inggris', category: 'language' },
+      { name: 'IPA', category: 'general' },
+      { name: 'Matematika', category: 'general' },
+    ]);
     expect((await tutorA.get('/admin/attendance-options')).status).toBe(403);
   });
 
