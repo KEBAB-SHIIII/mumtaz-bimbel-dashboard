@@ -180,19 +180,100 @@ export type ParentAccessCodeIssued = z.infer<typeof parentAccessCodeIssuedSchema
 
 // --- Subject -------------------------------------------------------------
 
+/** Section/kategori baku mata pelajaran (dropdown Master Data + pengelompokan Form Absensi). */
+export const SUBJECT_CATEGORY_OPTIONS = [
+  'general',
+  'language',
+  'religion',
+  'early_childhood',
+  'arts_skills',
+  'other',
+] as const;
+
+export const subjectCategorySchema = z.enum(SUBJECT_CATEGORY_OPTIONS, {
+  error: 'Pilih kategori mata pelajaran',
+});
+export type SubjectCategory = z.infer<typeof subjectCategorySchema>;
+
+/** Label tampilan Indonesia untuk setiap kategori mata pelajaran sesuai urutan section. */
+export const SUBJECT_CATEGORY_LABELS: Record<SubjectCategory, string> = {
+  general: 'Mata Pelajaran Umum',
+  language: 'Bahasa',
+  religion: 'Agama & Mengaji',
+  early_childhood: 'Calistung & Pra-Sekolah',
+  arts_skills: 'Seni, Olahraga & Teknologi',
+  other: 'Lainnya',
+};
+
+/** Pemetaan eksplisit untuk 25 mata pelajaran nyata agar hasil impor CSV selalu deterministik. */
+const KNOWN_SUBJECT_CATEGORIES: Record<string, SubjectCategory> = {
+  matematika: 'general',
+  ipa: 'general',
+  ipas: 'general',
+  fisika: 'general',
+  kimia: 'general',
+  ips: 'general',
+  pkn: 'general',
+  'bahasa indonesia': 'language',
+  'bahasa inggris': 'language',
+  'bahasa arab': 'language',
+  'bahasa dayak': 'language',
+  'mengaji, tajwid, dan hafalan': 'religion',
+  "muroja'ah": 'religion',
+  'pendidikan agama islam': 'religion',
+  "qur'an hadis": 'religion',
+  'akidah akhlak': 'religion',
+  fiqih: 'religion',
+  'sejarah kebudayaan islam': 'religion',
+  calistung: 'early_childhood',
+  mewarnai: 'early_childhood',
+  'seni budaya': 'arts_skills',
+  'seni musik': 'arts_skills',
+  'seni rupa': 'arts_skills',
+  pjok: 'arts_skills',
+  tikom: 'arts_skills',
+};
+
+/**
+ * Menentukan kategori bawaan mata pelajaran dari namanya (dipakai saat impor CSV atau seed).
+ * Memeriksa daftar 25 mapel baku lebih dulu, lalu aturan kata kunci sederhana, dengan fallback `'other'`.
+ */
+export function inferSubjectCategory(name: string): SubjectCategory {
+  const normalized = name.trim().toLowerCase();
+  const exact = KNOWN_SUBJECT_CATEGORIES[normalized];
+  if (exact) return exact;
+  if (/\b(calistung|mewarnai|pra-?sekolah|paud)\b/i.test(normalized)) return 'early_childhood';
+  if (/\b(mengaji|ngaji|tajwid|hafalan|muroja'?ah|muraja'?ah|agama|islam|qur'?an|hadis|akidah|akhlak|fiqih|fikih|tahfidz|iqro|iqra)\b/i.test(normalized)) {
+    return 'religion';
+  }
+  if (/\b(bahasa|english|mandarin|jepang|jerman|prancis)\b/i.test(normalized)) return 'language';
+  if (/\b(seni|musik|rupa|pjok|olahraga|penjas|tikom|tik|komputer|informatika|coding|robotika)\b/i.test(normalized)) {
+    return 'arts_skills';
+  }
+  if (/\b(matematika|mtk|ipa|ipas|fisika|kimia|biologi|ips|pkn|ppkn|ekonomi|geografi|sejarah|sosiologi)\b/i.test(normalized)) {
+    return 'general';
+  }
+  return 'other';
+}
+
 export const subjectSchema = z.object({
   id: uuidSchema,
   name: z.string(),
+  category: subjectCategorySchema,
   is_active: z.boolean(),
   ...timestamps,
 });
 export type Subject = z.infer<typeof subjectSchema>;
 
-export const createSubjectRequestSchema = z.strictObject({ name: requiredText(NAME_MAX) });
+export const createSubjectRequestSchema = z.strictObject({
+  name: requiredText(NAME_MAX),
+  category: subjectCategorySchema,
+});
 export type CreateSubjectRequest = z.infer<typeof createSubjectRequestSchema>;
 
 export const updateSubjectRequestSchema = z.strictObject({
   name: requiredText(NAME_MAX).optional(),
+  category: subjectCategorySchema.optional(),
   is_active: z.boolean().optional(),
 });
 export type UpdateSubjectRequest = z.infer<typeof updateSubjectRequestSchema>;
@@ -212,7 +293,7 @@ export const attendanceOptionsSchema = z.object({
       school_name: z.string(),
     }),
   ),
-  subjects: z.array(z.object({ id: uuidSchema, name: z.string() })),
+  subjects: z.array(z.object({ id: uuidSchema, name: z.string(), category: subjectCategorySchema })),
 });
 export type AttendanceOptions = z.infer<typeof attendanceOptionsSchema>;
 

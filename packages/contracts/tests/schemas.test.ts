@@ -11,6 +11,12 @@ import {
   REGISTRATION_SOURCE_LABELS,
   REGISTRATION_SOURCE_OPTIONS,
   updateStudentRequestSchema,
+  SUBJECT_CATEGORY_LABELS,
+  SUBJECT_CATEGORY_OPTIONS,
+  attendanceOptionsSchema,
+  createSubjectRequestSchema,
+  inferSubjectCategory,
+  updateSubjectRequestSchema,
   SHEET_EXPORT_HEADERS,
   adminCreateAttendanceRequestSchema,
   changePasswordRequestSchema,
@@ -279,6 +285,71 @@ describe('sumber pendaftaran murid', () => {
     expect(updateStudentRequestSchema.safeParse({ is_active: true }).success).toBe(true);
     expect(REGISTRATION_SOURCE_OPTIONS.map((source) => REGISTRATION_SOURCE_LABELS[source]))
       .toEqual(['WhatsApp', 'Instagram', 'TikTok', 'Teman/Keluarga', 'Lainnya']);
+  });
+});
+
+describe('kategori mata pelajaran', () => {
+  it.each(SUBJECT_CATEGORY_OPTIONS)('menerima %s untuk create dan update mata pelajaran', (category) => {
+    expect(createSubjectRequestSchema.safeParse({ name: 'Mapel Uji', category }).success).toBe(true);
+    expect(updateSubjectRequestSchema.safeParse({ category }).success).toBe(true);
+  });
+
+  it('wajib saat tambah, menolak nilai di luar daftar, opsional saat ubah, dan wajib pada attendance-options', () => {
+    const missing = createSubjectRequestSchema.safeParse({ name: 'Mapel Uji' });
+    expect(missing.success).toBe(false);
+    expect(missing.error?.issues[0]).toMatchObject({ path: ['category'], message: 'Pilih kategori mata pelajaran' });
+    expect(createSubjectRequestSchema.safeParse({ name: 'Mapel Uji', category: 'ekstrakurikuler' }).success).toBe(false);
+    expect(updateSubjectRequestSchema.safeParse({ is_active: false }).success).toBe(true);
+    expect(SUBJECT_CATEGORY_OPTIONS.map((category) => SUBJECT_CATEGORY_LABELS[category])).toEqual([
+      'Mata Pelajaran Umum',
+      'Bahasa',
+      'Agama & Mengaji',
+      'Calistung & Pra-Sekolah',
+      'Seni, Olahraga & Teknologi',
+      'Lainnya',
+    ]);
+    expect(attendanceOptionsSchema.safeParse({
+      students: [],
+      subjects: [{ id: UNKNOWN_ID, name: 'Matematika', category: 'general' }],
+    }).success).toBe(true);
+    expect(attendanceOptionsSchema.safeParse({
+      students: [],
+      subjects: [{ id: UNKNOWN_ID, name: 'Matematika' }],
+    }).success).toBe(false);
+  });
+
+  it('inferSubjectCategory memetakan seluruh 25 mapel nyata ke kategori baku dan fallback ke other', () => {
+    const expected: Record<string, (typeof SUBJECT_CATEGORY_OPTIONS)[number]> = {
+      Matematika: 'general',
+      IPA: 'general',
+      IPAS: 'general',
+      Fisika: 'general',
+      Kimia: 'general',
+      IPS: 'general',
+      PKN: 'general',
+      'Bahasa Indonesia': 'language',
+      'Bahasa Inggris': 'language',
+      'Bahasa Arab': 'language',
+      'Bahasa Dayak': 'language',
+      'Mengaji, Tajwid, dan Hafalan': 'religion',
+      "Muroja'ah": 'religion',
+      'Pendidikan Agama Islam': 'religion',
+      "Qur'an Hadis": 'religion',
+      'Akidah Akhlak': 'religion',
+      Fiqih: 'religion',
+      'Sejarah Kebudayaan Islam': 'religion',
+      Calistung: 'early_childhood',
+      Mewarnai: 'early_childhood',
+      'Seni Budaya': 'arts_skills',
+      'Seni Musik': 'arts_skills',
+      'Seni Rupa': 'arts_skills',
+      PJOK: 'arts_skills',
+      TIKOM: 'arts_skills',
+      Pramuka: 'other',
+    };
+    for (const [name, category] of Object.entries(expected)) {
+      expect(inferSubjectCategory(name), name).toBe(category);
+    }
   });
 });
 
