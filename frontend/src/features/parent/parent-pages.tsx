@@ -21,6 +21,7 @@ import { PeriodSelector } from '../../components/ui/forms/period-selector';
 import { QueryView } from '../../components/ui/feedback/query-view';
 import { LoadingSwitch, SkeletonCardList, SkeletonProfile, SkeletonStatCards } from '../../components/ui/feedback/skeleton';
 import { useIsDesktop } from '../../components/ui/overlay/side-panel';
+import { cn } from '../../lib/cn';
 import { formatDuration, formatLessonDate, formatPeriod, formatRelativeLessonDate } from '../../lib/format';
 import { usePeriodParam } from '../../hooks/use-period-param';
 import { useRealtimeDate } from '../../hooks/use-realtime-date';
@@ -433,32 +434,54 @@ const STAT_TONES = {
   amber: { card: 'bg-pastel-amber', icon: 'text-ink-amber' },
 } as const;
 
+/**
+ * Kartu metrik Ringkasan bulan ini:
+ * - `featured` di HP (`< sm`): span 2 kolom dengan tata letak horizontal ringkas (`[ikon + label]` di kiri, `[angka satuan]` di kanan) agar hierarki utama langsung terbaca.
+ * - Kartu pendukung di HP: 2 kolom sejajar (`Waktu belajar` & `Mata pelajaran`) dengan baseline nilai rata bawah.
+ * - Tablet/Desktop (`>= sm`): ketiga kartu tampil seragam dalam 3 kolom sejajar.
+ */
 function StatTile({
   label,
   value,
   unit,
   tone,
   icon: Icon,
+  featured = false,
 }: {
   label: string;
   value: string;
   unit: string;
   tone: keyof typeof STAT_TONES;
   icon: LucideIcon;
+  featured?: boolean;
 }) {
   const styles = STAT_TONES[tone];
   return (
-    <li className={`flex flex-col gap-2 rounded-2xl p-3 sm:gap-3 sm:p-4 ${styles.card}`}>
-      <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
+    <li
+      className={cn(
+        'flex min-w-0 rounded-2xl',
+        featured
+          ? 'col-span-2 flex-row items-center justify-between gap-3 px-4 py-3.5 sm:col-span-1 sm:flex-col sm:items-stretch sm:justify-between sm:p-4'
+          : 'flex-col justify-between gap-2.5 p-3.5 sm:gap-3 sm:p-4',
+        styles.card,
+      )}
+    >
+      <div className={cn('flex min-w-0 items-center', featured ? 'gap-2.5 sm:gap-2' : 'gap-2')}>
         <span
           aria-hidden="true"
-          className={`grid size-7 shrink-0 place-items-center rounded-lg bg-white/75 ${styles.icon}`}
+          className={cn(
+            'grid shrink-0 place-items-center rounded-lg bg-white/75',
+            featured ? 'size-8 sm:size-7' : 'size-7',
+            styles.icon,
+          )}
         >
           <Icon aria-hidden="true" strokeWidth={1.85} className="size-4" />
         </span>
-        <span className="text-meta font-semibold text-text">{label}</span>
+        <span className={cn('font-semibold text-text', featured ? 'text-sm sm:text-meta' : 'text-meta')}>
+          {label}
+        </span>
       </div>
-      <p className="flex flex-col sm:flex-row sm:items-baseline sm:gap-1.5">
+      <p className={cn('flex items-baseline gap-x-1.5', featured ? 'shrink-0' : 'flex-wrap gap-y-0.5')}>
         <span className="text-2xl font-bold text-text tabular-nums sm:text-3xl">{value}</span>
         <span className="text-meta text-muted">{unit}</span>
       </p>
@@ -529,8 +552,8 @@ function HomeContent({ studentId, period }: { studentId: string; period: string 
                   <p>Sesi yang baru dicatat tutor dan masih menunggu validasi belum ditampilkan di sini.</p>
                 </HelpPopover>
               </div>
-              <ul aria-label="Ringkasan bulan ini" className="grid grid-cols-3 gap-2 sm:gap-4">
-                <StatTile tone="blue" icon={CalendarCheck} label="Sesi belajar" value={String(data.approved_sessions)} unit="sesi" />
+              <ul aria-label="Ringkasan bulan ini" className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4">
+                <StatTile featured tone="blue" icon={CalendarCheck} label="Sesi belajar" value={String(data.approved_sessions)} unit="sesi" />
                 <StatTile tone="teal" icon={Clock} label="Waktu belajar" value={formatHours(data.approved_duration_minutes)} unit="jam" />
                 <StatTile tone="amber" icon={BookOpen} label="Mata pelajaran" value={String(data.subject_sessions.length)} unit="mapel" />
               </ul>

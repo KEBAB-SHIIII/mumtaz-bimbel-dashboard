@@ -37,11 +37,18 @@ function Chips({ count }: { count: number }) {
   );
 }
 
-function Stats({ count, columns = 'lg:grid-cols-4', lastWide = false }: { count: number; columns?: string; lastWide?: boolean }) {
+function Stats({ count, columns = 'lg:grid-cols-4', firstWide = false, lastWide = false }: { count: number; columns?: string; firstWide?: boolean; lastWide?: boolean }) {
   return (
-    <div className={cn('grid grid-cols-2 gap-3 sm:gap-4', columns)}>
+    <div className={cn('grid grid-cols-2 gap-2.5 sm:gap-4', columns)}>
       {Array.from({ length: count }, (_, index) => (
-        <Frame key={index} className={cn('flex flex-col gap-3 p-4 sm:p-5', lastWide && index === count - 1 && 'max-lg:col-span-2')}>
+        <Frame
+          key={index}
+          className={cn(
+            'flex flex-col gap-3 p-3.5 sm:p-5',
+            firstWide && index === 0 && 'max-sm:col-span-2 max-sm:flex-row max-sm:items-center max-sm:justify-between',
+            lastWide && index === count - 1 && 'max-lg:col-span-2',
+          )}
+        >
           <div className="flex items-center gap-2.5">
             <Skeleton className="size-8 rounded-full" />
             <Skeleton className="h-3.5 w-20" />
@@ -195,7 +202,7 @@ export function RouteSkeletonContent({ pathname }: { pathname: string }) {
   if (path === '/tutor/honor') return (<><Description /><Period /><Stats count={3} columns="lg:grid-cols-3" /><Table rows={4} columns={6} /></>);
   if (path === '/tutor/profil' || path === '/orang-tua-murid/profil') return (<><Description /><Frame className="flex w-full max-w-3xl items-center gap-4 p-4 sm:p-5"><Skeleton className="size-18 rounded-full" /><div className="flex flex-1 flex-col gap-2"><Skeleton className="h-4 w-40" /><Skeleton className="h-3 w-28" /></div></Frame><Form fields={3} /></>);
   if (path === '/orang-tua-murid/tagihan') return (<><Description /><ChildCard /><Stats count={2} columns="sm:grid-cols-2" /><Table rows={3} columns={7} /></>);
-  if (path.startsWith('/orang-tua-murid')) return (<><Description /><ChildCard /><Stats count={3} columns="sm:grid-cols-3" /><Timeline /></>);
+  if (path.startsWith('/orang-tua-murid')) return (<><Description /><ChildCard /><Stats count={3} columns="sm:grid-cols-3" firstWide /><Timeline /></>);
   return (<><Description /><Stats count={4} /><Table /></>);
 }
 

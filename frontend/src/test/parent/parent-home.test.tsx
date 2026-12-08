@@ -36,6 +36,37 @@ describe('Beranda Orang Tua', () => {
     expect(await screen.findByRole('heading', { name: 'Catatan Belajar', level: 1 })).toBeInTheDocument();
   });
 
+  it('kartu Ringkasan bulan ini memakai proporsi 1+2 horizontal di HP dan sejajar 3 kolom di tablet/desktop', async () => {
+    useFakeBackend();
+    await loginParentA();
+    await choosePeriod('2026-10');
+
+    const stats = await screen.findByRole('list', { name: 'Ringkasan bulan ini' });
+    const listClasses = stats.className.split(/\s+/);
+    expect(listClasses).toContain('grid-cols-2');
+    expect(listClasses).toContain('sm:grid-cols-3');
+    expect(listClasses).not.toContain('grid-cols-3');
+
+    const [sessionsTile, hoursTile, subjectsTile] = within(stats).getAllByRole('listitem');
+    expect(sessionsTile).toBeDefined();
+    expect(hoursTile).toBeDefined();
+    expect(subjectsTile).toBeDefined();
+
+    const featuredClasses = (sessionsTile as HTMLElement).className.split(/\s+/);
+    expect(featuredClasses).toContain('col-span-2');
+    expect(featuredClasses).toContain('sm:col-span-1');
+    expect(featuredClasses).toContain('flex-row');
+    expect(featuredClasses).toContain('sm:flex-col');
+
+    for (const tile of [hoursTile, subjectsTile] as HTMLElement[]) {
+      const classes = tile.className.split(/\s+/);
+      expect(classes).not.toContain('col-span-2');
+      expect(classes).toContain('min-w-0');
+      expect(classes).toContain('flex-col');
+      expect(classes).toContain('justify-between');
+    }
+  });
+
   it('bulan tanpa sesi: tampil keadaan kosong yang ramah, bukan error', async () => {
     useFakeBackend();
     // Pemilih bulan hanya berisi bulan bersesi; bulan kosong dibuka lewat tautan.
