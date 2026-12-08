@@ -15,6 +15,7 @@ import { Avatar } from '../../components/ui/data-display/avatar';
 import { Pagination } from '../../components/ui/data-display/data-table';
 import { EmptyState, ErrorState } from '../../components/ui/feedback/states';
 import { FilterSelect } from '../../components/ui/forms/filter-select';
+import { HelpPopover } from '../../components/ui/overlay/help-popover';
 import { Card, PageHeader } from '../../components/ui/surfaces/layout-primitives';
 import { PeriodSelector } from '../../components/ui/forms/period-selector';
 import { QueryView } from '../../components/ui/feedback/query-view';
@@ -468,12 +469,14 @@ function StatTile({
 function SectionCard({
   id,
   title,
+  help,
   icon: Icon,
   actions,
   children,
 }: {
   id: string;
   title: string;
+  help?: ReactNode;
   icon?: LucideIcon | undefined;
   actions?: ReactNode;
   children: ReactNode;
@@ -482,10 +485,13 @@ function SectionCard({
     <section aria-labelledby={id} className="h-full rounded-2xl border border-border bg-surface px-4 pt-4 pb-2 sm:px-5 sm:pt-5">
       {/* Tinggi header tetap (h-7) di semua kartu; aksi memakai margin negatif agar area sentuh 44px tidak menambah tinggi. */}
       <div className="flex h-7 items-center justify-between gap-3">
-        <h2 id={id} className="flex min-w-0 items-center gap-2 text-card-title text-text">
-          {Icon && <Icon aria-hidden="true" strokeWidth={1.85} className="size-4 shrink-0 text-muted" />}
-          <span className="truncate">{title}</span>
-        </h2>
+        <div className="flex min-w-0 items-center gap-1.5">
+          <h2 id={id} className="flex min-w-0 items-center gap-2 text-card-title text-text">
+            {Icon && <Icon aria-hidden="true" strokeWidth={1.85} className="size-4 shrink-0 text-muted" />}
+            <span className="truncate">{title}</span>
+          </h2>
+          {help}
+        </div>
         {actions}
       </div>
       {children}
@@ -513,11 +519,22 @@ function HomeContent({ studentId, period }: { studentId: string; period: string 
       {({ summary: data, progress: detail }) => {
         return (
           <>
-            <ul aria-label="Ringkasan bulan ini" className="grid grid-cols-3 gap-2 sm:gap-4">
-              <StatTile tone="blue" icon={CalendarCheck} label="Sesi belajar" value={String(data.approved_sessions)} unit="sesi" />
-              <StatTile tone="teal" icon={Clock} label="Waktu belajar" value={formatHours(data.approved_duration_minutes)} unit="jam" />
-              <StatTile tone="amber" icon={BookOpen} label="Mata pelajaran" value={String(data.subject_sessions.length)} unit="mapel" />
-            </ul>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-meta font-semibold text-muted">Ringkasan bulan ini</p>
+                <HelpPopover label="Ringkasan bulan ini" align="end">
+                  <p>
+                    Angka Sesi belajar, Waktu belajar, dan Mata pelajaran hanya menghitung sesi yang sudah diverifikasi pada bulan terpilih.
+                  </p>
+                  <p>Sesi yang baru dicatat tutor dan masih menunggu validasi belum ditampilkan di sini.</p>
+                </HelpPopover>
+              </div>
+              <ul aria-label="Ringkasan bulan ini" className="grid grid-cols-3 gap-2 sm:gap-4">
+                <StatTile tone="blue" icon={CalendarCheck} label="Sesi belajar" value={String(data.approved_sessions)} unit="sesi" />
+                <StatTile tone="teal" icon={Clock} label="Waktu belajar" value={formatHours(data.approved_duration_minutes)} unit="jam" />
+                <StatTile tone="amber" icon={BookOpen} label="Mata pelajaran" value={String(data.subject_sessions.length)} unit="mapel" />
+              </ul>
+            </div>
 
             {data.approved_sessions === 0 ? (
               <Card>
@@ -538,6 +555,12 @@ function HomeContent({ studentId, period }: { studentId: string; period: string 
                   <SectionCard
                     id="recent-sessions-title"
                     title="Sesi terakhir"
+                    help={
+                      <HelpPopover label="Sesi terakhir">
+                        <p>Menampilkan maksimal 5 sesi terverifikasi terbaru pada bulan terpilih beserta tutor dan durasi belajar.</p>
+                        <p>Pilih Lihat semua catatan untuk membaca catatan lengkap tiap sesi.</p>
+                      </HelpPopover>
+                    }
                     icon={History}
                     actions={<Link to={notesLink} className="-my-2.5 -me-2 inline-flex min-h-11 items-center rounded-md px-2 text-sm font-semibold text-primary hover:text-ink-blue hover:underline focus-visible:outline-2 focus-visible:outline-primary">Lihat semua catatan</Link>}
                   >
@@ -580,7 +603,17 @@ function SubjectsCard({ items }: { items: { name: string; sessions: number }[] }
   const maxSessions = Math.max(1, ...items.map((item) => item.sessions));
   const visible = expanded ? items : items.slice(0, SUBJECTS_COLLAPSED);
   return (
-    <SectionCard id="subjects-title" title="Pelajaran bulan ini" icon={BookMarked}>
+    <SectionCard
+      id="subjects-title"
+      title="Pelajaran bulan ini"
+      help={
+        <HelpPopover label="Pelajaran bulan ini" align="end">
+          <p>Menunjukkan jumlah sesi terverifikasi untuk setiap mata pelajaran pada bulan terpilih.</p>
+          <p>Panjang garis membandingkan porsi antar mata pelajaran; satu sesi bisa mencakup lebih dari satu mapel.</p>
+        </HelpPopover>
+      }
+      icon={BookMarked}
+    >
       <ul className="mt-2 divide-y divide-border">
         {visible.map((item) => {
           const style = subjectStyle(item.name);
@@ -649,7 +682,16 @@ function HistoryList({ studentId, period }: { studentId: string; period: string 
   return (
     <QueryView query={progress} skeleton={<Card><SkeletonCardList count={4} /></Card>}>
       {(data) => (
-        <Card title="Semua sesi" description={formatPeriod(period)}>
+        <Card
+          title="Semua sesi"
+          help={
+            <HelpPopover label="Semua sesi">
+              <p>Setiap kartu menampilkan materi dan catatan asli dari tutor untuk sesi yang sudah diverifikasi.</p>
+              <p>Pilih Lihat ringkasan tutor untuk membaca poin kelebihan, hal yang perlu dilatih, dan fokus berikutnya.</p>
+            </HelpPopover>
+          }
+          description={formatPeriod(period)}
+        >
           {data.sessions.length === 0 ? (
             <EmptyState title="Belum ada sesi terverifikasi" description={`Belum ada sesi yang diverifikasi pada ${formatPeriod(period)}.`} />
           ) : (

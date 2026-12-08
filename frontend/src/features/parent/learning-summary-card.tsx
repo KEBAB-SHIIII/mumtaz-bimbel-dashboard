@@ -4,6 +4,7 @@ import type { LearningSummaryScope, LearningSummaryStatus, LearningSummaryView }
 import { Button } from '../../components/ui/actions/button';
 import { Chip, type ChipColor } from '../../components/ui/data-display/chip';
 import { InlineAlert } from '../../components/ui/feedback/states';
+import { HelpPopover } from '../../components/ui/overlay/help-popover';
 import { DockedSidePanel, SideDrawer, useIsDesktop } from '../../components/ui/overlay/side-panel';
 import { toApiError } from '../../lib/api-error';
 import { formatPeriod, formatTimestamp } from '../../lib/format';
@@ -316,6 +317,14 @@ export function MonthlyLearningSummaryCard({
               <NotebookPen aria-hidden="true" strokeWidth={1.85} className="size-4" />
             </span>
             <h2 id="monthly-summary-title" className="text-card-title text-balance text-text">Ringkasan tutor {month}</h2>
+            <HelpPopover label="Ringkasan tutor bulanan" title={`Ringkasan tutor ${month}`}>
+              <p>
+                Disusun dari catatan tutor pada sesi terverifikasi bulan ini untuk merangkum perkembangan, kelebihan, dan hal yang perlu dilatih.
+              </p>
+              <p>
+                Status perkembangan menunjukkan kondisi umum (Sangat baik, Berkembang baik, atau Perlu pendampingan). Jika ada sesi baru, gunakan tombol Perbarui ringkasan.
+              </p>
+            </HelpPopover>
           </div>
           {summary && approvedSessionCount > 0 && (
             <p className="rounded-md bg-pastel-teal px-2 py-0.5 text-meta font-semibold text-ink-teal">{STATUS_META[summary.overall_status].label}</p>

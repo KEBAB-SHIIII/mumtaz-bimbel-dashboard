@@ -14,6 +14,7 @@ import { useNotification } from '../../components/ui/feedback/notification-provi
 import { InlineAlert } from '../../components/ui/feedback/states';
 import { FormField, describedBy } from '../../components/ui/forms/field';
 import { PasswordInput } from '../../components/ui/forms/password-input';
+import { HelpPopover } from '../../components/ui/overlay/help-popover';
 import { Card, PageHeader } from '../../components/ui/surfaces/layout-primitives';
 import { toApiError } from '../../lib/api-error';
 import { cn } from '../../lib/cn';
@@ -44,7 +45,19 @@ export function ParentProfilePage() {
 /** Kartu identitas orang tua yang adaptif antara mobile/tablet dan kolom samping desktop. */
 function ParentIdentityCard({ user, required }: { user: AuthUser; required: boolean }) {
   return (
-    <Card leading={<SectionIconBadge icon={UserRound} tone="primary" />} title="Data akun" className="min-w-0">
+    <Card
+      leading={<SectionIconBadge icon={UserRound} tone="primary" />}
+      title="Data akun"
+      help={
+        <HelpPopover label="Data akun">
+          <p>
+            Identitas akun dan tautan anak dikelola oleh Admin bimbel. Hubungi Admin jika ada data yang perlu diperbarui.
+          </p>
+          <p>Jika Anda lupa ID Akses pribadi, minta Admin untuk melakukan rotasi ID Akses.</p>
+        </HelpPopover>
+      }
+      className="min-w-0"
+    >
       <div className="flex flex-col gap-4 p-4 sm:p-5 lg:gap-5">
         <div className="flex items-center gap-3.5 text-start lg:flex-col lg:items-center lg:gap-0 lg:text-center">
           <Avatar seed={user.id} name={user.full_name} size={72} decorative className="size-14 lg:size-18" />
@@ -186,6 +199,14 @@ function ParentProfileForm({ user }: { user: AuthUser }) {
     <Card
       leading={<SectionIconBadge icon={ShieldCheck} tone="primary" />}
       title="Ganti ID Akses"
+      help={
+        <HelpPopover label="Ganti ID Akses">
+          <p>
+            Minimal {PARENT_ACCESS_CODE_MIN_LENGTH} karakter dengan gabungan huruf besar, angka, dan simbol selain tanda hubung serta tanpa spasi.
+          </p>
+          <p>Setelah disimpan, sesi di perangkat lain otomatis dikeluarkan demi keamanan akun.</p>
+        </HelpPopover>
+      }
       description="Sesi di perangkat lain akan dikeluarkan setelah ID Akses diganti."
       className="min-w-0"
     >
