@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { KeyRound } from 'lucide-react';
+import { AtSign, KeyRound, Phone, ShieldCheck, UserRound } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import { PASSWORD_MIN_LENGTH, changePasswordRequestSchema, type AuthUser } from '@mumtaz/contracts';
@@ -15,6 +15,7 @@ import { applyServerErrors, validateWith } from '../../lib/form';
 import { queryKeys } from '../../lib/query-keys';
 import { changePassword } from '../auth/api';
 import { useSession } from '../auth/session';
+import { SectionIconBadge } from '../shared/subject-icon';
 
 interface PasswordFormValues {
   current_password: string;
@@ -42,7 +43,7 @@ export function TutorProfilePage() {
  */
 function TutorIdentityCard({ user }: { user: AuthUser }) {
   return (
-    <Card title="Data akun" className="min-w-0">
+    <Card leading={<SectionIconBadge icon={UserRound} tone="primary" />} title="Data akun" className="min-w-0">
       <div className="flex flex-col gap-4 p-4 sm:p-5 lg:gap-5">
         <div className="flex items-center gap-3.5 text-start lg:flex-col lg:items-center lg:gap-0 lg:text-center">
           <Avatar seed={user.id} name={user.full_name} size={72} decorative className="size-14 lg:size-18" />
@@ -56,11 +57,17 @@ function TutorIdentityCard({ user }: { user: AuthUser }) {
 
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-border pt-3.5 lg:grid-cols-1 lg:gap-y-3 lg:pt-4">
           <div className="min-w-0">
-            <dt className="text-meta font-medium text-muted">Username</dt>
+            <dt className="flex items-center gap-1.5 text-meta font-medium text-muted">
+              <AtSign aria-hidden="true" strokeWidth={1.85} className="size-3.5 shrink-0" />
+              <span>Username</span>
+            </dt>
             <dd className="mt-0.5 text-sm break-words text-text">{user.username ?? '—'}</dd>
           </div>
           <div className="min-w-0">
-            <dt className="text-meta font-medium text-muted">Kontak</dt>
+            <dt className="flex items-center gap-1.5 text-meta font-medium text-muted">
+              <Phone aria-hidden="true" strokeWidth={1.85} className="size-3.5 shrink-0" />
+              <span>Kontak</span>
+            </dt>
             <dd className="mt-0.5 text-sm break-words text-text">{user.phone ?? '—'}</dd>
           </div>
         </dl>
@@ -73,6 +80,7 @@ function TutorIdentityCard({ user }: { user: AuthUser }) {
   );
 }
 
+/** Form ganti password tutor sekaligus tata letak adaptif saat ganti password wajib (login pertama). */
 function TutorProfileForm({ user }: { user: AuthUser }) {
   const notify = useNotification();
   const required = Boolean(user.must_change_password);
@@ -131,6 +139,7 @@ function TutorProfileForm({ user }: { user: AuthUser }) {
 
   const passwordCard = (
     <Card
+      leading={<SectionIconBadge icon={ShieldCheck} tone="primary" />}
       title="Ganti password"
       description="Sesi di perangkat lain akan dikeluarkan setelah password diganti."
       className="min-w-0"
@@ -173,7 +182,7 @@ function TutorProfileForm({ user }: { user: AuthUser }) {
           <Button
             type="submit"
             loading={mutation.isPending}
-            icon={<KeyRound aria-hidden className="size-4" />}
+            icon={<KeyRound aria-hidden="true" strokeWidth={1.85} className="size-4" />}
             className="w-full sm:w-auto"
           >
             {required ? 'Simpan dan lanjutkan ke Dashboard' : 'Simpan password'}

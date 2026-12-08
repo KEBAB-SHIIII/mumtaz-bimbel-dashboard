@@ -21,6 +21,15 @@ function mockDesktopViewport(matches: boolean) {
   );
 }
 
+/** Memastikan setiap ikon dekoratif `<svg>` di dalam wadah memiliki `aria-hidden="true"`. */
+function expectDecorativeIcons(container: Element) {
+  const svgs = Array.from(container.querySelectorAll('svg'));
+  expect(svgs.length).toBeGreaterThan(0);
+  for (const svg of svgs) {
+    expect(svg).toHaveAttribute('aria-hidden', 'true');
+  }
+}
+
 async function openHistory(username: string, period: string) {
   renderApp('/login/tutor');
   const user = await loginStaff(username, tutorPassword);
@@ -50,11 +59,14 @@ describe('Tutor: panel samping detail & revisi sesi di desktop', () => {
     expect(trigger).toHaveAttribute('aria-controls', panel.id);
 
     // 4 section editorial terpisah jelas; Materi & Catatan tampil full-width (tidak terjepit di <dl> 2-kolom).
-    expect(within(panel).getByRole('region', { name: 'Ringkasan sesi' })).toBeInTheDocument();
+    const summarySection = within(panel).getByRole('region', { name: 'Ringkasan sesi' });
+    expect(summarySection).toBeInTheDocument();
+    expectDecorativeIcons(summarySection);
     expect(within(panel).getByRole('region', { name: 'Jadwal sesi' })).toBeInTheDocument();
     const learningSection = within(panel).getByRole('region', { name: 'Isi pembelajaran' });
     expect(within(learningSection).getByText('Materi pembelajaran').closest('dl')).toBeNull();
     expect(within(learningSection).getByText('Catatan pembelajaran').closest('dl')).toBeNull();
+    expectDecorativeIcons(learningSection);
     const auditSection = within(panel).getByRole('region', { name: 'Jejak validasi' });
     expect(within(auditSection).getByText('Disubmit')).toBeInTheDocument();
     expect(within(auditSection).getByText('Divalidasi')).toBeInTheDocument();
@@ -114,7 +126,7 @@ describe('Tutor: Dashboard (Calm Editorial Workspace)', () => {
     vi.unstubAllGlobals();
   });
 
-  it('baris Sesi terbaru interaktif, CTA & metrik mobile-friendly, dan markup tombol phrasing valid', async () => {
+  it('baris Sesi terbaru interaktif, CTA & metrik mobile-friendly, ikon dekoratif aria-hidden, dan markup tombol phrasing valid', async () => {
     mockDesktopViewport(true);
     useFakeBackend();
     renderApp('/login/tutor');
@@ -134,14 +146,17 @@ describe('Tutor: Dashboard (Calm Editorial Workspace)', () => {
     const metricLink = screen.getByRole('link', { name: 'Pendapatan bersih' });
     expect(metricLink.className).not.toContain('after:focus-visible:');
     expect(metricLink.closest('div')?.className ?? '').toContain('has-[:focus-visible]:outline-2');
+    expectDecorativeIcons(metricLink.closest('dl') as HTMLElement);
 
     // Baris 3 status sejajar ringkas di mobile tanpa CSS order terbalik (source order DOM utuh).
     const approvedLink = screen.getByRole('link', { name: 'Disetujui' });
-    const statusDl = approvedLink.closest('dl');
-    expect(statusDl?.className ?? '').toContain('grid-cols-3');
+    const statusDl = approvedLink.closest('dl') as HTMLElement;
+    expect(statusDl.className).toContain('grid-cols-3');
     expect(approvedLink.closest('div')?.className ?? '').not.toContain('flex-col-reverse');
+    expectDecorativeIcons(statusDl);
 
     const recentSection = (await screen.findByRole('heading', { name: 'Sesi terbaru' })).closest('section') as HTMLElement;
+    expectDecorativeIcons(recentSection);
     const rows = await within(recentSection).findAllByRole('listitem');
     expect(rows).toHaveLength(5);
 
@@ -150,6 +165,7 @@ describe('Tutor: Dashboard (Calm Editorial Workspace)', () => {
     const firstButton = within(firstRow).getByRole('button');
     // HTML5 phrasing content: tidak ada <div> atau <p> di dalam <button>.
     expect(firstButton.querySelector('div, p')).toBeNull();
+    expectDecorativeIcons(firstButton);
     await user.click(firstButton);
 
     const panel = await screen.findByRole('complementary', { name: 'Detail sesi' });
@@ -250,8 +266,12 @@ describe('Tutor: Form Absensi (sectioned form & panduan statis)', () => {
     await screen.findByRole('heading', { name: 'Form Absensi', level: 1 });
     expect(screen.getByText('Catat sesi les yang sudah berlangsung untuk validasi dan pencatatan honor.')).toBeInTheDocument();
 
-    expect(await screen.findByRole('group', { name: '1. Siswa & jadwal' })).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: '2. Materi & catatan belajar' })).toBeInTheDocument();
+    const firstGroup = await screen.findByRole('group', { name: '1. Siswa & jadwal' });
+    const secondGroup = screen.getByRole('group', { name: '2. Materi & catatan belajar' });
+    expect(firstGroup).toBeInTheDocument();
+    expect(secondGroup).toBeInTheDocument();
+    expectDecorativeIcons(firstGroup);
+    expectDecorativeIcons(secondGroup);
 
     const submitButton = screen.getByRole('button', { name: 'Kirim absensi' });
     expect(submitButton.className).toContain('w-full');
@@ -259,6 +279,7 @@ describe('Tutor: Form Absensi (sectioned form & panduan statis)', () => {
 
     const guide = screen.getByRole('complementary', { name: 'Panduan singkat' });
     expect(within(guide).getAllByRole('listitem')).toHaveLength(3);
+    expectDecorativeIcons(guide);
   });
 });
 
@@ -270,6 +291,7 @@ describe('Tutor: Honor Saya & Profil (Calm Editorial Workspace)', () => {
 
     const netLabel = await screen.findByText('Pendapatan bersih bulan ini');
     expect(netLabel.closest('div')).toHaveTextContent(/Rp\s?70\.000/);
+    expectDecorativeIcons(netLabel.closest('dl') as HTMLElement);
 
     // Setiap <dt> berada langsung di bawah <dl> atau <div> anak langsung <dl>, tidak terpotong truncate, dan teks rasio di luar <dl>.
     const validLabel = screen.getByText('Sesi valid (dihitung)');
@@ -278,8 +300,12 @@ describe('Tutor: Honor Saya & Profil (Calm Editorial Workspace)', () => {
     const rightDl = validSessionsDt?.closest('dl');
     expect(rightDl).toBeTruthy();
     expect(validSessionsDt?.parentElement?.parentElement).toBe(rightDl);
+    expectDecorativeIcons(rightDl as HTMLElement);
     const ratioText = screen.getByText('1 dari 4 sesi dihitung');
     expect(ratioText.closest('dl')).toBeNull();
+
+    const linesSection = (screen.getByRole('heading', { name: 'Rincian honor' })).closest('section') as HTMLElement;
+    expectDecorativeIcons(linesSection);
 
     expect(screen.queryByText(/80\.000|kotor|Potongan/)).not.toBeInTheDocument();
     expect(screen.queryByText(/sudah dibayar|lunas/i)).not.toBeInTheDocument();
@@ -307,7 +333,10 @@ describe('Tutor: Honor Saya & Profil (Calm Editorial Workspace)', () => {
     expect(within(accountCard).getByText('Tutor')).toBeInTheDocument();
     expect(within(accountCard).getByText('Username').closest('dl')?.className ?? '').toContain('grid-cols-2');
     expect(within(accountCard).getByText(/Perubahan data akun dilakukan oleh Admin/)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Ganti password' })).toBeInTheDocument();
+    expectDecorativeIcons(accountCard);
+
+    const passwordCard = screen.getByRole('heading', { name: 'Ganti password' }).closest('section') as HTMLElement;
+    expectDecorativeIcons(passwordCard);
     expect(screen.getByRole('button', { name: 'Simpan password' }).className).toContain('w-full');
   });
 });

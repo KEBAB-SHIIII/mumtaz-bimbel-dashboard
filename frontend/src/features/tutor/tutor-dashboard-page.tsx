@@ -1,5 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, CalendarCheck, ChevronRight, NotebookPen, Wallet } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowRight,
+  CalendarCheck,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  History,
+  NotebookPen,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
 import { Link } from 'react-router';
 import type { TutorDashboardSummary } from '@mumtaz/contracts';
 import { StatusBadge } from '../../components/ui/data-display/status-badge';
@@ -16,6 +27,7 @@ import { cn } from '../../lib/cn';
 import { formatDuration, formatLessonDate, formatPeriod, formatRelativeLessonDate, formatRupiah } from '../../lib/format';
 import { queryKeys } from '../../lib/query-keys';
 import { useCurrentUser } from '../auth/session';
+import { SectionIconBadge, SubjectBadge } from '../shared/subject-icon';
 import { fetchTutorAttendance, fetchTutorDashboard } from './api';
 import { TutorSessionDialog, useTutorSessionPanel } from './tutor-session-dialog';
 
@@ -28,7 +40,7 @@ function FillAttendanceCta() {
       to="/tutor/absensi"
       className="inline-flex min-h-9 w-full shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-3.5 py-2 text-sm font-medium whitespace-nowrap text-primary-foreground shadow-xs transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring sm:w-auto pointer-coarse:min-h-11 motion-reduce:transition-none"
     >
-      <NotebookPen aria-hidden className="size-4" />
+      <NotebookPen aria-hidden="true" strokeWidth={1.85} className="size-4" />
       Isi absensi
     </Link>
   );
@@ -73,7 +85,7 @@ function SessionStatusBar({ counts, total }: { counts: TutorDashboardSummary['st
   ].filter((segment) => segment.value > 0);
 
   return (
-    <div aria-hidden className="mt-2.5 flex h-1.5 w-full overflow-hidden rounded-full bg-surface-muted sm:mt-3.5">
+    <div aria-hidden="true" className="mt-2.5 flex h-1.5 w-full overflow-hidden rounded-full bg-surface-muted sm:mt-3.5">
       {segments.map((segment) => (
         <div
           key={segment.key}
@@ -87,21 +99,22 @@ function SessionStatusBar({ counts, total }: { counts: TutorDashboardSummary['st
 
 /**
  * Item status cepat kompak pada baris kedua hierarki metrik Dashboard Tutor.
- * - Mobile (`< sm`): 3 kolom sejajar dengan urutan alami label → angka (selaras dengan kartu utama
- *   dan menjaga source order DOM tanpa CSS `order` terbalik).
- * - Tablet/Desktop (`≥ sm`): baris horizontal label + angka + panah.
+ * - Mobile (`< sm`): 3 kolom sejajar dengan urutan alami label → angka (menjaga source order DOM).
+ * - Tablet/Desktop (`≥ sm`): baris horizontal ikon semantik + label + angka + panah.
  */
 function StatusMetricTile({
   label,
   value,
   to,
-  dotClass,
+  icon: Icon,
+  iconClass,
   highlighted = false,
 }: {
   label: string;
   value: number;
   to: string;
-  dotClass: string;
+  icon: LucideIcon;
+  iconClass: string;
   highlighted?: boolean;
 }) {
   return (
@@ -114,7 +127,7 @@ function StatusMetricTile({
       )}
     >
       <dt className="flex min-w-0 items-start gap-1.5 text-xs font-medium leading-snug text-muted sm:items-center sm:gap-2 sm:text-sm">
-        <span aria-hidden className={cn('mt-1 size-1.5 shrink-0 rounded-full sm:mt-0 sm:size-2', dotClass)} />
+        <Icon aria-hidden="true" strokeWidth={1.85} className={cn('mt-0.5 size-3.5 shrink-0 sm:mt-0 sm:size-4', iconClass)} />
         <Link
           to={to}
           className="break-words text-text/80 transition-colors group-hover:text-text after:absolute after:inset-0 after:rounded-[inherit] focus-visible:outline-none sm:truncate sm:text-text/85"
@@ -124,12 +137,17 @@ function StatusMetricTile({
       </dt>
       <dd className="flex shrink-0 items-center gap-1.5 text-lg font-semibold text-text tabular-nums">
         <CountUp value={value} />
-        <ChevronRight aria-hidden className="hidden size-4 text-muted/70 transition-transform duration-150 group-hover:translate-x-0.5 sm:block motion-reduce:transition-none" />
+        <ChevronRight aria-hidden="true" className="hidden size-4 text-muted/70 transition-transform duration-150 group-hover:translate-x-0.5 sm:block motion-reduce:transition-none" />
       </dd>
     </div>
   );
 }
 
+/**
+ * Halaman utama Dashboard Tutor:
+ * menampilkan ringkasan estimasi honor bersih, total sesi & distribusi status,
+ * 3 pintasan status cepat, serta 5 sesi terbaru dengan ikon mapel dinamis.
+ */
 export function TutorDashboardPage() {
   const user = useCurrentUser();
   const [period, setPeriod] = usePeriodParam();
@@ -164,7 +182,7 @@ export function TutorDashboardPage() {
               {hasRevisions && (
                 <InlineAlert tone="warning" title={`${data.status_counts.revision_requested} sesi perlu direvisi`}>
                   <Link to={`/tutor/riwayat?period=${period}&status=revision_requested`} className={LINK_CLASS}>
-                    Lihat sesi <ArrowRight aria-hidden className="size-4" />
+                    Lihat sesi <ArrowRight aria-hidden="true" className="size-4" />
                   </Link>
                 </InlineAlert>
               )}
@@ -175,7 +193,7 @@ export function TutorDashboardPage() {
                   <div className="group relative flex flex-col justify-between rounded-xl border border-primary/20 bg-primary-subtle/25 p-4 shadow-xs transition-[border-color,box-shadow] duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus-ring hover:border-primary/35 hover:shadow-sm sm:p-5 motion-reduce:transition-none">
                     <dt className="flex items-center justify-between gap-3 text-sm font-medium text-muted">
                       <span className="flex items-center gap-2">
-                        <Wallet aria-hidden className="size-4 shrink-0 text-primary" />
+                        <SectionIconBadge icon={Wallet} tone="primary" />
                         <Link
                           to={`/tutor/honor?period=${period}`}
                           className="text-text/90 after:absolute after:inset-0 after:rounded-[inherit] focus-visible:outline-none"
@@ -183,7 +201,7 @@ export function TutorDashboardPage() {
                           Pendapatan bersih
                         </Link>
                       </span>
-                      <ChevronRight aria-hidden className="size-4 shrink-0 text-primary/70 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none" />
+                      <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-primary/70 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none" />
                     </dt>
                     <dd className="mt-2 sm:mt-3">
                       <span className="block text-2xl font-semibold tracking-tight text-text tabular-nums sm:text-[1.75rem]">
@@ -199,7 +217,7 @@ export function TutorDashboardPage() {
                   <div className="group relative flex flex-col justify-between rounded-xl border border-border bg-surface p-4 shadow-xs transition-[border-color,box-shadow] duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus-ring hover:border-border-strong hover:shadow-sm sm:p-5 motion-reduce:transition-none">
                     <dt className="flex items-center justify-between gap-3 text-sm font-medium text-muted">
                       <span className="flex items-center gap-2">
-                        <CalendarCheck aria-hidden className="size-4 shrink-0 text-primary" />
+                        <SectionIconBadge icon={CalendarCheck} tone="info" />
                         <Link
                           to={`/tutor/riwayat?period=${period}`}
                           className="text-text/90 after:absolute after:inset-0 after:rounded-[inherit] focus-visible:outline-none"
@@ -207,7 +225,7 @@ export function TutorDashboardPage() {
                           Total sesi
                         </Link>
                       </span>
-                      <ChevronRight aria-hidden className="size-4 shrink-0 text-muted/70 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none" />
+                      <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted/70 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none" />
                     </dt>
                     <dd className="mt-2 sm:mt-3">
                       <span className="block text-2xl font-semibold tracking-tight text-text tabular-nums sm:text-[1.75rem]">
@@ -233,19 +251,22 @@ export function TutorDashboardPage() {
                     label="Disetujui"
                     value={data.status_counts.approved}
                     to={`/tutor/riwayat?period=${period}&status=approved`}
-                    dotClass="bg-success"
+                    icon={CheckCircle2}
+                    iconClass="text-success"
                   />
                   <StatusMetricTile
                     label="Menunggu validasi"
                     value={data.status_counts.pending}
                     to={`/tutor/riwayat?period=${period}&status=pending`}
-                    dotClass="bg-info"
+                    icon={Clock}
+                    iconClass="text-info"
                   />
                   <StatusMetricTile
                     label="Perlu revisi"
                     value={data.status_counts.revision_requested}
                     to={`/tutor/riwayat?period=${period}&status=revision_requested`}
-                    dotClass={hasRevisions ? 'bg-warning' : 'bg-muted/45'}
+                    icon={AlertCircle}
+                    iconClass={hasRevisions ? 'text-warning' : 'text-muted/70'}
                     highlighted={hasRevisions}
                   />
                 </dl>
@@ -256,11 +277,12 @@ export function TutorDashboardPage() {
       </QueryView>
 
       <Card
+        leading={<SectionIconBadge icon={History} tone="neutral" />}
         title="Sesi terbaru"
         description={formatPeriod(period)}
         actions={
           <Link to={`/tutor/riwayat?period=${period}`} className={LINK_CLASS}>
-            Lihat riwayat <ArrowRight aria-hidden className="size-4" />
+            Lihat riwayat <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
         }
       >
@@ -287,30 +309,35 @@ export function TutorDashboardPage() {
                       aria-controls={isActive ? panel.panelId : undefined}
                       onClick={(event) => panel.openSession(item, event.currentTarget)}
                       className={cn(
-                        'group grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 px-4 py-3.5 text-start transition-colors duration-150 focus-visible:-outline-offset-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:gap-x-3 sm:gap-y-0.5 sm:px-5 motion-reduce:transition-none',
+                        'group grid min-h-11 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 px-4 py-3.5 text-start transition-colors duration-150 focus-visible:-outline-offset-2 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:gap-x-3 sm:gap-y-0.5 sm:px-5 motion-reduce:transition-none',
                         isActive ? 'bg-primary-subtle/35' : 'hover:bg-surface-muted/60',
                       )}
                     >
-                      <span className="col-start-1 row-start-1 min-w-0 text-sm font-semibold break-words text-text">
+                      <SubjectBadge
+                        name={item.subject_name}
+                        size="md"
+                        className="col-start-1 row-start-1 row-span-2 self-start sm:row-span-3 sm:self-center"
+                      />
+                      <span className="col-start-2 row-start-1 min-w-0 text-sm font-semibold break-words text-text">
                         {item.student_name}
                       </span>
-                      <span className="col-span-2 row-start-2 line-clamp-1 text-sm text-muted sm:col-span-1 sm:col-start-1 sm:line-clamp-none sm:break-words">
+                      <span className="col-start-2 col-span-2 row-start-2 line-clamp-1 text-sm text-muted sm:col-span-1 sm:col-start-2 sm:line-clamp-none sm:break-words">
                         {item.subject_name}
                       </span>
-                      <span className="col-start-1 row-start-3 mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-meta text-muted tabular-nums">
+                      <span className="col-start-2 row-start-3 mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-meta text-muted tabular-nums">
                         <span className="font-medium text-primary">{relativeDate}</span>
-                        <span aria-hidden>·</span>
+                        <span aria-hidden="true">·</span>
                         <time dateTime={item.lesson_date}>{formatLessonDate(item.lesson_date)}</time>
-                        <span aria-hidden>·</span>
+                        <span aria-hidden="true">·</span>
                         <span>{formatDuration(item.duration_minutes)}</span>
                       </span>
-                      <span className="col-start-2 row-start-1 justify-self-end self-start sm:row-span-3 sm:self-center">
+                      <span className="col-start-3 row-start-1 justify-self-end self-start sm:row-span-3 sm:self-center">
                         <StatusBadge status={item.status} />
                       </span>
                       <ChevronRight
-                        aria-hidden
+                        aria-hidden="true"
                         className={cn(
-                          'col-start-2 row-start-3 size-4 shrink-0 justify-self-end self-center text-muted/65 transition-transform duration-150 group-hover:translate-x-0.5 sm:col-start-3 sm:row-start-1 sm:row-span-3 motion-reduce:transition-none',
+                          'col-start-3 row-start-3 size-4 shrink-0 justify-self-end self-center text-muted/65 transition-transform duration-150 group-hover:translate-x-0.5 sm:col-start-4 sm:row-start-1 sm:row-span-3 motion-reduce:transition-none',
                           isActive && 'text-primary',
                         )}
                       />

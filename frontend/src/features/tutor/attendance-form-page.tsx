@@ -22,6 +22,7 @@ import {
   toEditablePayload,
   type AttendanceFormValues,
 } from '../shared/attendance-fields';
+import { SectionIconBadge } from '../shared/subject-icon';
 import { fetchAttendanceOptions, submitAttendance } from './api';
 
 const CHECKLIST_ITEMS = [
@@ -44,8 +45,8 @@ function AttendanceGuideCard() {
   const titleId = useId();
   return (
     <aside aria-labelledby={titleId} className="rounded-xl border border-border bg-surface p-4 shadow-xs sm:p-5 lg:sticky lg:top-20">
-      <div className="flex items-center gap-2 border-b border-border pb-2.5 sm:pb-3">
-        <BookOpenCheck aria-hidden className="size-4 shrink-0 text-primary" />
+      <div className="flex items-center gap-2.5 border-b border-border pb-2.5 sm:pb-3">
+        <SectionIconBadge icon={BookOpenCheck} tone="primary" />
         <h2 id={titleId} className="text-sm font-semibold text-balance text-text">
           Panduan singkat
         </h2>
@@ -54,7 +55,7 @@ function AttendanceGuideCard() {
         {CHECKLIST_ITEMS.map((item, index) => (
           <li key={item.title} className="flex items-start gap-2.5">
             <span
-              aria-hidden
+              aria-hidden="true"
               className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-primary-subtle text-xs font-semibold text-primary tabular-nums"
             >
               {index + 1}
@@ -185,7 +186,7 @@ export function AttendanceFormPage() {
                 <Button
                   type="submit"
                   loading={mutation.isPending}
-                  icon={<Send aria-hidden className="size-4" />}
+                  icon={<Send aria-hidden="true" strokeWidth={1.85} className="size-4" />}
                   className="w-full sm:w-auto"
                 >
                   Kirim absensi

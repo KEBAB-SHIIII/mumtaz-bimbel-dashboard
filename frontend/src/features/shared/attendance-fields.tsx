@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { BookOpen, CalendarDays, Clock } from 'lucide-react';
 import { attendanceOptionsSchema, isoDateSchema } from '@mumtaz/contracts';
 import { apiClient } from '../../lib/api-client';
 import { useSession } from '../auth/session';
@@ -226,6 +227,7 @@ export function AttendanceFields({
       </div>
 
       <div className={cn('flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md bg-surface-muted px-3 py-2 text-sm', spanFull)} aria-live="polite">
+        <Clock aria-hidden="true" strokeWidth={1.85} className="size-4 shrink-0 text-muted" />
         <span className="text-muted">Durasi les (otomatis):</span>
         <span className="font-medium text-text tabular-nums">
           {duration !== null ? formatDuration(duration) : startTime && endTime ? 'Jam selesai harus setelah jam mulai' : '—'}
@@ -267,7 +269,10 @@ export function AttendanceFields({
       <>
         <fieldset className={cn('min-w-0 space-y-4', spanFull)}>
           <legend className="w-full border-b border-border pb-2 text-sm font-semibold text-text">
-            1. Siswa & jadwal
+            <span className="inline-flex items-center gap-2">
+              <CalendarDays aria-hidden="true" strokeWidth={1.85} className="size-4 shrink-0 text-primary" />
+              <span>1. Siswa &amp; jadwal</span>
+            </span>
           </legend>
           <div className={cn('grid grid-cols-1 gap-x-4 gap-y-4 pt-1', layout === 'grid' && 'md:grid-cols-2')}>
             {sessionDetailsFields}
@@ -276,7 +281,10 @@ export function AttendanceFields({
 
         <fieldset className={cn('min-w-0 space-y-4', spanFull)}>
           <legend className="w-full border-b border-border pb-2 text-sm font-semibold text-text">
-            2. Materi & catatan belajar
+            <span className="inline-flex items-center gap-2">
+              <BookOpen aria-hidden="true" strokeWidth={1.85} className="size-4 shrink-0 text-primary" />
+              <span>2. Materi &amp; catatan belajar</span>
+            </span>
           </legend>
           <div className="flex flex-col gap-4 pt-1">
             {learningRecordFields}

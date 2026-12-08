@@ -16,10 +16,21 @@ import { useRealtimeDate } from '../../hooks/use-realtime-date';
 import { useSearchState } from '../../hooks/use-search-state';
 import { formatDuration, formatLessonDate, formatPeriod, formatRelativeLessonDate, formatShortDate } from '../../lib/format';
 import { queryKeys } from '../../lib/query-keys';
+import { SubjectBadge } from '../shared/subject-icon';
 import { fetchAttendanceOptions, fetchTutorAttendance } from './api';
 import { TutorSessionDialog, useTutorSessionPanel } from './tutor-session-dialog';
 
 const PAGE_SIZE = 20;
+
+/** Sel tabel/kartu mobile untuk mata pelajaran lengkap dengan badge ikon dinamis. */
+function SubjectCell({ name }: { name: string }) {
+  return (
+    <div className="flex items-center gap-2">
+      <SubjectBadge name={name} size="sm" />
+      <span className="min-w-0 break-words">{name}</span>
+    </div>
+  );
+}
 
 /** Riwayat Mengajar — hanya sesi milik tutor login (difilter backend dari session). */
 export function TutorHistoryPage() {
@@ -49,14 +60,18 @@ export function TutorHistoryPage() {
           <time dateTime={row.original.lesson_date} className="font-medium text-text tabular-nums sm:block">
             {formatShortDate(row.original.lesson_date)}
           </time>
-          <span aria-hidden className="text-meta text-muted sm:hidden">·</span>
+          <span aria-hidden="true" className="text-meta text-muted sm:hidden">·</span>
           <span className="text-meta text-muted sm:block">{formatRelativeLessonDate(row.original.lesson_date, now)}</span>
         </div>
       ),
     },
     { accessorKey: 'student_name', header: 'Siswa', meta: { cardTitle: true } },
     { accessorKey: 'grade', header: 'Kelas', cell: ({ row }) => <span className="whitespace-nowrap">{row.original.grade}</span> },
-    { accessorKey: 'subject_name', header: 'Mata pelajaran' },
+    {
+      accessorKey: 'subject_name',
+      header: 'Mata pelajaran',
+      cell: ({ row }) => <SubjectCell name={row.original.subject_name} />,
+    },
     { id: 'duration', header: 'Durasi', cell: ({ row }) => <span className="whitespace-nowrap tabular-nums">{formatDuration(row.original.duration_minutes)}</span> },
     { id: 'validity', header: 'Validitas data', cell: ({ row }) => <ValidityBadge validity={row.original.validity} /> },
     { id: 'material', header: 'Materi', meta: { grow: true }, cell: ({ row }) => <p className="line-clamp-2 sm:max-w-xs sm:min-w-48">{row.original.learning_material}</p> },
@@ -72,7 +87,11 @@ export function TutorHistoryPage() {
             variant={isActive || needsRevision ? 'primary' : 'secondary'}
             size="sm"
             title={needsRevision ? 'Revisi sesi' : 'Detail sesi'}
-            icon={needsRevision ? <PencilLine aria-hidden className="size-4" /> : <Eye aria-hidden className="size-4" />}
+            icon={
+              needsRevision
+                ? <PencilLine aria-hidden="true" strokeWidth={1.85} className="size-4" />
+                : <Eye aria-hidden="true" strokeWidth={1.85} className="size-4" />
+            }
             aria-label={`${needsRevision ? 'Revisi' : 'Detail'} sesi ${row.original.student_name} ${formatLessonDate(row.original.lesson_date)}`}
             aria-expanded={isActive}
             aria-controls={isActive ? panel.panelId : undefined}
@@ -122,7 +141,7 @@ export function TutorHistoryPage() {
                   onClick={() => update({ status: '', student_id: '' })}
                   className="col-span-2 inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-primary/25 bg-primary-subtle/50 px-3 py-1.5 text-sm font-medium text-primary transition-colors duration-150 animate-pop-in hover:bg-primary-subtle sm:col-span-1 sm:min-h-8 sm:rounded-full sm:border-0 sm:bg-transparent sm:px-2.5 pointer-coarse:min-h-11 motion-reduce:animate-none motion-reduce:transition-none"
                 >
-                  <RotateCcw aria-hidden className="size-3.5" />
+                  <RotateCcw aria-hidden="true" strokeWidth={1.85} className="size-3.5" />
                   Reset filter
                 </button>
               )}
@@ -133,7 +152,7 @@ export function TutorHistoryPage() {
             to="/tutor/absensi"
             className="inline-flex min-h-9 w-full shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-3.5 py-2 text-sm font-medium whitespace-nowrap text-primary-foreground shadow-xs transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring sm:w-auto pointer-coarse:min-h-11 motion-reduce:transition-none"
           >
-            <NotebookPen aria-hidden className="size-4" />
+            <NotebookPen aria-hidden="true" strokeWidth={1.85} className="size-4" />
             Isi absensi
           </Link>
         </search>
