@@ -23,7 +23,7 @@ import { queryKeys } from '../../../lib/query-keys';
 import { fetchAdminAttendanceDetail, setAttendanceValidity } from '../api';
 import { ANALYSIS_POLL_MS } from './analysis-polling';
 import { FINDING_LABEL } from './finding-list';
-import { AiText, aiProviderLabel } from '../../shared/ai-reason';
+import { AiText } from '../../shared/ai-reason';
 
 /** Nada latar & batas sangat lembut untuk kartu ringkasan status di atas panel detail. */
 function detailHeroTone(validity: SessionValidity | null | undefined): string {
@@ -145,6 +145,7 @@ function SessionDetails({ detail }: { detail: AdminAttendanceDetail }) {
   );
 }
 
+/** Menampilkan daftar temuan anomali sesi beserta form pengiriman permintaan revisi ke tutor. */
 function FindingsPanel({ detail, onBusy }: { detail: AdminAttendanceDetail; onBusy: (busy: boolean) => void }) {
   const queryClient = useQueryClient();
   const notify = useNotification();
@@ -197,7 +198,6 @@ function FindingsPanel({ detail, onBusy }: { detail: AdminAttendanceDetail; onBu
                       <AiText text={finding.evidence_summary} />
                     </p>
                   )}
-                  <p className="text-meta text-muted">{aiProviderLabel(finding.provider, finding.model)}</p>
                 </li>
               );
             })}
