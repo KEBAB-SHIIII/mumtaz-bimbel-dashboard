@@ -15,6 +15,7 @@ import {
   REGISTRATION_SOURCE_OPTIONS,
   GRADE_TIERS,
   spreadsheetUrl,
+  subjectCategorySchema,
   type AdminAttendanceDetail,
   type AdminAttendanceListItem,
   type AnomalyFinding,
@@ -645,7 +646,7 @@ export function createFakeBackend(options: { now?: () => Date; passwordRequired?
         requireRole('admin');
         return ok({
           students: students.filter((st) => st.is_active).map(({ id, full_name, grade, school_name }) => ({ id, full_name, grade, school_name })).sort((x, y) => x.full_name.localeCompare(y.full_name)),
-          subjects: subjects.filter((su) => su.is_active).map(({ id, name }) => ({ id, name })).sort((x, y) => x.name.localeCompare(y.name)),
+          subjects: subjects.filter((su) => su.is_active).map(({ id, name, category }) => ({ id, name, category })).sort((x, y) => x.name.localeCompare(y.name)),
           tutors: tutors.filter((t) => t.is_active && t.login_active).map(({ id, full_name }) => ({ id, full_name })).sort((x, y) => x.full_name.localeCompare(y.full_name)),
         });
       },
@@ -855,13 +856,52 @@ export function createFakeBackend(options: { now?: () => Date; passwordRequired?
       /^\/admin\/subjects$/,
       (req) => {
         requireRole('admin');
-        const name = String(req.body.name);
+        const name = String(req.body.name ?? '').trim();
+        const parsedCategory = subjectCategorySchema.safeParse(req.body.category);
+        if (!parsedCategory.success) {
+          throw new FakeError(422, 'VALIDATION_FAILED', 'Validasi gagal', [{ field: 'category', message: 'Pilih kategori mata pelajaran' }]);
+        }
         if (subjects.some((s) => s.name.toLowerCase() === name.toLowerCase())) {
           throw new FakeError(409, 'CONFLICT', 'Nama mata pelajaran sudah ada', [{ field: 'name', message: 'Nama mata pelajaran sudah ada' }]);
         }
-        const subject: Subject = { id: nextId('8004'), name, is_active: true, created_at: now().toISOString(), updated_at: now().toISOString() };
+        const subject: Subject = {
+          id: nextId('8004'),
+          name,
+          category: parsedCategory.data,
+          is_active: true,
+          created_at: now().toISOString(),
+          updated_at: now().toISOString(),
+        };
         subjects.push(subject);
         return ok(subject, 201);
+      },
+    ],
+    [
+      'patch',
+      /^\/admin\/subjects\/([^/]+)$/,
+      (req, [id]) => {
+        requireRole('admin');
+        const subject = subjects.find((s) => s.id === id);
+        if (!subject) throw new FakeError(404, 'NOT_FOUND', 'Mata pelajaran tidak ditemukan');
+        if (typeof req.body.name === 'string') {
+          const nextName = req.body.name.trim();
+          if (subjects.some((s) => s.id !== id && s.name.toLowerCase() === nextName.toLowerCase())) {
+            throw new FakeError(409, 'CONFLICT', 'Nama mata pelajaran sudah ada', [{ field: 'name', message: 'Nama mata pelajaran sudah ada' }]);
+          }
+          subject.name = nextName;
+        }
+        if (req.body.category !== undefined) {
+          const parsedCategory = subjectCategorySchema.safeParse(req.body.category);
+          if (!parsedCategory.success) {
+            throw new FakeError(422, 'VALIDATION_FAILED', 'Validasi gagal', [{ field: 'category', message: 'Pilih kategori mata pelajaran' }]);
+          }
+          subject.category = parsedCategory.data;
+        }
+        if (typeof req.body.is_active === 'boolean') {
+          subject.is_active = req.body.is_active;
+        }
+        subject.updated_at = now().toISOString();
+        return ok(subject);
       },
     ],
     [
@@ -900,7 +940,7 @@ export function createFakeBackend(options: { now?: () => Date; passwordRequired?
         requireRole('tutor');
         return ok({
           students: students.filter((st) => st.is_active).map(({ id, full_name, grade, school_name }) => ({ id, full_name, grade, school_name })).sort((x, y) => x.full_name.localeCompare(y.full_name)),
-          subjects: subjects.filter((su) => su.is_active).map(({ id, name }) => ({ id, name })).sort((x, y) => x.name.localeCompare(y.name)),
+          subjects: subjects.filter((su) => su.is_active).map(({ id, name, category }) => ({ id, name, category })).sort((x, y) => x.name.localeCompare(y.name)),
         });
       },
     ],
