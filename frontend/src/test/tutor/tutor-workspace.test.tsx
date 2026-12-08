@@ -420,7 +420,7 @@ describe('Tutor: Honor Saya & Profil (Calm Editorial Workspace)', () => {
     expect(screen.queryByText(/sudah dibayar|lunas/i)).not.toBeInTheDocument();
   });
 
-  it('Profil Tutor menampilkan kartu identitas ringkas mobile + form Ganti password dengan submit full-width di HP', async () => {
+  it('Profil Tutor menampilkan kartu identitas ringkas mobile + status password + checklist 5 syarat dan submit full-width di HP', async () => {
     useFakeBackend();
     await openAt('/tutor/profil', 'farhan', tutorPassword);
     await screen.findByRole('heading', { name: 'Profil', level: 1 });
@@ -429,10 +429,18 @@ describe('Tutor: Honor Saya & Profil (Calm Editorial Workspace)', () => {
     expect(within(accountCard).getByText('Farhan')).toBeInTheDocument();
     expect(within(accountCard).getByText('Tutor')).toBeInTheDocument();
     expect(within(accountCard).getByText('Username').closest('dl')?.className ?? '').toContain('grid-cols-2');
+    expect(within(accountCard).getByText('Status password')).toBeInTheDocument();
+    expect(within(accountCard).getByText('Password pribadi aktif')).toBeInTheDocument();
     expect(within(accountCard).getByText(/Perubahan data akun dilakukan oleh Admin/)).toBeInTheDocument();
+    expect(within(accountCard).getByText(/hubungi Admin untuk reset password/i)).toBeInTheDocument();
     expectDecorativeIcons(accountCard);
 
     const passwordCard = screen.getByRole('heading', { name: 'Ganti password' }).closest('section') as HTMLElement;
+    expect(within(passwordCard).getByText('Minimal 6 karakter (disarankan 6 sampai 8+ karakter)')).toBeInTheDocument();
+    expect(within(passwordCard).getByText('Minimal 1 huruf besar (A-Z)')).toBeInTheDocument();
+    expect(within(passwordCard).getByText('Minimal 1 angka (0-9)')).toBeInTheDocument();
+    expect(within(passwordCard).getByText('Minimal 1 simbol (mis. @, #, !, $, _, .)')).toBeInTheDocument();
+    expect(within(passwordCard).getByText('Tanpa spasi')).toBeInTheDocument();
     expectDecorativeIcons(passwordCard);
     expect(screen.getByRole('button', { name: 'Simpan password' }).className).toContain('w-full');
   });

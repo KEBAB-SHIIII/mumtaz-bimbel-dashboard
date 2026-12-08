@@ -3,6 +3,7 @@ import {
   LEARNING_NOTES_MIN,
   PAGE_SIZE_MAX,
   PARENT_ACCESS_CODE_MIN_LENGTH,
+  PASSWORD_MIN_LENGTH,
   formatCalendarDate,
   formatPeriodLabel,
   formatTimeRange,
@@ -25,6 +26,7 @@ import {
   createParentRequestSchema,
   createTutorRequestSchema,
   evaluateParentAccessCodeRules,
+  evaluatePasswordRules,
   formatSheetDate,
   formatSheetDuration,
   isDateInPeriod,
@@ -105,12 +107,55 @@ describe('auth', () => {
     expect(loginRequestSchema.safeParse({ username: 'a', password: 'x', role: 'admin' }).success).toBe(false);
   });
 
-  it('ganti password: password baru minimal 6 dan berbeda dari lama', () => {
-    expect(changePasswordRequestSchema.safeParse({ current_password: 'lama-123', new_password: 'baru12' }).success).toBe(true);
-    expect(changePasswordRequestSchema.safeParse({ current_password: 'lama-123', new_password: 'short' }).success).toBe(false);
-    const same = changePasswordRequestSchema.safeParse({ current_password: 'sama-12345', new_password: 'sama-12345' });
+  it('ganti password tutor: wajib minimal 6 karakter, huruf besar, angka, simbol (termasuk tanda hubung), tanpa spasi, dan berbeda dari lama', () => {
+    expect(PASSWORD_MIN_LENGTH).toBe(6);
+    expect(evaluatePasswordRules('')).toEqual({
+      minLength: false,
+      hasUppercase: false,
+      hasDigit: false,
+      hasSymbol: false,
+      noWhitespace: false,
+    });
+    expect(evaluatePasswordRules('Farhan-26')).toEqual({
+      minLength: true,
+      hasUppercase: true,
+      hasDigit: true,
+      hasSymbol: true,
+      noWhitespace: true,
+    });
+
+    // Valid: 6+ karakter dengan simbol biasa atau tanda hubung (`-`).
+    expect(changePasswordRequestSchema.safeParse({ current_password: 'lama-123', new_password: 'Baru@1' }).success).toBe(true);
+    expect(changePasswordRequestSchema.safeParse({ current_password: 'lama-123', new_password: 'Farhan-2026' }).success).toBe(true);
+
+    // Terlalu pendek (< 6)
+    const tooShort = changePasswordRequestSchema.safeParse({ current_password: 'lama-123', new_password: 'Ba@12' });
+    expect(tooShort.success).toBe(false);
+    expect(tooShort.error?.issues[0]?.path).toEqual(['new_password']);
+
+    // Tanpa huruf besar
+    expect(changePasswordRequestSchema.safeParse({ current_password: 'lama-123', new_password: 'farhan@26' }).success).toBe(false);
+
+    // Tanpa angka
+    expect(changePasswordRequestSchema.safeParse({ current_password: 'lama-123', new_password: 'Farhan@Ab' }).success).toBe(false);
+
+    // Tanpa simbol
+    expect(changePasswordRequestSchema.safeParse({ current_password: 'lama-123', new_password: 'Farhan2026' }).success).toBe(false);
+
+    // Mengandung spasi
+    expect(changePasswordRequestSchema.safeParse({ current_password: 'lama-123', new_password: 'Farhan @26' }).success).toBe(false);
+
+    // Sama dengan password lama
+    const same = changePasswordRequestSchema.safeParse({ current_password: 'Sama-12345', new_password: 'Sama-12345' });
     expect(same.success).toBe(false);
     expect(same.error?.issues[0]?.path).toEqual(['new_password']);
+
+    // Field tambahan ditolak (strict)
+    expect(changePasswordRequestSchema.safeParse({
+      current_password: 'lama-123',
+      new_password: 'Farhan@26',
+      role: 'admin',
+    }).success).toBe(false);
   });
 
   it('ganti ID Akses orang tua: wajib minimal 6 karakter, huruf besar, angka, simbol (bukan spasi/tanda hubung), dan berbeda dari kode saat ini', () => {

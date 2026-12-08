@@ -135,15 +135,16 @@ describe('Helper Popover Portal Tutor', () => {
     expect(accountBtn).toHaveAttribute('type', 'button');
     await user.click(accountBtn);
     expect(await screen.findByText(/identitas dan kontak tutor dikelola oleh Admin/i)).toBeInTheDocument();
+    expect(screen.getByText(/melakukan reset password/i)).toBeInTheDocument();
     await user.keyboard('{Escape}');
 
     const passwordBtn = screen.getByRole('button', { name: 'Bantuan: Ganti password' });
     expect(passwordBtn).toHaveAttribute('type', 'button');
     await user.click(passwordBtn);
     expect(
-      await screen.findByText(new RegExp(`minimal ${PASSWORD_MIN_LENGTH} karakter dan berbeda dari password lama`)),
+      await screen.findByText(new RegExp(`Minimal ${PASSWORD_MIN_LENGTH} karakter dengan gabungan huruf besar, angka, dan simbol serta tanpa spasi`)),
     ).toBeInTheDocument();
-    expect(screen.getByText(/reset password melalui Admin/i)).toBeInTheDocument();
+    expect(screen.getByText(/sesi di perangkat lain otomatis dikeluarkan/i)).toBeInTheDocument();
     expect(screen.queryByText(/wajib diisi/i)).not.toBeInTheDocument();
   });
 });

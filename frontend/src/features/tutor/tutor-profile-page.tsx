@@ -1,8 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AtSign, KeyRound, Phone, ShieldCheck, UserRound } from 'lucide-react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { useNavigate } from 'react-router';
-import { PASSWORD_MIN_LENGTH, changePasswordRequestSchema, type AuthUser } from '@mumtaz/contracts';
+import {
+  PASSWORD_MIN_LENGTH,
+  changePasswordRequestSchema,
+  evaluatePasswordRules,
+  type AuthUser,
+} from '@mumtaz/contracts';
 import { Button } from '../../components/ui/actions/button';
 import { Avatar } from '../../components/ui/data-display/avatar';
 import { useNotification } from '../../components/ui/feedback/notification-provider';
@@ -16,6 +21,7 @@ import { applyServerErrors, validateWith } from '../../lib/form';
 import { queryKeys } from '../../lib/query-keys';
 import { changePassword } from '../auth/api';
 import { useSession } from '../auth/session';
+import { CredentialRulesList } from '../shared/credential-rules-list';
 import { SectionIconBadge } from '../shared/subject-icon';
 
 interface PasswordFormValues {
@@ -24,25 +30,20 @@ interface PasswordFormValues {
   confirm_password: string;
 }
 
-const NEW_PASSWORD_HINT = `Minimal ${PASSWORD_MIN_LENGTH} karakter dan berbeda dari password lama.`;
+const RULES_ID = 'tutor-profile-new_password-rules';
+const CURRENT_PASSWORD_HINT = 'Masukkan password yang Anda gunakan untuk login.';
 
 /**
- * Profil Tutor: data akun read-only (perubahan lewat Admin) + ganti password
- * (`PATCH /tutor/me/password`). Setelah berhasil, session lain dicabut server.
+ * Profil Tutor: data akun read-only (perubahan lewat Admin) + ganti password pribadi
+ * (`PATCH /tutor/me/password`). Setelah berhasil, sesi perangkat lain dicabut server.
  */
 export function TutorProfilePage() {
   const user = useSession().data;
-  // Guard akan mengarahkan ke login; jangan render form dengan identitas kosong.
   return user ? <TutorProfileForm user={user} /> : null;
 }
 
-/**
- * Kartu identitas tutor:
- * - Mobile/Tablet (`< lg`): header horizontal ringkas (avatar di kiri, nama & role di kanan)
- *   + detail 2 kolom agar form Ganti password langsung terlihat tanpa scroll panjang.
- * - Desktop (`≥ lg`): kolom samping 20rem dengan avatar berpusat vertikal.
- */
-function TutorIdentityCard({ user }: { user: AuthUser }) {
+/** Kartu identitas tutor yang adaptif antara mobile/tablet dan kolom samping desktop. */
+function TutorIdentityCard({ user, required }: { user: AuthUser; required: boolean }) {
   return (
     <Card
       leading={<SectionIconBadge icon={UserRound} tone="primary" />}
@@ -52,6 +53,7 @@ function TutorIdentityCard({ user }: { user: AuthUser }) {
           <p>
             Data identitas dan kontak tutor dikelola oleh Admin. Hubungi Admin jika perlu memperbarui profil akun Anda.
           </p>
+          <p>Jika Anda lupa password pribadi, minta Admin untuk melakukan reset password.</p>
         </HelpPopover>
       }
       className="min-w-0"
@@ -82,17 +84,26 @@ function TutorIdentityCard({ user }: { user: AuthUser }) {
             </dt>
             <dd className="mt-0.5 text-sm break-words text-text">{user.phone ?? '—'}</dd>
           </div>
+          <div className="col-span-2 min-w-0 lg:col-span-1">
+            <dt className="flex items-center gap-1.5 text-meta font-medium text-muted">
+              <KeyRound aria-hidden="true" strokeWidth={1.85} className="size-3.5 shrink-0" />
+              <span>Status password</span>
+            </dt>
+            <dd className="mt-0.5 text-sm font-medium text-text">
+              {required ? 'Menunggu password pribadi' : 'Password pribadi aktif'}
+            </dd>
+          </div>
         </dl>
 
         <p className="border-t border-border pt-3 text-meta leading-relaxed text-pretty text-muted">
-          Perubahan data akun dilakukan oleh Admin.
+          Perubahan data akun dilakukan oleh Admin. Jika lupa password, hubungi Admin untuk reset password.
         </p>
       </div>
     </Card>
   );
 }
 
-/** Form ganti password tutor sekaligus tata letak adaptif saat ganti password wajib (login pertama). */
+/** Form ganti password tutor sekaligus tata letak adaptif saat ganti password wajib (login pertama / reset Admin). */
 function TutorProfileForm({ user }: { user: AuthUser }) {
   const notify = useNotification();
   const required = Boolean(user.must_change_password);
@@ -102,6 +113,7 @@ function TutorProfileForm({ user }: { user: AuthUser }) {
     defaultValues: { current_password: '', new_password: '', confirm_password: '' },
   });
   const { errors } = form.formState;
+  const newPasswordValue = useWatch({ control: form.control, name: 'new_password' }) ?? '';
 
   const mutation = useMutation({
     mutationFn: changePassword,
@@ -130,24 +142,36 @@ function TutorProfileForm({ user }: { user: AuthUser }) {
     if (payload) mutation.mutate(payload);
   });
 
-  const passwordField = (name: keyof PasswordFormValues, autoComplete: string, hint?: string) => (
-    <PasswordInput
-      id={`profile-${name}`}
-      visibilityLabel={
-        name === 'current_password'
-          ? required
-            ? 'password saat ini'
-            : 'password lama'
-          : name === 'new_password'
-            ? 'password baru'
-            : 'konfirmasi password baru'
-      }
-      autoComplete={autoComplete}
-      aria-invalid={Boolean(errors[name])}
-      aria-describedby={describedBy(`profile-${name}`, errors[name]?.message, hint)}
-      {...form.register(name)}
-    />
-  );
+  const passwordField = (
+    name: keyof PasswordFormValues,
+    autoComplete: string,
+    extraDescribedBy?: string,
+    hint?: string,
+  ) => {
+    const id = `profile-${name}`;
+    const baseDescribedBy = describedBy(id, errors[name]?.message, hint);
+    const described = [extraDescribedBy, baseDescribedBy].filter(Boolean).join(' ') || undefined;
+    return (
+      <PasswordInput
+        id={id}
+        visibilityLabel={
+          name === 'current_password'
+            ? required
+              ? 'password saat ini'
+              : 'password lama'
+            : name === 'new_password'
+              ? 'password baru'
+              : 'konfirmasi password baru'
+        }
+        autoComplete={autoComplete}
+        autoCapitalize="none"
+        spellCheck={false}
+        aria-invalid={Boolean(errors[name])}
+        aria-describedby={described}
+        {...form.register(name)}
+      />
+    );
+  };
 
   const passwordCard = (
     <Card
@@ -156,9 +180,9 @@ function TutorProfileForm({ user }: { user: AuthUser }) {
       help={
         <HelpPopover label="Ganti password">
           <p>
-            Password baru minimal {PASSWORD_MIN_LENGTH} karakter dan berbeda dari password lama. Setelah disimpan, sesi di perangkat lain otomatis dikeluarkan.
+            Minimal {PASSWORD_MIN_LENGTH} karakter dengan gabungan huruf besar, angka, dan simbol serta tanpa spasi.
           </p>
-          <p>Jika lupa password saat masuk, hubungi Admin untuk melakukan reset password melalui Admin.</p>
+          <p>Setelah disimpan, sesi di perangkat lain otomatis dikeluarkan demi keamanan akun.</p>
         </HelpPopover>
       }
       description="Sesi di perangkat lain akan dikeluarkan setelah password diganti."
@@ -171,24 +195,24 @@ function TutorProfileForm({ user }: { user: AuthUser }) {
         <FormField
           id="profile-current_password"
           label={required ? 'Password saat ini' : 'Password lama'}
-          hint={required ? 'Masukkan password yang Anda gunakan untuk login.' : undefined}
+          hint={required ? CURRENT_PASSWORD_HINT : undefined}
           required
           error={errors.current_password?.message}
         >
-          {passwordField(
-            'current_password',
-            'current-password',
-            required ? 'Masukkan password yang Anda gunakan untuk login.' : undefined,
-          )}
+          {passwordField('current_password', 'current-password', undefined, required ? CURRENT_PASSWORD_HINT : undefined)}
         </FormField>
         <FormField
           id="profile-new_password"
           label="Password baru"
           required
-          hint={NEW_PASSWORD_HINT}
           error={errors.new_password?.message}
         >
-          {passwordField('new_password', 'new-password', NEW_PASSWORD_HINT)}
+          <CredentialRulesList
+            id={RULES_ID}
+            rules={evaluatePasswordRules(newPasswordValue)}
+            minLength={PASSWORD_MIN_LENGTH}
+          />
+          {passwordField('new_password', 'new-password', RULES_ID)}
         </FormField>
         <FormField
           id="profile-confirm_password"
@@ -214,21 +238,21 @@ function TutorProfileForm({ user }: { user: AuthUser }) {
 
   return (
     <>
-      <PageHeader title="Profil" description="Kelola keamanan akun dan lihat identitas tutor Anda." />
+      <PageHeader title="Profil" description="Kelola password pribadi dan lihat ringkasan akun Anda." />
 
       {required ? (
         <div className="flex flex-col gap-4 sm:gap-5">
           <InlineAlert tone="warning" title="Ganti password untuk melanjutkan">
-            Buat password pribadi terlebih dahulu. Setelah disimpan, Dashboard dan menu lainnya dapat digunakan.
+            Buat password pribadi terlebih dahulu agar lebih mudah diingat dan tetap aman. Setelah disimpan, Dashboard dan menu lainnya dapat digunakan.
           </InlineAlert>
           <div className="grid grid-cols-1 items-start gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
             {passwordCard}
-            <TutorIdentityCard user={user} />
+            <TutorIdentityCard user={user} required={required} />
           </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 items-start gap-4 sm:gap-5 lg:grid-cols-[20rem_minmax(0,1fr)]">
-          <TutorIdentityCard user={user} />
+          <TutorIdentityCard user={user} required={required} />
           {passwordCard}
         </div>
       )}

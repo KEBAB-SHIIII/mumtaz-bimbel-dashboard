@@ -68,8 +68,8 @@ describe('Master Data → Tutor', () => {
     expect(oldLogin.status).toBe(401);
 
     const fresh = await new TestClient(t.app).login('lupa.password', reset.temporary_password);
-    await fresh.patch('/tutor/me/password', { current_password: reset.temporary_password, new_password: 'password-baru-pilihan-tutor' }).expect(200);
-    await new TestClient(t.app).login('lupa.password', 'password-baru-pilihan-tutor');
+    await fresh.patch('/tutor/me/password', { current_password: reset.temporary_password, new_password: 'Password-baru-2026' }).expect(200);
+    await new TestClient(t.app).login('lupa.password', 'Password-baru-2026');
   });
 
   it('reset password hanya untuk Admin; tutor tidak ada → 404', async () => {

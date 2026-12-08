@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check, Circle, KeyRound, ShieldCheck, UserRound } from 'lucide-react';
+import { KeyRound, ShieldCheck, UserRound } from 'lucide-react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import {
@@ -17,11 +17,11 @@ import { PasswordInput } from '../../components/ui/forms/password-input';
 import { HelpPopover } from '../../components/ui/overlay/help-popover';
 import { Card, PageHeader } from '../../components/ui/surfaces/layout-primitives';
 import { toApiError } from '../../lib/api-error';
-import { cn } from '../../lib/cn';
 import { applyServerErrors, validateWith } from '../../lib/form';
 import { queryKeys } from '../../lib/query-keys';
 import { changeParentAccessCode } from '../auth/api';
 import { useSession } from '../auth/session';
+import { CredentialRulesList } from '../shared/credential-rules-list';
 import { SectionIconBadge } from '../shared/subject-icon';
 
 interface AccessCodeFormValues {
@@ -86,42 +86,6 @@ function ParentIdentityCard({ user, required }: { user: AuthUser; required: bool
         </p>
       </div>
     </Card>
-  );
-}
-
-/**
- * Daftar syarat ID Akses baru yang diletakkan di atas input (agar tidak tertutup keyboard HP)
- * dan tetap menjaga tinggi stabil tanpa menyusut saat blur.
- */
-function AccessCodeRulesList({ value }: { value: string }) {
-  const rules = evaluateParentAccessCodeRules(value);
-  const items = [
-    { key: 'len', met: rules.minLength, label: `Minimal ${PARENT_ACCESS_CODE_MIN_LENGTH} karakter (disarankan 6 sampai 8+ karakter)` },
-    { key: 'upper', met: rules.hasUppercase, label: 'Minimal 1 huruf besar (A-Z)' },
-    { key: 'digit', met: rules.hasDigit, label: 'Minimal 1 angka (0-9)' },
-    { key: 'symbol', met: rules.hasSymbol, label: 'Minimal 1 simbol (mis. @, #, !, $, _, .)' },
-    { key: 'space', met: rules.noWhitespace, label: 'Tanpa spasi' },
-  ];
-
-  return (
-    <ul id={RULES_ID} className="flex flex-col gap-1 rounded-lg border border-border/80 bg-surface-muted/50 px-3 py-2.5 text-meta">
-      {items.map((item) => (
-        <li
-          key={item.key}
-          className={cn(
-            'flex items-center gap-2 transition-colors duration-150 motion-reduce:transition-none',
-            item.met ? 'font-medium text-success-strong' : 'text-muted',
-          )}
-        >
-          {item.met ? (
-            <Check aria-hidden="true" strokeWidth={2.25} className="size-3.5 shrink-0" />
-          ) : (
-            <Circle aria-hidden="true" strokeWidth={1.85} className="size-3.5 shrink-0 opacity-70" />
-          )}
-          <span>{item.label}</span>
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -229,7 +193,11 @@ function ParentProfileForm({ user }: { user: AuthUser }) {
           required
           error={errors.new_access_code?.message}
         >
-          <AccessCodeRulesList value={newCodeValue} />
+          <CredentialRulesList
+            id={RULES_ID}
+            rules={evaluateParentAccessCodeRules(newCodeValue)}
+            minLength={PARENT_ACCESS_CODE_MIN_LENGTH}
+          />
           {codeField('new_access_code', 'new-password', RULES_ID)}
         </FormField>
         <FormField

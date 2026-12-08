@@ -254,12 +254,20 @@ describe('rate limit autentikasi', () => {
 });
 
 describe('PATCH /tutor/me/password (tab Profil)', () => {
-  it('password lama salah atau sama dengan lama → 422', async () => {
+  it('password lama salah, format baru lemah, atau sama dengan lama → 422', async () => {
     const tutor = await as.tutorB(t.app);
-    const wrong = await tutor.patch('/tutor/me/password', { current_password: 'salah', new_password: 'password-baru-123' });
+    const wrong = await tutor.patch('/tutor/me/password', { current_password: 'salah', new_password: 'Password-baru-123' });
     expect(wrong.status).toBe(422);
     expect(wrong.body.error.details[0].field).toBe('current_password');
     await tutor.get('/auth/me').expect(200);
+
+    const weak = await tutor.patch('/tutor/me/password', {
+      current_password: TEST_ONLY_CREDENTIALS.tutorPassword,
+      new_password: 'tanpasimbol1',
+    });
+    expect(weak.status).toBe(422);
+    expect(weak.body.error.details[0].field).toBe('new_password');
+
     const same = await tutor.patch('/tutor/me/password', {
       current_password: TEST_ONLY_CREDENTIALS.tutorPassword,
       new_password: TEST_ONLY_CREDENTIALS.tutorPassword,
@@ -275,7 +283,7 @@ describe('PATCH /tutor/me/password (tab Profil)', () => {
 
       const res = await device1.patch('/tutor/me/password', {
         current_password: TEST_ONLY_CREDENTIALS.tutorPassword,
-        new_password: 'password-baru-yang-panjang',
+        new_password: 'Password-baru-2026',
       });
       expect(res.status).toBe(200);
       expect(res.body.csrf_token).not.toBe(device1.csrf);
@@ -284,7 +292,7 @@ describe('PATCH /tutor/me/password (tab Profil)', () => {
       await device1.get('/auth/me').expect(200);
       await device2.get('/auth/me').expect(401);
 
-      await new TestClient(isolated.app).login('farhan', 'password-baru-yang-panjang');
+      await new TestClient(isolated.app).login('farhan', 'Password-baru-2026');
       const old = await (await new TestClient(isolated.app).init()).post('/auth/login/tutor', {
         username: 'farhan',
         password: TEST_ONLY_CREDENTIALS.tutorPassword,
@@ -297,7 +305,7 @@ describe('PATCH /tutor/me/password (tab Profil)', () => {
 
   it('hanya untuk role tutor', async () => {
     const admin = await as.admin(t.app);
-    const res = await admin.patch('/tutor/me/password', { current_password: 'a', new_password: 'b'.repeat(10) });
+    const res = await admin.patch('/tutor/me/password', { current_password: 'a', new_password: 'Admin-baru-2026' });
     expect(res.status).toBe(403);
   });
 });
@@ -317,14 +325,14 @@ describe('Kewajiban password pribadi', () => {
         expect(errorCode(denied.body)).toBe('PASSWORD_CHANGE_REQUIRED');
       }
       await client.post('/tutor/attendance', {}).expect(403);
-      await client.patch('/tutor/me/password', { current_password: 'wrong', new_password: 'personal-password-123' }).expect(422);
+      await client.patch('/tutor/me/password', { current_password: 'wrong', new_password: 'Personal-password-123' }).expect(422);
       expect((await client.get('/auth/me')).body.user.must_change_password).toBe(true);
-      const changed = await client.patch('/tutor/me/password', { current_password: temporary_password, new_password: 'personal-password-123' }).expect(200);
+      const changed = await client.patch('/tutor/me/password', { current_password: temporary_password, new_password: 'Personal-password-123' }).expect(200);
       client.csrf = changed.body.csrf_token;
       expect((await client.get('/auth/me')).body.user.must_change_password).toBe(false);
       await client.get('/tutor/periods').expect(200);
       await client.post('/auth/logout').expect(204);
-      await client.login('tutor.baru', 'personal-password-123');
+      await client.login('tutor.baru', 'Personal-password-123');
       expect((await client.get('/auth/me')).body.user.must_change_password).toBe(false);
       const reset = await admin.post('/admin/tutors/' + tutor.id + '/reset-password').expect(200);
       await client.get('/auth/me').expect(401);
