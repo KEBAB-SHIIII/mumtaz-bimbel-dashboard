@@ -171,9 +171,17 @@ describe('Tutor: Dashboard (Calm Editorial Workspace)', () => {
     // HTML5 phrasing content: tidak ada <div> atau <p> di dalam <button>.
     expect(firstButton.querySelector('div, p')).toBeNull();
     expectDecorativeIcons(firstButton);
-    // Di mobile, metadata Sesi terbaru memakai 2 baris konsisten (tanggal di atas, durasi di bawah tanpa titik menggantung) dan span melampaui kolom badge.
+    // Di mobile, metadata Sesi terbaru memakai 2 baris konsisten (tanggal di atas, durasi di bawah tanpa titik menggantung).
+    // Gunakan col-end-* / row-end-* (bukan shorthand col-span-* / row-span-*) agar col-start-2 dan row-start-1 tidak tertimpa di sm:.
+    const subjectBadge = firstButton.querySelector('.col-start-1');
+    expect(subjectBadge?.className ?? '').toContain('row-start-1');
+    expect(subjectBadge?.className ?? '').toContain('sm:row-end-4');
+    expect(subjectBadge?.className ?? '').not.toContain('sm:row-span-3');
     const metaRow = firstButton.querySelector('time')?.closest('.row-start-3');
-    expect(metaRow?.className ?? '').toContain('col-span-2');
+    expect(metaRow?.className ?? '').toContain('col-start-2');
+    expect(metaRow?.className ?? '').toContain('col-end-4');
+    expect(metaRow?.className ?? '').toContain('sm:col-end-3');
+    expect(metaRow?.className ?? '').not.toContain('sm:col-span-1');
     expect(metaRow?.className ?? '').toContain('flex-col');
     expect(metaRow?.className ?? '').toContain('sm:flex-row');
     expect(metaRow?.className ?? '').toContain('pe-6');

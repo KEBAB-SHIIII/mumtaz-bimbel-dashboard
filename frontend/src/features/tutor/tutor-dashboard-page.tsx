@@ -399,15 +399,15 @@ export function TutorDashboardPage() {
                       <SubjectBadge
                         name={item.subject_name}
                         size="md"
-                        className="col-start-1 row-start-1 row-span-2 self-start sm:row-span-3 sm:self-center"
+                        className="col-start-1 row-start-1 row-end-3 self-start sm:row-end-4 sm:self-center"
                       />
                       <span className="col-start-2 row-start-1 min-w-0 text-sm font-semibold break-words text-text">
                         {item.student_name}
                       </span>
-                      <span className="col-start-2 col-span-2 row-start-2 line-clamp-1 text-sm text-muted sm:col-span-1 sm:col-start-2 sm:line-clamp-none sm:break-words">
+                      <span className="col-start-2 col-end-4 row-start-2 line-clamp-1 text-sm text-muted sm:col-end-3 sm:line-clamp-none sm:break-words">
                         {item.subject_name}
                       </span>
-                      <span className="col-start-2 col-span-2 row-start-3 mt-0.5 flex flex-col gap-0.5 pe-6 text-meta text-muted tabular-nums sm:col-span-1 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-1.5 sm:pe-0">
+                      <span className="col-start-2 col-end-4 row-start-3 mt-0.5 flex flex-col gap-0.5 pe-6 text-meta text-muted tabular-nums sm:col-end-3 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-1.5 sm:pe-0">
                         <span className="inline-flex flex-wrap items-baseline gap-x-1.5">
                           <span className="font-medium text-primary">{relativeDate}</span>
                           <span aria-hidden="true">·</span>
@@ -418,13 +418,13 @@ export function TutorDashboardPage() {
                         </span>
                         <span>{formatDuration(item.duration_minutes)}</span>
                       </span>
-                      <span className="col-start-3 row-start-1 justify-self-end self-start sm:row-span-3 sm:self-center">
+                      <span className="col-start-3 row-start-1 justify-self-end self-start sm:row-end-4 sm:self-center">
                         <StatusBadge status={item.status} />
                       </span>
                       <ChevronRight
                         aria-hidden="true"
                         className={cn(
-                          'col-start-3 row-start-3 size-4 shrink-0 justify-self-end self-center text-muted/65 transition-transform duration-150 group-hover:translate-x-0.5 sm:col-start-4 sm:row-span-3 motion-reduce:transition-none',
+                          'col-start-3 row-start-3 size-4 shrink-0 justify-self-end self-center text-muted/65 transition-transform duration-150 group-hover:translate-x-0.5 sm:col-start-4 sm:row-start-1 sm:row-end-4 motion-reduce:transition-none',
                           isActive && 'text-primary',
                         )}
                       />
