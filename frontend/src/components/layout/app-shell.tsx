@@ -142,7 +142,7 @@ export function AppShell() {
             id="main"
             tabIndex={-1}
             className={cn(
-              'flex min-w-0 flex-1 flex-col px-4 focus:outline-none sm:px-6 lg:ps-2 lg:pe-4 lg:pb-8',
+              'flex min-w-0 flex-1 flex-col px-4 pt-4 focus:outline-none sm:px-6 sm:pt-5 lg:ps-2 lg:pe-4 lg:pt-0 lg:pb-8',
               isParent ? 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]' : 'pb-8',
             )}
           >

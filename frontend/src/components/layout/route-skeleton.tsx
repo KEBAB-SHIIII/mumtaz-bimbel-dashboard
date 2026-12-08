@@ -256,7 +256,7 @@ export function AppShellSkeleton({ role, pathname }: { role?: Role; pathname: st
           <Skeleton className="size-10 rounded-md md:h-9 md:w-60" />
           <Skeleton className="size-8 rounded-full" />
         </div>
-        <div className="flex flex-1 flex-col px-4 pb-8 sm:px-6 lg:ps-2 lg:pe-4">
+        <div className="flex flex-1 flex-col px-4 pt-4 pb-8 sm:px-6 sm:pt-5 lg:ps-2 lg:pe-4 lg:pt-0">
           <div className="mx-auto lg:ms-0 flex w-full max-w-[90rem] flex-1 flex-col gap-4 lg:rounded-xl lg:border lg:border-border lg:bg-surface lg:p-6 lg:shadow-sm">
             <RouteSkeletonContent pathname={pathname} />
           </div>
