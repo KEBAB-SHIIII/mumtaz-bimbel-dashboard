@@ -33,6 +33,30 @@ import { TutorSessionDialog, useTutorSessionPanel } from './tutor-session-dialog
 
 const LINK_CLASS = 'inline-flex items-center gap-1 rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11';
 
+type StatusMetricTone = 'success' | 'info' | 'warning';
+
+/**
+ * Pasangan warna semantik design system (`tokens.css`) untuk kartu status cepat saat nilainya > 0.
+ * Saat nilai 0, kartu kembali netral agar aksen warna hanya muncul pada status yang memiliki sesi.
+ */
+const STATUS_TILE_TONES: Record<StatusMetricTone, { activeCard: string; activeIcon: string; activeValue: string }> = {
+  success: {
+    activeCard: 'border-success/40 bg-success-subtle/60 hover:border-success/60',
+    activeIcon: 'text-success',
+    activeValue: 'text-success-strong',
+  },
+  info: {
+    activeCard: 'border-info/40 bg-info-subtle/60 hover:border-info/60',
+    activeIcon: 'text-info',
+    activeValue: 'text-info-strong',
+  },
+  warning: {
+    activeCard: 'border-warning/40 bg-warning-subtle/60 hover:border-warning/60',
+    activeIcon: 'text-warning',
+    activeValue: 'text-warning-strong',
+  },
+};
+
 /** Aksi utama tutor: penuh lebar di HP agar simetris, sejajar dengan pemilih periode di layar lebih besar. */
 function FillAttendanceCta() {
   return (
@@ -99,6 +123,8 @@ function SessionStatusBar({ counts, total }: { counts: TutorDashboardSummary['st
 
 /**
  * Item status cepat kompak pada baris kedua hierarki metrik Dashboard Tutor.
+ * - Saat `value > 0`: memakai latar, border, ikon, dan angka berwarna sesuai `tone` design system.
+ * - Saat `value === 0`: tampil netral (putih + border netral) agar tidak memunculkan warna kosong.
  * - Mobile (`< sm`): 3 kolom sejajar dengan urutan alami label → angka (menjaga source order DOM).
  * - Tablet/Desktop (`≥ sm`): baris horizontal ikon semantik + label + angka + panah.
  */
@@ -107,27 +133,32 @@ function StatusMetricTile({
   value,
   to,
   icon: Icon,
-  iconClass,
-  highlighted = false,
+  tone,
 }: {
   label: string;
   value: number;
   to: string;
   icon: LucideIcon;
-  iconClass: string;
-  highlighted?: boolean;
+  tone: StatusMetricTone;
 }) {
+  const isActive = value > 0;
+  const toneStyle = STATUS_TILE_TONES[tone];
+
   return (
     <div
       className={cn(
         'group relative flex min-h-11 flex-col justify-between gap-1.5 rounded-lg border px-3 py-2.5 shadow-xs transition-[border-color,background-color] duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus-ring sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3 motion-reduce:transition-none',
-        highlighted
-          ? 'border-warning/40 bg-warning-subtle/50 hover:border-warning/60'
+        isActive
+          ? toneStyle.activeCard
           : 'border-border bg-surface hover:border-border-strong hover:bg-surface-muted/40',
       )}
     >
       <dt className="flex min-w-0 items-start gap-1.5 text-xs font-medium leading-snug text-muted sm:items-center sm:gap-2 sm:text-sm">
-        <Icon aria-hidden="true" strokeWidth={1.85} className={cn('mt-0.5 size-3.5 shrink-0 sm:mt-0 sm:size-4', iconClass)} />
+        <Icon
+          aria-hidden="true"
+          strokeWidth={1.85}
+          className={cn('mt-0.5 size-3.5 shrink-0 sm:mt-0 sm:size-4', isActive ? toneStyle.activeIcon : 'text-muted/70')}
+        />
         <Link
           to={to}
           className="break-words text-text/80 transition-colors group-hover:text-text after:absolute after:inset-0 after:rounded-[inherit] focus-visible:outline-none sm:truncate sm:text-text/85"
@@ -135,7 +166,7 @@ function StatusMetricTile({
           {label}
         </Link>
       </dt>
-      <dd className="flex shrink-0 items-center gap-1.5 text-lg font-semibold text-text tabular-nums">
+      <dd className={cn('flex shrink-0 items-center gap-1.5 text-lg font-semibold tabular-nums', isActive ? toneStyle.activeValue : 'text-text')}>
         <CountUp value={value} />
         <ChevronRight aria-hidden="true" className="hidden size-4 text-muted/70 transition-transform duration-150 group-hover:translate-x-0.5 sm:block motion-reduce:transition-none" />
       </dd>
@@ -252,22 +283,21 @@ export function TutorDashboardPage() {
                     value={data.status_counts.approved}
                     to={`/tutor/riwayat?period=${period}&status=approved`}
                     icon={CheckCircle2}
-                    iconClass="text-success"
+                    tone="success"
                   />
                   <StatusMetricTile
                     label="Menunggu validasi"
                     value={data.status_counts.pending}
                     to={`/tutor/riwayat?period=${period}&status=pending`}
                     icon={Clock}
-                    iconClass="text-info"
+                    tone="info"
                   />
                   <StatusMetricTile
                     label="Perlu revisi"
                     value={data.status_counts.revision_requested}
                     to={`/tutor/riwayat?period=${period}&status=revision_requested`}
                     icon={AlertCircle}
-                    iconClass={hasRevisions ? 'text-warning' : 'text-muted/70'}
-                    highlighted={hasRevisions}
+                    tone="warning"
                   />
                 </dl>
               </div>
@@ -337,7 +367,7 @@ export function TutorDashboardPage() {
                       <ChevronRight
                         aria-hidden="true"
                         className={cn(
-                          'col-start-3 row-start-3 size-4 shrink-0 justify-self-end self-center text-muted/65 transition-transform duration-150 group-hover:translate-x-0.5 sm:col-start-4 sm:row-start-1 sm:row-span-3 motion-reduce:transition-none',
+                          'col-start-3 row-start-3 size-4 shrink-0 justify-self-end self-center text-muted/65 transition-transform duration-150 group-hover:translate-x-0.5 sm:col-start-4 sm:row-span-3 motion-reduce:transition-none',
                           isActive && 'text-primary',
                         )}
                       />

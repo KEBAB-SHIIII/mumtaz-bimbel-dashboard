@@ -175,7 +175,24 @@ describe('Tutor: Dashboard (Calm Editorial Workspace)', () => {
     expect(await within(panel).findByText('2 / 5')).toBeInTheDocument();
   });
 
-  it('periode kosong (0 sesi): tidak merender NaN dan Perlu revisi tetap netral', async () => {
+  it('memberi warna semantik design system pada kartu status saat nilainya > 0 dan netral saat 0', async () => {
+    useFakeBackend();
+    await openAt('/tutor?period=2026-10', 'noreen', tutorPassword);
+    await screen.findByRole('heading', { name: 'Halo, Noreen!', level: 2 });
+
+    const approvedTile = (await screen.findByRole('link', { name: 'Disetujui' })).closest('div');
+    const pendingTile = screen.getByRole('link', { name: 'Menunggu validasi' }).closest('div');
+    const revisionTile = screen.getByRole('link', { name: 'Perlu revisi' }).closest('div');
+
+    expect(approvedTile?.className ?? '').toContain('border-success');
+    expect(approvedTile?.className ?? '').toContain('bg-success-subtle');
+    expect(revisionTile?.className ?? '').toContain('border-warning');
+    expect(revisionTile?.className ?? '').toContain('bg-warning-subtle');
+    expect(pendingTile?.className ?? '').toContain('border-info');
+    expect(pendingTile?.className ?? '').toContain('bg-info-subtle');
+  });
+
+  it('periode kosong (0 sesi): tidak merender NaN dan ketiga kartu status tetap netral', async () => {
     useFakeBackend();
     await openAt('/tutor?period=2026-08', 'farhan', tutorPassword);
     await screen.findByRole('heading', { name: 'Halo, Farhan!', level: 2 });
@@ -184,8 +201,9 @@ describe('Tutor: Dashboard (Calm Editorial Workspace)', () => {
     expect(totalLink.closest('div')).toHaveTextContent('0');
     expect(document.body.innerHTML).not.toContain('NaN');
 
-    const revisionLink = screen.getByRole('link', { name: 'Perlu revisi' });
-    expect(revisionLink.closest('div')?.className ?? '').not.toContain('border-warning');
+    expect(screen.getByRole('link', { name: 'Disetujui' }).closest('div')?.className ?? '').not.toContain('border-success');
+    expect(screen.getByRole('link', { name: 'Menunggu validasi' }).closest('div')?.className ?? '').not.toContain('border-info');
+    expect(screen.getByRole('link', { name: 'Perlu revisi' }).closest('div')?.className ?? '').not.toContain('border-warning');
   });
 });
 
