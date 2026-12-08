@@ -239,7 +239,7 @@ const KNOWN_SUBJECT_CATEGORIES: Record<string, SubjectCategory> = {
  * Memeriksa daftar 25 mapel baku lebih dulu, lalu aturan kata kunci sederhana, dengan fallback `'other'`.
  */
 export function inferSubjectCategory(name: string): SubjectCategory {
-  const normalized = name.trim().toLowerCase();
+  const normalized = name.trim().toLowerCase().replace(/[\u2018\u2019]/g, "'");
   const exact = KNOWN_SUBJECT_CATEGORIES[normalized];
   if (exact) return exact;
   if (/\b(calistung|mewarnai|pra-?sekolah|paud)\b/i.test(normalized)) return 'early_childhood';

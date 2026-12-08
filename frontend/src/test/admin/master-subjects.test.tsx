@@ -46,7 +46,7 @@ describe('Master Data Mata Pelajaran: kategori / section terstruktur', () => {
     expect(screen.getByRole('dialog', { name: 'Tambah mata pelajaran' })).toBeInTheDocument();
   });
 
-  it('menambah mapel baru menyimpannya dan langsung muncul di Data Absensi → Tambah sesi', async () => {
+  it('menambah mapel baru menyimpannya dan langsung muncul di Data Absensi → Tambah sesi pada section kategorinya', async () => {
     useFakeBackend();
     renderApp('/login/admin');
     const user = await loginStaff('admin.demo', TEST_ONLY_CREDENTIALS.adminPassword);
@@ -57,7 +57,7 @@ describe('Master Data Mata Pelajaran: kategori / section terstruktur', () => {
     await user.click(within(initialToolbar).getByRole('button', { name: 'Tambah sesi' }));
     const initialSessionDialog = await screen.findByRole('dialog', { name: 'Tambah sesi' });
     await within(initialSessionDialog).findByRole('checkbox', { name: 'Matematika' });
-    expect(within(initialSessionDialog).queryByRole('checkbox', { name: 'Mengaji' })).not.toBeInTheDocument();
+    expect(within(initialSessionDialog).queryByRole('group', { name: 'Agama & Mengaji' })).not.toBeInTheDocument();
     await user.click(within(initialSessionDialog).getByRole('button', { name: 'Batal' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Tambah sesi' })).not.toBeInTheDocument());
 
@@ -82,12 +82,13 @@ describe('Master Data Mata Pelajaran: kategori / section terstruktur', () => {
     expect(mengajiRow).not.toBeNull();
     expect(within(mengajiRow as HTMLTableRowElement).getByText('Agama & Mengaji')).toBeInTheDocument();
 
-    // Kembali ke Data Absensi → Tambah sesi: Mengaji harus langsung tersedia tanpa reload halaman.
+    // Kembali ke Data Absensi → Tambah sesi: Mengaji harus langsung muncul di dalam section Agama & Mengaji.
     await user.click(screen.getByRole('link', { name: 'Data Absensi' }));
     const updatedToolbar = await screen.findByRole('search', { name: 'Filter data absensi' });
     await user.click(within(updatedToolbar).getByRole('button', { name: 'Tambah sesi' }));
     const updatedSessionDialog = await screen.findByRole('dialog', { name: 'Tambah sesi' });
-    expect(await within(updatedSessionDialog).findByRole('checkbox', { name: 'Mengaji' })).toBeInTheDocument();
+    const religionSection = await within(updatedSessionDialog).findByRole('group', { name: 'Agama & Mengaji' });
+    expect(within(religionSection).getByRole('checkbox', { name: 'Mengaji' })).toBeInTheDocument();
   });
 
   it('mengubah kategori mata pelajaran tersimpan dan memperbarui kolom Kategori di tabel', async () => {

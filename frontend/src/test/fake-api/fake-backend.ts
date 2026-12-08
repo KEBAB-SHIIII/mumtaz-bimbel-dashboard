@@ -15,6 +15,7 @@ import {
   REGISTRATION_SOURCE_OPTIONS,
   GRADE_TIERS,
   spreadsheetUrl,
+  inferSubjectCategory,
   subjectCategorySchema,
   type AdminAttendanceDetail,
   type AdminAttendanceListItem,
@@ -31,6 +32,7 @@ import {
   type SheetExportRun,
   type Student,
   type Subject,
+  type SubjectCategory,
   type Tutor,
   type TutorSession,
 } from '@mumtaz/contracts';
@@ -1175,8 +1177,8 @@ export function createFakeBackend(options: { now?: () => Date; passwordRequired?
       summaryStore.failNext();
     },
     /** Hook test: tambahkan mata pelajaran aktif; mengembalikan ID-nya. */
-    addSubject(name: string) {
-      const subject: Subject = { id: nextId('8004'), name, is_active: true, created_at: FIXED_TIMESTAMP, updated_at: FIXED_TIMESTAMP };
+    addSubject(name: string, category: SubjectCategory = inferSubjectCategory(name)) {
+      const subject: Subject = { id: nextId('8004'), name, category, is_active: true, created_at: FIXED_TIMESTAMP, updated_at: FIXED_TIMESTAMP };
       subjects.push(subject);
       return subject.id;
     },

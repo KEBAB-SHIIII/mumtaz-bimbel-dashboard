@@ -251,7 +251,7 @@ function renderCheckboxOption({
     >
       <input
         type="checkbox"
-        className="size-4 shrink-0 accent-[var(--color-primary)]"
+        className="size-4 shrink-0 accent-[var(--color-primary)] focus-visible:outline-none"
         checked={checked}
         disabled={!checked && full}
         onChange={(event) => onToggle(option.value, event.target.checked)}
@@ -298,12 +298,12 @@ export function CheckboxGroupField({
                 key={group.key}
                 role="group"
                 aria-labelledby={headingId}
-                className="flex flex-col gap-2 rounded-lg border border-border bg-surface-muted/40 p-3"
+                className="@container flex flex-col gap-2 rounded-lg border border-border bg-surface-muted/40 p-3"
               >
                 <p id={headingId} className="text-xs font-semibold tracking-wide text-muted">
                   {group.label}
                 </p>
-                <div className={cn('grid grid-cols-1 gap-2 sm:grid-cols-2', columns === 'default' && 'lg:grid-cols-3')}>
+                <div className={cn('grid grid-cols-1 gap-2 @[26rem]:grid-cols-2', columns === 'default' && '@[40rem]:grid-cols-3')}>
                   {group.options.map((option) =>
                     renderCheckboxOption({
                       option,

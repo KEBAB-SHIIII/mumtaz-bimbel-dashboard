@@ -370,10 +370,13 @@ describe('CheckboxGroupField (mode section / grouped grid) & groupSubjectsByCate
     expect(religionSection).toBeInTheDocument();
     expect(screen.queryByText('Lainnya')).not.toBeInTheDocument();
 
-    const grid = within(generalSection).getByRole('checkbox', { name: 'IPA' }).closest('div');
+    expect(generalSection.className).toContain('@container');
+    const ipaCheckbox = within(generalSection).getByRole('checkbox', { name: 'IPA' });
+    expect(ipaCheckbox.className).toContain('focus-visible:outline-none');
+    const grid = ipaCheckbox.closest('div');
     expect(grid?.className).toContain('grid-cols-1');
-    expect(grid?.className).toContain('sm:grid-cols-2');
-    expect(grid?.className).toContain('lg:grid-cols-3');
+    expect(grid?.className).toContain('@[26rem]:grid-cols-2');
+    expect(grid?.className).toContain('@[40rem]:grid-cols-3');
 
     await user.click(within(generalSection).getByRole('checkbox', { name: 'Matematika' }));
     await user.click(within(religionSection).getByRole('checkbox', { name: 'Mengaji, Tajwid, dan Hafalan' }));
@@ -433,10 +436,11 @@ describe('CheckboxGroupField (mode section / grouped grid) & groupSubjectsByCate
 
     const religionSection = screen.getByRole('group', { name: 'Agama & Mengaji' });
     const longCheckbox = within(religionSection).getByRole('checkbox', { name: 'Mengaji, Tajwid, dan Hafalan' });
+    expect(religionSection.className).toContain('@container');
     const grid = longCheckbox.closest('div');
     expect(grid?.className).toContain('grid-cols-1');
-    expect(grid?.className).toContain('sm:grid-cols-2');
-    expect(grid?.className).not.toContain('lg:grid-cols-3');
+    expect(grid?.className).toContain('@[26rem]:grid-cols-2');
+    expect(grid?.className).not.toContain('@[40rem]:grid-cols-3');
 
     const label = longCheckbox.closest('label');
     expect(label?.className).toContain('w-full');

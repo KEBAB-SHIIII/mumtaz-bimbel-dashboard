@@ -124,7 +124,7 @@ function hash(text: string): number {
  * Aman dipanggil dengan string kosong maupun nama mapel baru dari Master Data.
  */
 export function subjectStyle(name: string): SubjectStyle {
-  const key = leadingSubject(name.trim().toLowerCase());
+  const key = leadingSubject(name.trim().toLowerCase().replace(/[\u2018\u2019]/g, "'"));
   const tone = TONES[FIXED_TONE[key] ?? hash(key) % TONES.length] ?? TONES[0];
   return { ...tone, iconKey: resolveSubjectIconKey(key) };
 }
