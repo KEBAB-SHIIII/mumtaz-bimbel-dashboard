@@ -2,7 +2,7 @@ import { count, eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { errorResponseSchema, loginResponseSchema, meResponseSchema } from '@mumtaz/contracts';
-import { TEST_ONLY_CREDENTIALS, USER_IDS } from '@mumtaz/contracts/fixtures';
+import { STUDENT_IDS, TEST_ONLY_CREDENTIALS, USER_IDS } from '@mumtaz/contracts/fixtures';
 import { digestParentAccessCode, generateParentAccessCode } from '../src/auth/parent-access-code.js';
 import { appSessions, users } from '../src/db/schema.js';
 import { API, ORIGIN, TestClient, as, createTestApp, type TestApp } from './helpers/test-app.js';
@@ -254,12 +254,20 @@ describe('rate limit autentikasi', () => {
 });
 
 describe('PATCH /tutor/me/password (tab Profil)', () => {
-  it('password lama salah atau sama dengan lama → 422', async () => {
+  it('password lama salah, format baru lemah, atau sama dengan lama → 422', async () => {
     const tutor = await as.tutorB(t.app);
-    const wrong = await tutor.patch('/tutor/me/password', { current_password: 'salah', new_password: 'password-baru-123' });
+    const wrong = await tutor.patch('/tutor/me/password', { current_password: 'salah', new_password: 'Password-baru-123' });
     expect(wrong.status).toBe(422);
     expect(wrong.body.error.details[0].field).toBe('current_password');
     await tutor.get('/auth/me').expect(200);
+
+    const weak = await tutor.patch('/tutor/me/password', {
+      current_password: TEST_ONLY_CREDENTIALS.tutorPassword,
+      new_password: 'tanpasimbol1',
+    });
+    expect(weak.status).toBe(422);
+    expect(weak.body.error.details[0].field).toBe('new_password');
+
     const same = await tutor.patch('/tutor/me/password', {
       current_password: TEST_ONLY_CREDENTIALS.tutorPassword,
       new_password: TEST_ONLY_CREDENTIALS.tutorPassword,
@@ -275,7 +283,7 @@ describe('PATCH /tutor/me/password (tab Profil)', () => {
 
       const res = await device1.patch('/tutor/me/password', {
         current_password: TEST_ONLY_CREDENTIALS.tutorPassword,
-        new_password: 'password-baru-yang-panjang',
+        new_password: 'Password-baru-2026',
       });
       expect(res.status).toBe(200);
       expect(res.body.csrf_token).not.toBe(device1.csrf);
@@ -284,7 +292,7 @@ describe('PATCH /tutor/me/password (tab Profil)', () => {
       await device1.get('/auth/me').expect(200);
       await device2.get('/auth/me').expect(401);
 
-      await new TestClient(isolated.app).login('farhan', 'password-baru-yang-panjang');
+      await new TestClient(isolated.app).login('farhan', 'Password-baru-2026');
       const old = await (await new TestClient(isolated.app).init()).post('/auth/login/tutor', {
         username: 'farhan',
         password: TEST_ONLY_CREDENTIALS.tutorPassword,
@@ -297,7 +305,7 @@ describe('PATCH /tutor/me/password (tab Profil)', () => {
 
   it('hanya untuk role tutor', async () => {
     const admin = await as.admin(t.app);
-    const res = await admin.patch('/tutor/me/password', { current_password: 'a', new_password: 'b'.repeat(10) });
+    const res = await admin.patch('/tutor/me/password', { current_password: 'a', new_password: 'Admin-baru-2026' });
     expect(res.status).toBe(403);
   });
 });
@@ -317,14 +325,14 @@ describe('Kewajiban password pribadi', () => {
         expect(errorCode(denied.body)).toBe('PASSWORD_CHANGE_REQUIRED');
       }
       await client.post('/tutor/attendance', {}).expect(403);
-      await client.patch('/tutor/me/password', { current_password: 'wrong', new_password: 'personal-password-123' }).expect(422);
+      await client.patch('/tutor/me/password', { current_password: 'wrong', new_password: 'Personal-password-123' }).expect(422);
       expect((await client.get('/auth/me')).body.user.must_change_password).toBe(true);
-      const changed = await client.patch('/tutor/me/password', { current_password: temporary_password, new_password: 'personal-password-123' }).expect(200);
+      const changed = await client.patch('/tutor/me/password', { current_password: temporary_password, new_password: 'Personal-password-123' }).expect(200);
       client.csrf = changed.body.csrf_token;
       expect((await client.get('/auth/me')).body.user.must_change_password).toBe(false);
       await client.get('/tutor/periods').expect(200);
       await client.post('/auth/logout').expect(204);
-      await client.login('tutor.baru', 'personal-password-123');
+      await client.login('tutor.baru', 'Personal-password-123');
       expect((await client.get('/auth/me')).body.user.must_change_password).toBe(false);
       const reset = await admin.post('/admin/tutors/' + tutor.id + '/reset-password').expect(200);
       await client.get('/auth/me').expect(401);
@@ -333,5 +341,135 @@ describe('Kewajiban password pribadi', () => {
       await client.get('/tutor/periods').expect(403);
       await client.post('/auth/logout').expect(204);
     } finally { await isolated.close(); }
+  });
+});
+
+describe('PATCH /parent/me/access-code (tab Profil Orang Tua)', () => {
+  it('ID Akses saat ini salah atau format baru tidak memenuhi aturan → 422', async () => {
+    const parent = await as.parentB(t.app);
+    const wrong = await parent.patch('/parent/me/access-code', {
+      current_access_code: 'SALAH-1234',
+      new_access_code: 'Bunda@26',
+    });
+    expect(wrong.status).toBe(422);
+    expect(wrong.body.error.details[0].field).toBe('current_access_code');
+    await parent.get('/auth/me').expect(200);
+
+    const weak = await parent.patch('/parent/me/access-code', {
+      current_access_code: 'MUMTAZ-DEMO-PARENT-B-ACCESS-ONLY',
+      new_access_code: 'tanpasimbol1',
+    });
+    expect(weak.status).toBe(422);
+    expect(weak.body.error.details[0].field).toBe('new_access_code');
+  });
+
+  it('berhasil: CSRF baru, session lain dicabut, ID Akses baru berlaku, dan duplikat antar wali ditolak aman', async () => {
+    const isolated = await createTestApp();
+    try {
+      const device1 = await as.parentA(isolated.app);
+      const device2 = await as.parentA(isolated.app);
+
+      const res = await device1.patch('/parent/me/access-code', {
+        current_access_code: 'MUMTAZ-DEMO-PARENT-ACCESS-ONLY',
+        new_access_code: 'Sari@2026',
+      });
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.body.csrf_token).not.toBe(device1.csrf);
+      device1.csrf = res.body.csrf_token as string;
+
+      await device1.get('/auth/me').expect(200);
+      await device2.get('/auth/me').expect(401);
+
+      await new TestClient(isolated.app).loginParent('Sari@2026');
+      const old = await (await new TestClient(isolated.app).init()).post('/auth/parent-access', {
+        access_code: 'MUMTAZ-DEMO-PARENT-ACCESS-ONLY',
+      });
+      expect(old.status).toBe(401);
+
+      // Wali lain tidak boleh memakai ID Akses yang sama (setelah normalisasi).
+      const parentB = await as.parentB(isolated.app);
+      const duplicate = await parentB.patch('/parent/me/access-code', {
+        current_access_code: 'MUMTAZ-DEMO-PARENT-B-ACCESS-ONLY',
+        new_access_code: 'SARI@2026',
+      });
+      expect(duplicate.status).toBe(409);
+      expect(duplicate.body.error).toMatchObject({
+        code: 'CONFLICT',
+        details: [{ field: 'new_access_code' }],
+      });
+      expect(JSON.stringify(duplicate.body)).not.toMatch(/users_parent_access_code_hash_key|duplicate key|Sari/);
+    } finally {
+      await isolated.close();
+    }
+  });
+
+  it('hanya untuk role parent', async () => {
+    const admin = await as.admin(t.app);
+    const res = await admin.patch('/parent/me/access-code', {
+      current_access_code: 'LAMA',
+      new_access_code: 'Admin@26',
+    });
+    expect(res.status).toBe(403);
+  });
+});
+
+describe('Kewajiban ID Akses pribadi Orang Tua', () => {
+  it('akun baru dibatasi sampai ID Akses diganti; rotasi Admin mengunci kembali', async () => {
+    const isolated = await createTestApp();
+    try {
+      const admin = await as.admin(isolated.app);
+      const created = await admin
+        .post('/admin/parents', {
+          full_name: 'Wali Baru',
+          student_links: [{ student_id: STUDENT_IDS.murid2, relationship: 'ibu' }],
+        })
+        .expect(201);
+      const { parent, access_code } = created.body;
+
+      const client = await new TestClient(isolated.app).loginParent(access_code);
+      expect((await client.get('/auth/me')).body.user.must_change_password).toBe(true);
+
+      for (const path of [
+        '/parent/periods',
+        '/parent/me/students',
+        `/parent/dashboard/summary?student_id=${STUDENT_IDS.murid2}&period=2026-10`,
+        `/parent/students/${STUDENT_IDS.murid2}/progress?period=2026-10`,
+        `/parent/students/${STUDENT_IDS.murid2}/billing?period=2026-10`,
+        `/parent/students/${STUDENT_IDS.murid2}/summaries?period=2026-10`,
+      ]) {
+        const denied = await client.get(path).expect(403);
+        expect(errorCode(denied.body)).toBe('PASSWORD_CHANGE_REQUIRED');
+      }
+      const postDenied = await client.post(`/parent/students/${STUDENT_IDS.murid2}/summaries/monthly`, { period: '2026-10' }).expect(403);
+      expect(errorCode(postDenied.body)).toBe('PASSWORD_CHANGE_REQUIRED');
+
+      await client
+        .patch('/parent/me/access-code', { current_access_code: 'SALAH', new_access_code: 'Wali@2026' })
+        .expect(422);
+      expect((await client.get('/auth/me')).body.user.must_change_password).toBe(true);
+
+      const changed = await client
+        .patch('/parent/me/access-code', { current_access_code: access_code, new_access_code: 'Wali@2026' })
+        .expect(200);
+      client.csrf = changed.body.csrf_token;
+      expect((await client.get('/auth/me')).body.user.must_change_password).toBe(false);
+      await client.get('/parent/me/students').expect(200);
+
+      await client.post('/auth/logout').expect(204);
+      await client.loginParent('Wali@2026');
+      expect((await client.get('/auth/me')).body.user.must_change_password).toBe(false);
+
+      // Admin merotasi ID Akses (mis. orang tua lupa): sesi aktif dicabut & wajib buat ID Akses baru lagi.
+      const rotated = await admin.post(`/admin/parents/${parent.id}/rotate-access-code`).expect(200);
+      await client.get('/auth/me').expect(401);
+      await client.loginParent(rotated.body.access_code);
+      expect((await client.get('/auth/me')).body.user.must_change_password).toBe(true);
+      const relocked = await client.get('/parent/me/students').expect(403);
+      expect(errorCode(relocked.body)).toBe('PASSWORD_CHANGE_REQUIRED');
+      await client.post('/auth/logout').expect(204);
+    } finally {
+      await isolated.close();
+    }
   });
 });

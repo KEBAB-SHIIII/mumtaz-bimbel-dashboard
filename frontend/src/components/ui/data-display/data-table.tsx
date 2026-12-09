@@ -47,6 +47,8 @@ interface DataTableProps<T> {
   isFetching?: boolean;
   /** Satu baris ringkasan (mis. total dari backend); sel harus sejajar dengan kolom. */
   footer?: ReactNode[];
+  /** Kelas tambahan untuk elemen `<table>` desktop (mis. `table-fixed min-w-[60rem]` agar lebar kolom konsisten). */
+  tableClassName?: string | undefined;
   /** Kustomisasi tampilan kartu tiap baris khusus mobile (`< 640px`). Bila tidak diisi, memakai `CardList` bawaan. */
   renderMobileCard?: (row: T, index: number) => ReactNode;
   /** Kustomisasi ringkasan/footer khusus mobile saat `renderMobileCard` aktif. */
@@ -114,6 +116,7 @@ export function DataTable<T>({
   empty,
   isFetching = false,
   footer,
+  tableClassName,
   renderMobileCard,
   renderMobileFooter,
   mobileContainerClassName,
@@ -143,7 +146,7 @@ export function DataTable<T>({
         ) : isMobile ? (
           <CardList table={table} caption={caption} footer={footer} />
         ) : (
-          <Table table={table} caption={caption} footer={footer} />
+          <Table table={table} caption={caption} footer={footer} tableClassName={tableClassName} />
         )}
       </div>
       {pagination && <Pagination {...pagination} standalone={isCustomMobile} />}
@@ -153,7 +156,18 @@ export function DataTable<T>({
 
 type TableInstance<T> = ReturnType<typeof useReactTable<T>>;
 
-function Table<T>({ table, caption, footer }: { table: TableInstance<T>; caption: string; footer: ReactNode[] | undefined }) {
+/** Merender tabel HTML responsif dengan dukungan horizontal scroll, kolom sticky kanan, dan lebar kolom opsional. */
+function Table<T>({
+  table,
+  caption,
+  footer,
+  tableClassName,
+}: {
+  table: TableInstance<T>;
+  caption: string;
+  footer: ReactNode[] | undefined;
+  tableClassName: string | undefined;
+}) {
   const { ref, edges, measure } = useHorizontalOverflow();
   const hasSticky = table.getAllColumns().some((column) => column.columnDef.meta?.stickyRight);
   const hasGrow = table.getAllColumns().some((column) => column.columnDef.meta?.grow);
@@ -174,7 +188,7 @@ function Table<T>({ table, caption, footer }: { table: TableInstance<T>; caption
         className="relative overflow-x-auto focus-visible:-outline-offset-2"
         {...(edges.left || edges.right ? { tabIndex: 0, role: 'region', 'aria-label': `${caption} (geser horizontal)` } : {})}
       >
-        <table className="w-full border-collapse text-sm">
+        <table className={cn('w-full border-collapse text-sm', tableClassName)}>
           <caption className="sr-only">{caption}</caption>
           <thead>
             {table.getHeaderGroups().map((group) => (

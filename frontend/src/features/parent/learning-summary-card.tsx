@@ -1,13 +1,15 @@
+import { AlertCircle, CheckCircle2, NotebookPen, Target, type LucideIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { LearningSummaryScope, LearningSummaryStatus, LearningSummaryView } from '@mumtaz/contracts';
 import { Button } from '../../components/ui/actions/button';
 import { Chip, type ChipColor } from '../../components/ui/data-display/chip';
 import { InlineAlert } from '../../components/ui/feedback/states';
+import { HelpPopover } from '../../components/ui/overlay/help-popover';
 import { DockedSidePanel, SideDrawer, useIsDesktop } from '../../components/ui/overlay/side-panel';
 import { toApiError } from '../../lib/api-error';
 import { formatPeriod, formatTimestamp } from '../../lib/format';
 import { ExpandableText } from './expandable-text';
-import { subjectStyle } from './subject-style';
+import { SubjectBadge } from './subject-icon';
 
 const MAX_COLLAPSED_SUBJECTS = 3;
 
@@ -17,18 +19,28 @@ const STATUS_META: Record<LearningSummaryStatus, { label: string; color: ChipCol
   needs_attention: { label: 'Perlu pendampingan', color: 'orange' },
 };
 
-const POINT_CARD_TONE = {
+const POINT_CARD_TONE: Record<
+  'positive' | 'attention',
+  {
+    headingClass: string;
+    iconClass: string;
+    itemDotClass: string;
+    icon: LucideIcon;
+  }
+> = {
   positive: {
     headingClass: 'text-ink-teal',
-    headerDotClass: 'bg-bar-teal ring-pastel-teal',
+    iconClass: 'text-ink-teal',
     itemDotClass: 'bg-ink-teal/70',
+    icon: CheckCircle2,
   },
   attention: {
     headingClass: 'text-ink-amber',
-    headerDotClass: 'bg-bar-amber ring-pastel-amber',
+    iconClass: 'text-ink-amber',
     itemDotClass: 'bg-ink-amber/70',
+    icon: AlertCircle,
   },
-} as const;
+};
 
 /** Blok catatan asli dari tutor yang diletakkan di bagian atas panel ringkasan sesi. */
 function TutorNoteBlock({ note, tutorName }: { note: string; tutorName?: string | undefined }) {
@@ -37,20 +49,18 @@ function TutorNoteBlock({ note, tutorName }: { note: string; tutorName?: string 
       aria-label="Catatan tutor"
       className="rounded-xl border border-primary/15 bg-primary-subtle/35 px-3.5 py-3"
     >
-      <div className="flex items-stretch gap-2.5">
-        <span aria-hidden className="my-0.5 w-0.5 shrink-0 rounded-full bg-primary/55" />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-            <h3 className="text-meta font-semibold text-primary">Catatan tutor</h3>
-            {tutorName && (
-              <span className="text-meta text-muted">Tutor {tutorName}</span>
-            )}
-          </div>
-          <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-pretty [overflow-wrap:anywhere] text-text">
-            {note}
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-primary/15 pb-2">
+        <h3 className="flex items-center gap-1.5 text-meta font-semibold text-primary">
+          <NotebookPen aria-hidden="true" strokeWidth={1.85} className="size-3.5 shrink-0" />
+          <span>Catatan tutor</span>
+        </h3>
+        {tutorName && (
+          <span className="text-meta text-muted">Tutor {tutorName}</span>
+        )}
       </div>
+      <p className="mt-2.5 whitespace-pre-line text-sm leading-relaxed text-pretty [overflow-wrap:anywhere] text-text">
+        {note}
+      </p>
     </section>
   );
 }
@@ -66,16 +76,14 @@ function PointListCard({
   tone: keyof typeof POINT_CARD_TONE;
 }) {
   const styles = POINT_CARD_TONE[tone];
+  const HeaderIcon = styles.icon;
   return (
     <section
       aria-label={title}
       className="rounded-xl border border-border bg-surface px-3.5 py-3"
     >
       <div className="flex items-center gap-2 border-b border-border/60 pb-2">
-        <span
-          aria-hidden
-          className={`size-2 shrink-0 rounded-full ring-2 ${styles.headerDotClass}`}
-        />
+        <HeaderIcon aria-hidden="true" strokeWidth={1.85} className={`size-4 shrink-0 ${styles.iconClass}`} />
         <h3 className={`text-meta font-semibold ${styles.headingClass}`}>{title}</h3>
       </div>
       <ul className="mt-2.5 space-y-2">
@@ -101,10 +109,7 @@ function NextFocusBlock({ text }: { text: string }) {
       className="rounded-xl border border-primary/20 bg-surface-muted/60 px-3.5 py-3"
     >
       <div className="flex items-center gap-2 border-b border-border/70 pb-2">
-        <span
-          aria-hidden
-          className="size-2 shrink-0 rounded-full bg-primary ring-2 ring-primary-subtle"
-        />
+        <Target aria-hidden="true" strokeWidth={1.85} className="size-4 shrink-0 text-primary" />
         <h3 className="text-meta font-semibold text-text">Fokus berikutnya</h3>
       </div>
       <p className="mt-2.5 text-sm leading-relaxed text-pretty text-text">{text}</p>
@@ -215,21 +220,18 @@ function SummaryBody({
         <section aria-label="Ringkasan per mata pelajaran" className="flex flex-col gap-2">
           <h3 className="text-meta font-semibold text-text">Ringkasan per mata pelajaran</h3>
           <ul className="divide-y divide-border/80 overflow-hidden rounded-xl border border-border bg-surface">
-            {visibleSubjects.map((item) => {
-              const style = subjectStyle(item.subject_name);
-              return (
-                <li
-                  key={item.subject_name}
-                  className="flex items-stretch gap-3 px-3.5 py-3"
-                >
-                  <span aria-hidden className={`w-1 shrink-0 rounded-full ${style.barClass}`} />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-text">{item.subject_name}</p>
-                    <p className="mt-0.5 text-sm leading-relaxed text-pretty text-muted">{item.highlight}</p>
-                  </div>
-                </li>
-              );
-            })}
+            {visibleSubjects.map((item) => (
+              <li
+                key={item.subject_name}
+                className="flex items-start gap-2.5 px-3.5 py-3"
+              >
+                <SubjectBadge name={item.subject_name} size="sm" className="mt-0.5" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-text">{item.subject_name}</p>
+                  <p className="mt-0.5 text-sm leading-relaxed text-pretty text-muted">{item.highlight}</p>
+                </div>
+              </li>
+            ))}
           </ul>
           {hasManySubjects && (
             <div>
@@ -306,8 +308,24 @@ export function MonthlyLearningSummaryCard({
   return (
     <section aria-labelledby="monthly-summary-title" className="rounded-2xl bg-pastel-sun p-4 sm:p-5">
       <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h2 id="monthly-summary-title" className="text-card-title text-balance text-text">Ringkasan tutor {month}</h2>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <div className="flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="grid size-7 shrink-0 place-items-center rounded-lg bg-white/75 text-ink-amber"
+            >
+              <NotebookPen aria-hidden="true" strokeWidth={1.85} className="size-4" />
+            </span>
+            <h2 id="monthly-summary-title" className="text-card-title text-balance text-text">Ringkasan tutor {month}</h2>
+            <HelpPopover label="Ringkasan tutor bulanan" title={`Ringkasan tutor ${month}`}>
+              <p>
+                Disusun dari catatan tutor pada sesi terverifikasi bulan ini untuk merangkum perkembangan, kelebihan, dan hal yang perlu dilatih.
+              </p>
+              <p>
+                Status perkembangan menunjukkan kondisi umum (Sangat baik, Berkembang baik, atau Perlu pendampingan). Jika ada sesi baru, gunakan tombol Perbarui ringkasan.
+              </p>
+            </HelpPopover>
+          </div>
           {summary && approvedSessionCount > 0 && (
             <p className="rounded-md bg-pastel-teal px-2 py-0.5 text-meta font-semibold text-ink-teal">{STATUS_META[summary.overall_status].label}</p>
           )}

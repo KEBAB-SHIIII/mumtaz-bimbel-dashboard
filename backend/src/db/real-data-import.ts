@@ -1,4 +1,5 @@
 import { and, asc, count, eq, inArray, ne, notInArray, sql, type SQL } from 'drizzle-orm';
+import { inferSubjectCategory } from '@mumtaz/contracts';
 import type { Database } from './client.js';
 import {
   anomalyFlags, appSessions, lessonSessions, lessonSessionSubjects, parentStudents, sheetExportRuns,
@@ -132,7 +133,14 @@ export async function importRealData(db: Database, records: Record<string, strin
     const subjectIds = new Map(plan.subjects.map((name) => [name, keptSubjectByName.get(name.toLowerCase()) ?? deterministicUuid('subject', name.toLowerCase())]));
     const newSubjects = plan.subjects.filter((name) => !keptSubjectByName.has(name.toLowerCase()));
     if (newSubjects.length) {
-      await tx.insert(subjects).values(newSubjects.map((name) => ({ id: subjectIds.get(name) as string, name, is_active: true, created_at: now, updated_at: now })));
+      await tx.insert(subjects).values(newSubjects.map((name) => ({
+        id: subjectIds.get(name) as string,
+        name,
+        category: inferSubjectCategory(name),
+        is_active: true,
+        created_at: now,
+        updated_at: now,
+      })));
     }
     await tx.update(subjects).set({ is_active: true }).where(inArray(subjects.id, [...subjectIds.values()]));
 

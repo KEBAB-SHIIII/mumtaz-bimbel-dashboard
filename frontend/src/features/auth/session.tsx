@@ -30,6 +30,13 @@ export const ROLE_LABEL: Record<Role, string> = {
   parent: 'Orang Tua/Wali',
 };
 
+/** Rute halaman Profil untuk role yang mendukung penggantian kredensial mandiri. */
+export function profilePathFor(role: Role): string | null {
+  if (role === 'tutor') return '/tutor/profil';
+  if (role === 'parent') return '/orang-tua-murid/profil';
+  return null;
+}
+
 /**
  * Snapshot `AuthUser` yang disediakan `RequireRole` agar komponen turunan (seperti `PeriodSelector`)
  * tetap mendapat user non-null sampai benar-benar di-unmount saat transisi logout / 401 / lintas tab.
@@ -155,7 +162,7 @@ export function SessionWatcher({ children }: { children: ReactNode }) {
     () =>
       onPasswordChangeRequired(() => {
         queryClient.setQueryData<AuthUser | null>(queryKeys.me, (user) =>
-          user?.role === 'tutor' ? { ...user, must_change_password: true } : user,
+          user && profilePathFor(user.role) ? { ...user, must_change_password: true } : user,
         );
       }),
     [queryClient],

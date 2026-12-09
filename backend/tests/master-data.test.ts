@@ -68,8 +68,8 @@ describe('Master Data → Tutor', () => {
     expect(oldLogin.status).toBe(401);
 
     const fresh = await new TestClient(t.app).login('lupa.password', reset.temporary_password);
-    await fresh.patch('/tutor/me/password', { current_password: reset.temporary_password, new_password: 'password-baru-pilihan-tutor' }).expect(200);
-    await new TestClient(t.app).login('lupa.password', 'password-baru-pilihan-tutor');
+    await fresh.patch('/tutor/me/password', { current_password: reset.temporary_password, new_password: 'Password-baru-2026' }).expect(200);
+    await new TestClient(t.app).login('lupa.password', 'Password-baru-2026');
   });
 
   it('reset password hanya untuk Admin; tutor tidak ada → 404', async () => {
@@ -148,16 +148,32 @@ describe('Master Data → Siswa & Mapel', () => {
     expect(wildcard.body.total).toBe(0);
   });
 
-  it('nama mapel unik case-insensitive → 409', async () => {
-    const res = await admin.post('/admin/subjects', { name: 'matematika' });
-    expect(res.status).toBe(409);
-    expect(res.body.error.details[0].field).toBe('name');
-    subjectSchema.parse((await admin.post('/admin/subjects', { name: 'Mengaji' }).expect(201)).body);
+  it('nama mapel unik case-insensitive → 409, kategori wajib saat tambah dan bisa diubah', async () => {
+    const missingCategory = await admin.post('/admin/subjects', { name: 'Tajwid' });
+    expect(missingCategory.status).toBe(422);
+    expect(missingCategory.body.error.details).toEqual(
+      expect.arrayContaining([expect.objectContaining({ field: 'category' })]),
+    );
+    expect((await admin.post('/admin/subjects', { name: 'Tajwid', category: 'invalid' })).status).toBe(422);
+
+    const dup = await admin.post('/admin/subjects', { name: 'matematika', category: 'general' });
+    expect(dup.status).toBe(409);
+    expect(dup.body.error.details[0].field).toBe('name');
+
+    const created = subjectSchema.parse(
+      (await admin.post('/admin/subjects', { name: 'Mengaji', category: 'religion' }).expect(201)).body,
+    );
+    expect(created.category).toBe('religion');
+
+    const moved = subjectSchema.parse(
+      (await admin.patch(`/admin/subjects/${created.id}`, { category: 'other' }).expect(200)).body,
+    );
+    expect(moved.category).toBe('other');
   });
 });
 
 describe('Master Data → Orang Tua & ID Akses', () => {
-  it('create: kode mentah dikembalikan sekali, GET tidak pernah memuatnya', async () => {
+  it('create: kode mentah dikembalikan sekali, GET tidak pernah memuatnya, wali wajib buat ID Akses pribadi saat login pertama', async () => {
     const res = await admin.post('/admin/parents', {
       full_name: 'Wali Demo C',
       email: 'wali-c@example.test',
@@ -174,6 +190,11 @@ describe('Master Data → Orang Tua & ID Akses', () => {
     expect(JSON.stringify(detail.body)).not.toMatch(/access_code|hash/);
 
     const parent = await new TestClient(t.app).loginParent(issued.access_code);
+    await parent.get('/parent/me/students').expect(403);
+    const changed = await parent
+      .patch('/parent/me/access-code', { current_access_code: issued.access_code, new_access_code: 'WaliC@26' })
+      .expect(200);
+    parent.csrf = changed.body.csrf_token as string;
     const students = await parent.get('/parent/me/students').expect(200);
     expect(students.body.items.map((s: { id: string }) => s.id)).toEqual([STUDENT_IDS.murid2]);
   });
@@ -197,7 +218,8 @@ describe('Master Data → Orang Tua & ID Akses', () => {
       access_code: 'MUMTAZ-DEMO-PARENT-B-ACCESS-ONLY',
     });
     expect(oldCode.status).toBe(401);
-    await new TestClient(t.app).loginParent(rotated.access_code);
+    const fresh = await new TestClient(t.app).loginParent(rotated.access_code);
+    expect((await fresh.get('/auth/me')).body.user.must_change_password).toBe(true);
   });
 
   it('PATCH student_links mengganti seluruh relasi', async () => {

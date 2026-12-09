@@ -2,17 +2,22 @@ import { listAvailablePeriods } from '../services/period-service.js';
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import {
+  changeParentAccessCodeRequestSchema,
   generateMonthlySummaryRequestSchema,
   parentBillingQuerySchema,
   parentDashboardQuerySchema,
   periodQuerySchema,
   uuidSchema,
+  type CsrfResponse,
 } from '@mumtaz/contracts';
 import { authOf, requireRole } from '../auth/middleware.js';
-import { createLearningSummaryRateLimiter } from '../auth/rate-limit.js';
+import { createLearningSummaryRateLimiter, type AuthRateLimiters } from '../auth/rate-limit.js';
+import { establishSession } from '../auth/session-helpers.js';
 import type { LearningSummaryProvider } from '../integrations/learning-summary/types.js';
+import { HttpError } from '../lib/http-error.js';
 import type { Logger } from '../lib/logger.js';
 import { parseInput } from '../lib/validation.js';
+import { changeParentAccessCode } from '../services/auth-service.js';
 import type { ServiceContext } from '../services/context.js';
 import { getParentBilling } from '../services/billing/billing-service.js';
 import { getParentDashboardSummary } from '../services/dashboard-service.js';
@@ -37,7 +42,7 @@ export interface ParentRouterSummaryDeps {
 }
 
 /** Semua route `/parent/*` — role Orang Tua; akses anak selalu dicek via `parent_students`. */
-export function parentRouter(ctx: ServiceContext, summaryDeps: ParentRouterSummaryDeps) {
+export function parentRouter(ctx: ServiceContext, limiters: AuthRateLimiters, summaryDeps: ParentRouterSummaryDeps) {
   const router = Router();
   const summaryLimiter = summaryDeps.rateLimiter ?? createLearningSummaryRateLimiter();
   const serviceDeps = {
@@ -47,7 +52,23 @@ export function parentRouter(ctx: ServiceContext, summaryDeps: ParentRouterSumma
     logger: summaryDeps.logger,
   };
 
-  router.use('/parent', requireRole('parent'));
+  router.use('/parent', requireRole('parent'), (req, _res, next) => {
+    if (authOf(req).mustChangePassword && !(req.method === 'PATCH' && req.path === '/me/access-code')) {
+      next(new HttpError(403, 'PASSWORD_CHANGE_REQUIRED', 'Ganti ID Akses untuk melanjutkan'));
+      return;
+    }
+    next();
+  });
+
+  /** Tab Profil Orang Tua: ganti ID Akses pribadi → session diregenerasi, session lain dicabut. */
+  router.patch('/parent/me/access-code', ...limiters.passwordChange, async (req, res) => {
+    const input = parseInput(changeParentAccessCodeRequestSchema, req.body);
+    const auth = authOf(req);
+    const { credentialVersion } = await changeParentAccessCode(ctx, auth.userId, input);
+    const csrfToken = await establishSession(req, { userId: auth.userId, role: auth.role, credentialVersion });
+    const body: CsrfResponse = { csrf_token: csrfToken };
+    res.set('Cache-Control', 'no-store').json(body);
+  });
 
   router.get('/parent/periods', async (req, res) => {
     res.json(await listAvailablePeriods(ctx, { parentId: authOf(req).userId }));

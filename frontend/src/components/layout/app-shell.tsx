@@ -2,7 +2,7 @@ import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/re
 import { Menu } from 'lucide-react';
 import { Suspense, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
-import { ROLE_LABEL, ROLE_LOGIN, useLogoutMutation, useSession } from '../../features/auth/session';
+import { ROLE_LABEL, ROLE_LOGIN, profilePathFor, useLogoutMutation, useSession } from '../../features/auth/session';
 import { cn } from '../../lib/cn';
 import { PageSkeleton } from '../ui/feedback/skeleton';
 import { RouteSkeletonContent } from './route-skeleton';
@@ -10,6 +10,7 @@ import { AccountMenu } from './header/account-menu';
 import { ParentBottomNav } from './parent-bottom-nav';
 import { HeaderSlotContext } from './header/header-slot';
 import { NavSearch } from './header/nav-search';
+import { RefreshButton } from './header/refresh-button';
 import { Sidebar } from './sidebar/sidebar';
 import { useSidebarCollapsed } from './sidebar/use-sidebar-collapsed';
 
@@ -18,7 +19,7 @@ const DESKTOP_QUERY = '(min-width: 64rem)';
 
 /**
  * Shell aplikasi per role (docs/design/03-layout.md): sidebar berkelompok yang bisa diciutkan (≥ 1024px)
- * atau drawer (< 1024px), header di atas area konten utama, frame konten utama, serta slot sidebar kanan
+ * atau drawer (< 1024px), header sticky di atas area konten utama, frame konten utama, serta slot sidebar kanan
  * setinggi layar penuh (`h-dvh`) yang menempel di tepi kanan untuk panel detail non-modal di desktop.
  */
 export function AppShell() {
@@ -62,9 +63,13 @@ export function AppShell() {
   // Sesi baru saja berakhir (logout/401): route guard sedang mengarahkan ke login, jangan render shell.
   if (!user) return null;
   const isParent = user.role === 'parent';
+  const credentialRequired = Boolean(profilePathFor(user.role) && user.must_change_password);
+  const searchLockHint = isParent
+    ? 'Ganti ID Akses di Profil untuk membuka pencarian menu'
+    : 'Ganti password di Profil untuk membuka pencarian menu';
 
   const sidebarProps = {
-    passwordRequired: user.role === 'tutor' && Boolean(user.must_change_password),
+    passwordRequired: credentialRequired,
     role: user.role,
     userId: user.id,
     fullName: user.full_name,
@@ -107,7 +112,7 @@ export function AppShell() {
         </Dialog>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="z-30 flex h-16 shrink-0 items-center gap-2 px-3 sm:gap-3 sm:px-6 lg:sticky lg:top-0 lg:bg-background/85 lg:ps-2 lg:pe-4 lg:backdrop-blur-md">
+          <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-2 border-b border-border/70 bg-background/90 px-3 backdrop-blur-md sm:gap-3 sm:px-6 lg:border-b-0 lg:bg-background/85 lg:ps-2 lg:pe-4">
             {/* Orang Tua memakai tab bawah di HP, bukan drawer. */}
             {!isParent && (
               <button
@@ -126,9 +131,10 @@ export function AppShell() {
               className="min-w-0 flex-1 empty:before:block empty:before:h-6 empty:before:w-40 empty:before:animate-pulse-soft empty:before:rounded-md empty:before:bg-surface-muted motion-reduce:empty:before:animate-none"
             />
             <div ref={setActionsSlot} className="hidden items-center gap-2 lg:flex lg:empty:hidden" />
-            {sidebarProps.passwordRequired ? (
-              <button type="button" disabled aria-label="Cari menu" title="Ganti password di Profil untuk membuka pencarian menu" className="rounded-md border border-border px-3 py-2 text-sm text-muted opacity-60">Cari menu…</button>
+            {credentialRequired ? (
+              <button type="button" disabled aria-label="Cari menu" title={searchLockHint} className="cursor-not-allowed rounded-md border border-border px-3 py-2 text-sm text-muted opacity-60">Cari menu…</button>
             ) : <NavSearch role={user.role} />}
+            <RefreshButton role={user.role} disabled={credentialRequired} />
             <AccountMenu userId={user.id} fullName={user.full_name} role={user.role} roleLabel={ROLE_LABEL[user.role]} onLogout={handleLogout} />
           </header>
 
@@ -136,7 +142,7 @@ export function AppShell() {
             id="main"
             tabIndex={-1}
             className={cn(
-              'flex min-w-0 flex-1 flex-col px-4 focus:outline-none sm:px-6 lg:ps-2 lg:pe-4 lg:pb-8',
+              'flex min-w-0 flex-1 flex-col px-4 pt-4 focus:outline-none sm:px-6 sm:pt-5 lg:ps-2 lg:pe-4 lg:pt-0 lg:pb-8',
               isParent ? 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]' : 'pb-8',
             )}
           >
@@ -163,7 +169,7 @@ export function AppShell() {
           className="sticky top-0 z-40 hidden h-dvh shrink-0 lg:block empty:hidden"
         />
 
-        {isParent && <ParentBottomNav />}
+        {isParent && <ParentBottomNav locked={credentialRequired} />}
       </div>
     </HeaderSlotContext.Provider>
   );

@@ -114,12 +114,20 @@ function CardFrame({ children, className }: { children: ReactNode; className?: s
   return <div className={cn('rounded-lg border border-border bg-surface p-4 shadow-sm sm:p-5', className)}>{children}</div>;
 }
 
-/** 4 kartu statistik (2 di HP): kotak ikon + label + angka. */
+/** Kartu statistik skeleton mengikuti proporsi tiap halaman (1+2 di HP untuk `count=3`). */
 export function SkeletonStatCards({ count = 4, dashboard = false }: { count?: number; dashboard?: boolean }) {
   return (
-    <SkeletonRegion className={cn("grid grid-cols-2 gap-3 sm:gap-4", count === 5 ? "lg:grid-cols-5" : count === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4")}>
+    <SkeletonRegion className={cn('grid grid-cols-2 gap-2.5 sm:gap-4', count === 5 ? 'lg:grid-cols-5' : count === 3 ? 'sm:grid-cols-3' : 'lg:grid-cols-4')}>
       {Array.from({ length: count }, (_, index) => (
-        <CardFrame key={index} className={cn('flex min-w-0 flex-col gap-3', count === 5 && index === 4 && 'max-lg:col-span-2', dashboard && count === 4 && index === 3 && 'max-sm:col-span-2')}>
+        <CardFrame
+          key={index}
+          className={cn(
+            'flex min-w-0 flex-col gap-3',
+            count === 5 && index === 4 && 'max-lg:col-span-2',
+            count === 3 && index === 0 && 'max-sm:col-span-2 max-sm:flex-row max-sm:items-center max-sm:justify-between',
+            dashboard && count === 4 && index === 3 && 'max-sm:col-span-2',
+          )}
+        >
           <div className="flex items-center gap-2.5">
             <Skeleton className="size-4 rounded-sm" />
             <Skeleton className="h-3.5 w-24" />

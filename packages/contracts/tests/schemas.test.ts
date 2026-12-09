@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   LEARNING_NOTES_MIN,
   PAGE_SIZE_MAX,
+  PARENT_ACCESS_CODE_MIN_LENGTH,
+  PASSWORD_MIN_LENGTH,
   formatCalendarDate,
   formatPeriodLabel,
   formatTimeRange,
@@ -11,11 +13,20 @@ import {
   REGISTRATION_SOURCE_LABELS,
   REGISTRATION_SOURCE_OPTIONS,
   updateStudentRequestSchema,
+  SUBJECT_CATEGORY_LABELS,
+  SUBJECT_CATEGORY_OPTIONS,
+  attendanceOptionsSchema,
+  createSubjectRequestSchema,
+  inferSubjectCategory,
+  updateSubjectRequestSchema,
   SHEET_EXPORT_HEADERS,
   adminCreateAttendanceRequestSchema,
+  changeParentAccessCodeRequestSchema,
   changePasswordRequestSchema,
   createParentRequestSchema,
   createTutorRequestSchema,
+  evaluateParentAccessCodeRules,
+  evaluatePasswordRules,
   formatSheetDate,
   formatSheetDuration,
   isDateInPeriod,
@@ -96,12 +107,103 @@ describe('auth', () => {
     expect(loginRequestSchema.safeParse({ username: 'a', password: 'x', role: 'admin' }).success).toBe(false);
   });
 
-  it('ganti password: password baru minimal 6 dan berbeda dari lama', () => {
-    expect(changePasswordRequestSchema.safeParse({ current_password: 'lama-123', new_password: 'baru12' }).success).toBe(true);
-    expect(changePasswordRequestSchema.safeParse({ current_password: 'lama-123', new_password: 'short' }).success).toBe(false);
-    const same = changePasswordRequestSchema.safeParse({ current_password: 'sama-12345', new_password: 'sama-12345' });
+  it('ganti password tutor: wajib minimal 6 karakter, huruf besar, angka, simbol (termasuk tanda hubung), tanpa spasi, dan berbeda dari lama', () => {
+    expect(PASSWORD_MIN_LENGTH).toBe(6);
+    expect(evaluatePasswordRules('')).toEqual({
+      minLength: false,
+      hasUppercase: false,
+      hasDigit: false,
+      hasSymbol: false,
+      noWhitespace: false,
+    });
+    expect(evaluatePasswordRules('Farhan-26')).toEqual({
+      minLength: true,
+      hasUppercase: true,
+      hasDigit: true,
+      hasSymbol: true,
+      noWhitespace: true,
+    });
+
+    // Valid: 6+ karakter dengan simbol biasa atau tanda hubung (`-`).
+    expect(changePasswordRequestSchema.safeParse({ current_password: 'lama-123', new_password: 'Baru@1' }).success).toBe(true);
+    expect(changePasswordRequestSchema.safeParse({ current_password: 'lama-123', new_password: 'Farhan-2026' }).success).toBe(true);
+
+    // Terlalu pendek (< 6)
+    const tooShort = changePasswordRequestSchema.safeParse({ current_password: 'lama-123', new_password: 'Ba@12' });
+    expect(tooShort.success).toBe(false);
+    expect(tooShort.error?.issues[0]?.path).toEqual(['new_password']);
+
+    // Tanpa huruf besar
+    expect(changePasswordRequestSchema.safeParse({ current_password: 'lama-123', new_password: 'farhan@26' }).success).toBe(false);
+
+    // Tanpa angka
+    expect(changePasswordRequestSchema.safeParse({ current_password: 'lama-123', new_password: 'Farhan@Ab' }).success).toBe(false);
+
+    // Tanpa simbol
+    expect(changePasswordRequestSchema.safeParse({ current_password: 'lama-123', new_password: 'Farhan2026' }).success).toBe(false);
+
+    // Mengandung spasi
+    expect(changePasswordRequestSchema.safeParse({ current_password: 'lama-123', new_password: 'Farhan @26' }).success).toBe(false);
+
+    // Sama dengan password lama
+    const same = changePasswordRequestSchema.safeParse({ current_password: 'Sama-12345', new_password: 'Sama-12345' });
     expect(same.success).toBe(false);
     expect(same.error?.issues[0]?.path).toEqual(['new_password']);
+
+    // Field tambahan ditolak (strict)
+    expect(changePasswordRequestSchema.safeParse({
+      current_password: 'lama-123',
+      new_password: 'Farhan@26',
+      role: 'admin',
+    }).success).toBe(false);
+  });
+
+  it('ganti ID Akses orang tua: wajib minimal 6 karakter, huruf besar, angka, simbol (bukan spasi/tanda hubung), dan berbeda dari kode saat ini', () => {
+    expect(PARENT_ACCESS_CODE_MIN_LENGTH).toBe(6);
+    expect(evaluateParentAccessCodeRules('Bunda@26')).toEqual({
+      minLength: true,
+      hasUppercase: true,
+      hasDigit: true,
+      hasSymbol: true,
+      noWhitespace: true,
+    });
+
+    // Valid: 6 karakter, 8 karakter, dan lebih panjang dengan simbol selain tanda hubung.
+    expect(changeParentAccessCodeRequestSchema.safeParse({ current_access_code: '7K3M-9X2P', new_access_code: 'Ibu@26' }).success).toBe(true);
+    expect(changeParentAccessCodeRequestSchema.safeParse({ current_access_code: '7K3M-9X2P', new_access_code: 'Mumtaz#2026' }).success).toBe(true);
+
+    // Terlalu pendek (< 6)
+    const tooShort = changeParentAccessCodeRequestSchema.safeParse({ current_access_code: '7K3M-9X2P', new_access_code: 'Ib@26' });
+    expect(tooShort.success).toBe(false);
+    expect(tooShort.error?.issues[0]?.path).toEqual(['new_access_code']);
+
+    // Tanpa huruf besar
+    expect(changeParentAccessCodeRequestSchema.safeParse({ current_access_code: '7K3M-9X2P', new_access_code: 'bunda@26' }).success).toBe(false);
+
+    // Tanpa angka
+    expect(changeParentAccessCodeRequestSchema.safeParse({ current_access_code: '7K3M-9X2P', new_access_code: 'Bunda@Ab' }).success).toBe(false);
+
+    // Tanpa simbol atau hanya tanda hubung (dihapus oleh normalisasi HMAC)
+    expect(changeParentAccessCodeRequestSchema.safeParse({ current_access_code: '7K3M-9X2P', new_access_code: 'Bunda2026' }).success).toBe(false);
+    expect(changeParentAccessCodeRequestSchema.safeParse({ current_access_code: '7K3M-9X2P', new_access_code: 'Bunda-26' }).success).toBe(false);
+
+    // Mengandung spasi
+    expect(changeParentAccessCodeRequestSchema.safeParse({ current_access_code: '7K3M-9X2P', new_access_code: 'Bunda @26' }).success).toBe(false);
+
+    // Sama setelah normalisasi (beda huruf kapital / tanda hubung saja)
+    const sameNormalized = changeParentAccessCodeRequestSchema.safeParse({
+      current_access_code: 'bunda@26',
+      new_access_code: 'Bunda@26',
+    });
+    expect(sameNormalized.success).toBe(false);
+    expect(sameNormalized.error?.issues[0]?.path).toEqual(['new_access_code']);
+
+    // Field tambahan ditolak (strict)
+    expect(changeParentAccessCodeRequestSchema.safeParse({
+      current_access_code: '7K3M-9X2P',
+      new_access_code: 'Bunda@26',
+      role: 'admin',
+    }).success).toBe(false);
   });
 });
 
@@ -279,6 +381,73 @@ describe('sumber pendaftaran murid', () => {
     expect(updateStudentRequestSchema.safeParse({ is_active: true }).success).toBe(true);
     expect(REGISTRATION_SOURCE_OPTIONS.map((source) => REGISTRATION_SOURCE_LABELS[source]))
       .toEqual(['WhatsApp', 'Instagram', 'TikTok', 'Teman/Keluarga', 'Lainnya']);
+  });
+});
+
+describe('kategori mata pelajaran', () => {
+  it.each(SUBJECT_CATEGORY_OPTIONS)('menerima %s untuk create dan update mata pelajaran', (category) => {
+    expect(createSubjectRequestSchema.safeParse({ name: 'Mapel Uji', category }).success).toBe(true);
+    expect(updateSubjectRequestSchema.safeParse({ category }).success).toBe(true);
+  });
+
+  it('wajib saat tambah, menolak nilai di luar daftar, opsional saat ubah, dan wajib pada attendance-options', () => {
+    const missing = createSubjectRequestSchema.safeParse({ name: 'Mapel Uji' });
+    expect(missing.success).toBe(false);
+    expect(missing.error?.issues[0]).toMatchObject({ path: ['category'], message: 'Pilih kategori mata pelajaran' });
+    expect(createSubjectRequestSchema.safeParse({ name: 'Mapel Uji', category: 'ekstrakurikuler' }).success).toBe(false);
+    expect(updateSubjectRequestSchema.safeParse({ is_active: false }).success).toBe(true);
+    expect(SUBJECT_CATEGORY_OPTIONS.map((category) => SUBJECT_CATEGORY_LABELS[category])).toEqual([
+      'Mata Pelajaran Umum',
+      'Bahasa',
+      'Agama & Mengaji',
+      'Calistung & Pra-Sekolah',
+      'Seni, Olahraga & Teknologi',
+      'Lainnya',
+    ]);
+    expect(attendanceOptionsSchema.safeParse({
+      students: [],
+      subjects: [{ id: UNKNOWN_ID, name: 'Matematika', category: 'general' }],
+    }).success).toBe(true);
+    expect(attendanceOptionsSchema.safeParse({
+      students: [],
+      subjects: [{ id: UNKNOWN_ID, name: 'Matematika' }],
+    }).success).toBe(false);
+  });
+
+  it('inferSubjectCategory memetakan seluruh 25 mapel nyata ke kategori baku dan fallback ke other', () => {
+    const expected: Record<string, (typeof SUBJECT_CATEGORY_OPTIONS)[number]> = {
+      Matematika: 'general',
+      IPA: 'general',
+      IPAS: 'general',
+      Fisika: 'general',
+      Kimia: 'general',
+      IPS: 'general',
+      PKN: 'general',
+      'Bahasa Indonesia': 'language',
+      'Bahasa Inggris': 'language',
+      'Bahasa Arab': 'language',
+      'Bahasa Dayak': 'language',
+      'Mengaji, Tajwid, dan Hafalan': 'religion',
+      "Muroja'ah": 'religion',
+      'Muroja’ah': 'religion',
+      'Pendidikan Agama Islam': 'religion',
+      "Qur'an Hadis": 'religion',
+      'Qur’an Hadis': 'religion',
+      'Akidah Akhlak': 'religion',
+      Fiqih: 'religion',
+      'Sejarah Kebudayaan Islam': 'religion',
+      Calistung: 'early_childhood',
+      Mewarnai: 'early_childhood',
+      'Seni Budaya': 'arts_skills',
+      'Seni Musik': 'arts_skills',
+      'Seni Rupa': 'arts_skills',
+      PJOK: 'arts_skills',
+      TIKOM: 'arts_skills',
+      Pramuka: 'other',
+    };
+    for (const [name, category] of Object.entries(expected)) {
+      expect(inferSubjectCategory(name), name).toBe(category);
+    }
   });
 });
 

@@ -36,6 +36,37 @@ describe('Beranda Orang Tua', () => {
     expect(await screen.findByRole('heading', { name: 'Catatan Belajar', level: 1 })).toBeInTheDocument();
   });
 
+  it('kartu Ringkasan bulan ini memakai proporsi 1+2 horizontal di HP dan sejajar 3 kolom di tablet/desktop', async () => {
+    useFakeBackend();
+    await loginParentA();
+    await choosePeriod('2026-10');
+
+    const stats = await screen.findByRole('list', { name: 'Ringkasan bulan ini' });
+    const listClasses = stats.className.split(/\s+/);
+    expect(listClasses).toContain('grid-cols-2');
+    expect(listClasses).toContain('sm:grid-cols-3');
+    expect(listClasses).not.toContain('grid-cols-3');
+
+    const [sessionsTile, hoursTile, subjectsTile] = within(stats).getAllByRole('listitem');
+    expect(sessionsTile).toBeDefined();
+    expect(hoursTile).toBeDefined();
+    expect(subjectsTile).toBeDefined();
+
+    const featuredClasses = (sessionsTile as HTMLElement).className.split(/\s+/);
+    expect(featuredClasses).toContain('col-span-2');
+    expect(featuredClasses).toContain('sm:col-span-1');
+    expect(featuredClasses).toContain('flex-row');
+    expect(featuredClasses).toContain('sm:flex-col');
+
+    for (const tile of [hoursTile, subjectsTile] as HTMLElement[]) {
+      const classes = tile.className.split(/\s+/);
+      expect(classes).not.toContain('col-span-2');
+      expect(classes).toContain('min-w-0');
+      expect(classes).toContain('flex-col');
+      expect(classes).toContain('justify-between');
+    }
+  });
+
   it('bulan tanpa sesi: tampil keadaan kosong yang ramah, bukan error', async () => {
     useFakeBackend();
     // Pemilih bulan hanya berisi bulan bersesi; bulan kosong dibuka lewat tautan.
@@ -102,18 +133,24 @@ describe('Beranda Orang Tua', () => {
     expect(within(subjects).getAllByRole('listitem')).toHaveLength(5);
   });
 
-  it('isi Beranda tanpa ikon/ilustrasi (maskot & ikon lucide dihapus)', async () => {
+  it('ikon dekoratif di Beranda bersifat aria-hidden dan hadir di setiap bagian utama', async () => {
     useFakeBackend();
     const user = await loginParentA();
     await choosePeriod('2026-10');
-    await user.click(await screen.findByRole('button', { name: 'Buat ringkasan bulanan' }));
+    await user.click(await screen.findByRole('button', { name: 'Lihat ringkasan bulanan' }));
     await screen.findByText('Berkembang baik');
     const regions = [
       screen.getByRole('list', { name: 'Ringkasan bulan ini' }),
-      screen.getByRole('region', { name: 'Ringkasan belajar Oktober' }),
+      screen.getByRole('region', { name: 'Ringkasan tutor Oktober' }),
       screen.getByRole('region', { name: 'Sesi terakhir' }),
       screen.getByRole('region', { name: 'Pelajaran bulan ini' }),
     ];
-    for (const region of regions) expect(region.querySelector('svg')).toBeNull();
+    for (const region of regions) {
+      const svgs = Array.from(region.querySelectorAll('svg'));
+      expect(svgs.length).toBeGreaterThan(0);
+      for (const svg of svgs) {
+        expect(svg).toHaveAttribute('aria-hidden', 'true');
+      }
+    }
   });
 });

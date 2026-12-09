@@ -37,11 +37,18 @@ function Chips({ count }: { count: number }) {
   );
 }
 
-function Stats({ count, columns = 'lg:grid-cols-4', lastWide = false }: { count: number; columns?: string; lastWide?: boolean }) {
+function Stats({ count, columns = 'lg:grid-cols-4', firstWide = false, lastWide = false }: { count: number; columns?: string; firstWide?: boolean; lastWide?: boolean }) {
   return (
-    <div className={cn('grid grid-cols-2 gap-3 sm:gap-4', columns)}>
+    <div className={cn('grid grid-cols-2 gap-2.5 sm:gap-4', columns)}>
       {Array.from({ length: count }, (_, index) => (
-        <Frame key={index} className={cn('flex flex-col gap-3 p-4 sm:p-5', lastWide && index === count - 1 && 'max-lg:col-span-2')}>
+        <Frame
+          key={index}
+          className={cn(
+            'flex flex-col gap-3 p-3.5 sm:p-5',
+            firstWide && index === 0 && 'max-sm:col-span-2 max-sm:flex-row max-sm:items-center max-sm:justify-between',
+            lastWide && index === count - 1 && 'max-lg:col-span-2',
+          )}
+        >
           <div className="flex items-center gap-2.5">
             <Skeleton className="size-8 rounded-full" />
             <Skeleton className="h-3.5 w-20" />
@@ -193,9 +200,9 @@ export function RouteSkeletonContent({ pathname }: { pathname: string }) {
   if (path === '/tutor/absensi') return (<><Description /><Form fields={7} /></>);
   if (path === '/tutor/riwayat') return (<><Description /><Period /><Chips count={2} /><Table columns={7} /></>);
   if (path === '/tutor/honor') return (<><Description /><Period /><Stats count={3} columns="lg:grid-cols-3" /><Table rows={4} columns={6} /></>);
-  if (path === '/tutor/profil') return (<><Description /><Frame className="flex w-full max-w-3xl items-center gap-4 p-4 sm:p-5"><Skeleton className="size-18 rounded-full" /><div className="flex flex-1 flex-col gap-2"><Skeleton className="h-4 w-40" /><Skeleton className="h-3 w-28" /></div></Frame><Form fields={3} /></>);
+  if (path === '/tutor/profil' || path === '/orang-tua-murid/profil') return (<><Description /><Frame className="flex w-full max-w-3xl items-center gap-4 p-4 sm:p-5"><Skeleton className="size-18 rounded-full" /><div className="flex flex-1 flex-col gap-2"><Skeleton className="h-4 w-40" /><Skeleton className="h-3 w-28" /></div></Frame><Form fields={3} /></>);
   if (path === '/orang-tua-murid/tagihan') return (<><Description /><ChildCard /><Stats count={2} columns="sm:grid-cols-2" /><Table rows={3} columns={7} /></>);
-  if (path.startsWith('/orang-tua-murid')) return (<><Description /><ChildCard /><Stats count={3} columns="sm:grid-cols-3" /><Timeline /></>);
+  if (path.startsWith('/orang-tua-murid')) return (<><Description /><ChildCard /><Stats count={3} columns="sm:grid-cols-3" firstWide /><Timeline /></>);
   return (<><Description /><Stats count={4} /><Table /></>);
 }
 
@@ -256,7 +263,7 @@ export function AppShellSkeleton({ role, pathname }: { role?: Role; pathname: st
           <Skeleton className="size-10 rounded-md md:h-9 md:w-60" />
           <Skeleton className="size-8 rounded-full" />
         </div>
-        <div className="flex flex-1 flex-col px-4 pb-8 sm:px-6 lg:ps-2 lg:pe-4">
+        <div className="flex flex-1 flex-col px-4 pt-4 pb-8 sm:px-6 sm:pt-5 lg:ps-2 lg:pe-4 lg:pt-0">
           <div className="mx-auto lg:ms-0 flex w-full max-w-[90rem] flex-1 flex-col gap-4 lg:rounded-xl lg:border lg:border-border lg:bg-surface lg:p-6 lg:shadow-sm">
             <RouteSkeletonContent pathname={pathname} />
           </div>

@@ -19,6 +19,10 @@ function body(code: ErrorCode, message: string, details?: ErrorDetail[]): ErrorR
 const CONSTRAINT_MESSAGES: Record<string, { field: string; message: string }> = {
   users_username_key: { field: 'username', message: 'Username sudah dipakai' },
   users_email_key: { field: 'email', message: 'Email sudah dipakai' },
+  users_parent_access_code_hash_key: {
+    field: 'new_access_code',
+    message: 'ID Akses tidak dapat digunakan. Pilih kombinasi lain.',
+  },
   subjects_name_key: { field: 'name', message: 'Nama mata pelajaran sudah ada' },
   tutor_rates_no_overlap: {
     field: 'effective_from',

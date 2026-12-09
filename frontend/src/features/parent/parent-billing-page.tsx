@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { CalendarCheck, ReceiptText } from 'lucide-react';
+import { CalendarCheck, ClipboardList, ReceiptText } from 'lucide-react';
 import { DataTable } from '../../components/ui/data-display/data-table';
 import { EmptyState, InlineAlert } from '../../components/ui/feedback/states';
 import { QueryView } from '../../components/ui/feedback/query-view';
 import { SkeletonDataTable, SkeletonStatCards } from '../../components/ui/feedback/skeleton';
 import { CountUp } from '../../components/ui/motion/count-up';
+import { HelpPopover } from '../../components/ui/overlay/help-popover';
 import { Card, PageHeader } from '../../components/ui/surfaces/layout-primitives';
 import { formatPeriod, formatRupiah } from '../../lib/format';
 import { currentPeriod } from '../../lib/period';
@@ -29,11 +30,25 @@ function BillingContent({ studentId, studentName, period }: { studentId: string;
         <>
           <dl className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
             <div className="col-span-2 flex flex-col justify-between rounded-xl border border-primary/20 bg-primary-subtle/25 p-4 shadow-xs sm:col-span-1 sm:p-5">
-              <dt className="flex items-center gap-2 text-xs font-medium text-text/80 sm:text-sm">
-                <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary-subtle text-primary">
-                  <ReceiptText className="size-4" />
+              <dt className="flex items-center justify-between gap-2 text-xs font-medium text-text/80 sm:text-sm">
+                <span className="flex items-center gap-2">
+                  <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary-subtle text-primary">
+                    <ReceiptText aria-hidden="true" strokeWidth={1.85} className="size-4" />
+                  </span>
+                  <span>{isCurrentPeriod ? 'Tagihan sementara' : 'Total tagihan'}</span>
                 </span>
-                <span>{isCurrentPeriod ? 'Tagihan sementara' : 'Total tagihan'}</span>
+                <HelpPopover
+                  label="Tagihan bulanan"
+                  title={isCurrentPeriod ? 'Tagihan sementara' : 'Total tagihan'}
+                  align="end"
+                >
+                  <p>
+                    Dihitung berdasarkan tanggal les khusus untuk sesi yang sudah divalidasi. Pada bulan berjalan, total masih bersifat sementara dan dapat bertambah.
+                  </p>
+                  <p>
+                    Sesi yang masih menunggu validasi belum ditagihkan. Halaman ini untuk pemantauan; invoice dan pembayaran resmi melalui Admin.
+                  </p>
+                </HelpPopover>
               </dt>
               <dd className="mt-2 sm:mt-3">
                 <span className="block text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] text-text tabular-nums sm:text-[1.75rem]">
@@ -43,8 +58,8 @@ function BillingContent({ studentId, studentName, period }: { studentId: string;
             </div>
             <div className="col-span-2 flex flex-col justify-between rounded-xl border border-border bg-surface p-4 shadow-xs sm:col-span-1 sm:p-5">
               <dt className="flex items-center gap-2 text-xs font-medium text-muted sm:text-sm">
-                <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-lg bg-info-subtle text-info">
-                  <CalendarCheck className="size-4" />
+                <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-lg bg-info-subtle text-info">
+                  <CalendarCheck aria-hidden="true" strokeWidth={1.85} className="size-4" />
                 </span>
                 <span>Sesi ditagihkan</span>
               </dt>
@@ -71,8 +86,16 @@ function BillingContent({ studentId, studentName, period }: { studentId: string;
             </Card>
           ) : (
             <section aria-labelledby="billing-lines-title" className="overflow-hidden rounded-xl border border-border bg-surface shadow-xs">
-              <div className="border-b border-border/75 bg-surface-muted/55 px-4 py-3.5 sm:px-5">
-                <h2 id="billing-lines-title" className="text-card-title text-text">Rincian sesi</h2>
+              <div className="flex items-center gap-1.5 border-b border-border/75 bg-surface-muted/55 px-4 py-3.5 sm:px-5">
+                <h2 id="billing-lines-title" className="flex items-center gap-2 text-card-title text-text">
+                  <ClipboardList aria-hidden="true" strokeWidth={1.85} className="size-4 shrink-0 text-muted" />
+                  <span>Rincian sesi</span>
+                </h2>
+                <HelpPopover label="Rincian sesi">
+                  <p>
+                    Tarif setiap baris mengikuti jenjang kelas anak saat sesi berlangsung. Perubahan jenjang kelas di masa depan tidak mengubah tagihan bulan yang sudah lewat.
+                  </p>
+                </HelpPopover>
               </div>
               <DataTable
                 caption={`Rincian tagihan ${studentName} ${formatPeriod(period)}`}

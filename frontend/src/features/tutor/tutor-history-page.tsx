@@ -10,16 +10,45 @@ import { LoadingSwitch, SkeletonDataTable } from '../../components/ui/feedback/s
 import { EmptyState, ErrorState, NoResultsState } from '../../components/ui/feedback/states';
 import { FilterSelect } from '../../components/ui/forms/filter-select';
 import { PeriodSelector } from '../../components/ui/forms/period-selector';
+import { HelpPopover } from '../../components/ui/overlay/help-popover';
 import { Card, PageHeader } from '../../components/ui/surfaces/layout-primitives';
 import { usePeriodParam } from '../../hooks/use-period-param';
 import { useRealtimeDate } from '../../hooks/use-realtime-date';
 import { useSearchState } from '../../hooks/use-search-state';
 import { formatDuration, formatLessonDate, formatPeriod, formatRelativeLessonDate, formatShortDate } from '../../lib/format';
 import { queryKeys } from '../../lib/query-keys';
+import { SubjectBadge } from '../shared/subject-icon';
 import { fetchAttendanceOptions, fetchTutorAttendance } from './api';
 import { TutorSessionDialog, useTutorSessionPanel } from './tutor-session-dialog';
 
 const PAGE_SIZE = 20;
+
+/**
+ * Proporsi lebar tetap untuk kolom tabel Riwayat Mengajar (dipakai bersama `table-fixed`).
+ * Kolom `Materi` sengaja tidak dikunci persentasenya agar menampung sisa lebar secara merata,
+ * sehingga tata letak kolom identik di setiap bulan terlepas dari panjang teks isi sel.
+ */
+const HISTORY_COLUMN_WIDTHS = {
+  date: 'w-[12%]',
+  student: 'w-[12%]',
+  grade: 'w-[8%]',
+  subject: 'w-[18%]',
+  duration: 'w-[10%]',
+  validity: 'w-[12%]',
+  actions: 'w-30',
+} as const;
+
+/** Sel tabel/kartu mobile untuk mata pelajaran lengkap dengan badge ikon dinamis. */
+function SubjectCell({ name }: { name: string }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <SubjectBadge name={name} size="sm" />
+      <span className="min-w-0 line-clamp-2 break-words" title={name}>
+        {name}
+      </span>
+    </div>
+  );
+}
 
 /** Riwayat Mengajar — hanya sesi milik tutor login (difilter backend dari session). */
 export function TutorHistoryPage() {
@@ -44,42 +73,86 @@ export function TutorHistoryPage() {
     {
       id: 'date',
       header: 'Tanggal les',
+      meta: { headerClassName: HISTORY_COLUMN_WIDTHS.date },
       cell: ({ row }) => (
         <div className="flex flex-wrap items-baseline gap-x-1.5 whitespace-nowrap sm:block">
           <time dateTime={row.original.lesson_date} className="font-medium text-text tabular-nums sm:block">
             {formatShortDate(row.original.lesson_date)}
           </time>
-          <span aria-hidden className="text-meta text-muted sm:hidden">·</span>
+          <span aria-hidden="true" className="text-meta text-muted sm:hidden">·</span>
           <span className="text-meta text-muted sm:block">{formatRelativeLessonDate(row.original.lesson_date, now)}</span>
         </div>
       ),
     },
-    { accessorKey: 'student_name', header: 'Siswa', meta: { cardTitle: true } },
-    { accessorKey: 'grade', header: 'Kelas', cell: ({ row }) => <span className="whitespace-nowrap">{row.original.grade}</span> },
-    { accessorKey: 'subject_name', header: 'Mata pelajaran' },
-    { id: 'duration', header: 'Durasi', cell: ({ row }) => <span className="whitespace-nowrap tabular-nums">{formatDuration(row.original.duration_minutes)}</span> },
-    { id: 'validity', header: 'Validitas data', cell: ({ row }) => <ValidityBadge validity={row.original.validity} /> },
-    { id: 'material', header: 'Materi', meta: { grow: true }, cell: ({ row }) => <p className="line-clamp-2 sm:max-w-xs sm:min-w-48">{row.original.learning_material}</p> },
+    {
+      accessorKey: 'student_name',
+      header: 'Siswa',
+      meta: { cardTitle: true, headerClassName: HISTORY_COLUMN_WIDTHS.student },
+      cell: ({ row }) => (
+        <span className="line-clamp-2 break-words" title={row.original.student_name}>
+          {row.original.student_name}
+        </span>
+      ),
+    },
+    {
+      accessorKey: 'grade',
+      header: 'Kelas',
+      meta: { headerClassName: HISTORY_COLUMN_WIDTHS.grade },
+      cell: ({ row }) => <span className="whitespace-nowrap">{row.original.grade}</span>,
+    },
+    {
+      accessorKey: 'subject_name',
+      header: 'Mata pelajaran',
+      meta: { headerClassName: HISTORY_COLUMN_WIDTHS.subject },
+      cell: ({ row }) => <SubjectCell name={row.original.subject_name} />,
+    },
+    {
+      id: 'duration',
+      header: 'Durasi',
+      meta: { headerClassName: HISTORY_COLUMN_WIDTHS.duration },
+      cell: ({ row }) => <span className="whitespace-nowrap tabular-nums">{formatDuration(row.original.duration_minutes)}</span>,
+    },
+    {
+      id: 'validity',
+      header: 'Validitas data',
+      meta: { headerClassName: HISTORY_COLUMN_WIDTHS.validity },
+      cell: ({ row }) => <ValidityBadge validity={row.original.validity} />,
+    },
+    {
+      id: 'material',
+      header: 'Materi',
+      cell: ({ row }) => (
+        <p className="line-clamp-2 break-words" title={row.original.learning_material}>
+          {row.original.learning_material}
+        </p>
+      ),
+    },
     {
       id: 'actions',
-      meta: { stickyRight: true },
+      meta: { stickyRight: true, headerClassName: HISTORY_COLUMN_WIDTHS.actions, cellClassName: 'text-end' },
       header: () => <span className="sr-only">Aksi</span>,
       cell: ({ row }) => {
         const needsRevision = row.original.status === 'revision_requested';
         const isActive = panel.selected?.id === row.original.id;
         return (
-          <Button
-            variant={isActive || needsRevision ? 'primary' : 'secondary'}
-            size="sm"
-            title={needsRevision ? 'Revisi sesi' : 'Detail sesi'}
-            icon={needsRevision ? <PencilLine aria-hidden className="size-4" /> : <Eye aria-hidden className="size-4" />}
-            aria-label={`${needsRevision ? 'Revisi' : 'Detail'} sesi ${row.original.student_name} ${formatLessonDate(row.original.lesson_date)}`}
-            aria-expanded={isActive}
-            aria-controls={isActive ? panel.panelId : undefined}
-            onClick={(event) => panel.openSession(row.original, event.currentTarget)}
-          >
-            {needsRevision ? 'Revisi' : 'Detail'}
-          </Button>
+          <div className="flex justify-end">
+            <Button
+              variant={isActive || needsRevision ? 'primary' : 'secondary'}
+              size="sm"
+              title={needsRevision ? 'Revisi sesi' : 'Detail sesi'}
+              icon={
+                needsRevision
+                  ? <PencilLine aria-hidden="true" strokeWidth={1.85} className="size-4" />
+                  : <Eye aria-hidden="true" strokeWidth={1.85} className="size-4" />
+              }
+              aria-label={`${needsRevision ? 'Revisi' : 'Detail'} sesi ${row.original.student_name} ${formatLessonDate(row.original.lesson_date)}`}
+              aria-expanded={isActive}
+              aria-controls={isActive ? panel.panelId : undefined}
+              onClick={(event) => panel.openSession(row.original, event.currentTarget)}
+            >
+              {needsRevision ? 'Revisi' : 'Detail'}
+            </Button>
+          </div>
         );
       },
     },
@@ -122,20 +195,39 @@ export function TutorHistoryPage() {
                   onClick={() => update({ status: '', student_id: '' })}
                   className="col-span-2 inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-primary/25 bg-primary-subtle/50 px-3 py-1.5 text-sm font-medium text-primary transition-colors duration-150 animate-pop-in hover:bg-primary-subtle sm:col-span-1 sm:min-h-8 sm:rounded-full sm:border-0 sm:bg-transparent sm:px-2.5 pointer-coarse:min-h-11 motion-reduce:animate-none motion-reduce:transition-none"
                 >
-                  <RotateCcw aria-hidden className="size-3.5" />
+                  <RotateCcw aria-hidden="true" strokeWidth={1.85} className="size-3.5" />
                   Reset filter
                 </button>
               )}
             </div>
           </div>
 
-          <Link
-            to="/tutor/absensi"
-            className="inline-flex min-h-9 w-full shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-3.5 py-2 text-sm font-medium whitespace-nowrap text-primary-foreground shadow-xs transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring sm:w-auto pointer-coarse:min-h-11 motion-reduce:transition-none"
-          >
-            <NotebookPen aria-hidden className="size-4" />
-            Isi absensi
-          </Link>
+          <div className="flex items-center gap-2 sm:shrink-0">
+            <HelpPopover label="Status dan filter riwayat" title="Periode & arti status" align="end">
+              <p>Periode mengikuti tanggal les berlangsung, bukan tanggal Anda mengisi form.</p>
+              <ul className="space-y-1">
+                <li>
+                  <strong className="font-semibold text-text">Valid</strong>: disetujui dan masuk hitungan honor.
+                </li>
+                <li>
+                  <strong className="font-semibold text-text">Menunggu validasi</strong>: sedang diperiksa.
+                </li>
+                <li>
+                  <strong className="font-semibold text-text">Perlu revisi</strong>: perbaiki lewat tombol Revisi pada baris sesi.
+                </li>
+                <li>
+                  <strong className="font-semibold text-text">Ditolak</strong>: tidak memenuhi validasi dan tidak masuk honor.
+                </li>
+              </ul>
+            </HelpPopover>
+            <Link
+              to="/tutor/absensi"
+              className="inline-flex min-h-9 w-full min-w-0 flex-1 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-3.5 py-2 text-sm font-medium whitespace-nowrap text-primary-foreground shadow-xs transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring sm:w-auto sm:flex-none pointer-coarse:min-h-11 motion-reduce:transition-none"
+            >
+              <NotebookPen aria-hidden="true" strokeWidth={1.85} className="size-4" />
+              Isi absensi
+            </Link>
+          </div>
         </search>
 
         {list.isError && !list.data ? (
@@ -153,6 +245,7 @@ export function TutorHistoryPage() {
                   data={list.data.items}
                   getRowId={(row) => row.id}
                   isFetching={list.isFetching}
+                  tableClassName="table-fixed min-w-[60rem]"
                   pagination={{
                     page,
                     pageSize: PAGE_SIZE,

@@ -2,6 +2,7 @@ import { PaginatedReportList } from './paginated-report-list';
 import { HandCoins, Landmark, Wallet } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { SessionDisclosure } from './session-disclosure';
+import { SubjectBadge } from './subject-icon';
 import type { PayrollPreviewResponse, PayrollTutorSummary } from '@mumtaz/contracts';
 import { Avatar } from '../../components/ui/data-display/avatar';
 import { ValidityBadge } from '../../components/ui/data-display/status-badge';
@@ -55,7 +56,12 @@ export function PayrollSessionLines({ caption, rows, amountLabel }: { caption: s
               <td>
                 {line.student_name} <span className="whitespace-nowrap text-muted">({line.student_grade})</span>
               </td>
-              <td>{line.subject_name}</td>
+              <td>
+                <div className="flex items-center gap-2">
+                  <SubjectBadge name={line.subject_name} size="sm" />
+                  <span className="min-w-0 break-words">{line.subject_name}</span>
+                </div>
+              </td>
               <td className="whitespace-nowrap">{formatDuration(line.duration_minutes)}</td>
               <td><ValidityBadge validity={line.validity} variant="caption" /></td>
               <td className="text-end whitespace-nowrap"><AmountCell amount={line.amount} counted={line.counted} />{line.hourly_rate && <p className="text-meta text-muted">{formatRupiah(line.hourly_rate)}/jam</p>}</td>
@@ -72,6 +78,7 @@ export function rupiahCount(amount: string) {
   return { value: Number(amount), format: (value: number) => formatRupiah(String(value)) };
 }
 
+/** Daftar ringkasan angka honor per tutor pada tampilan Admin. */
 function Breakdown({ items }: { items: { label: string; value: ReactNode; strong?: boolean }[] }) {
   return (
     <dl className="grid grid-cols-2 gap-x-4 gap-y-3 px-4 py-3.5 sm:grid-cols-4 sm:px-5">
@@ -85,6 +92,7 @@ function Breakdown({ items }: { items: { label: string; value: ReactNode; strong
   );
 }
 
+/** Kartu ringkasan honor satu tutor beserta disclosure rincian sesi pada tampilan Admin. */
 function TutorPayrollCard({ tutor }: { tutor: PayrollTutorSummary }) {
   const headingId = `payroll-tutor-${tutor.tutor_id}`;
 
@@ -125,6 +133,7 @@ function TutorPayrollCard({ tutor }: { tutor: PayrollTutorSummary }) {
   );
 }
 
+/** Menampilkan peringatan inline bila ada sesi yang tarifnya belum tersedia di Master Data. */
 export function PayrollWarnings({ warnings }: { warnings: string[] }) {
   return warnings.map((warning) => (
     <InlineAlert key={warning} tone="warning" title="Tarif belum tersedia">
@@ -146,8 +155,8 @@ export function AdminPayrollView({ payroll, tutorId = '' }: { payroll: PayrollPr
         <dl className="grid grid-cols-1 gap-2.5 @xl:grid-cols-3 sm:gap-3.5">
           <div className="flex flex-col justify-between rounded-xl border border-border bg-surface p-4 shadow-xs sm:p-5">
             <dt className="flex items-center gap-2 text-xs font-medium text-muted sm:text-sm">
-              <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-lg bg-info-subtle text-info">
-                <Wallet className="size-4" />
+              <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-lg bg-info-subtle text-info">
+                <Wallet aria-hidden="true" strokeWidth={1.85} className="size-4" />
               </span>
               <span>Total pendapatan kotor</span>
             </dt>
@@ -161,8 +170,8 @@ export function AdminPayrollView({ payroll, tutorId = '' }: { payroll: PayrollPr
 
           <div className="flex flex-col justify-between rounded-xl border border-primary/20 bg-primary-subtle/25 p-4 shadow-xs sm:p-5">
             <dt className="flex items-center gap-2 text-xs font-medium text-text/80 sm:text-sm">
-              <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary-subtle text-primary">
-                <Landmark className="size-4" />
+              <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary-subtle text-primary">
+                <Landmark aria-hidden="true" strokeWidth={1.85} className="size-4" />
               </span>
               <span>Total pendapatan bersih</span>
             </dt>
@@ -176,8 +185,8 @@ export function AdminPayrollView({ payroll, tutorId = '' }: { payroll: PayrollPr
 
           <div className="flex flex-col justify-between rounded-xl border border-warning/25 bg-warning-subtle/35 p-4 shadow-xs sm:p-5">
             <dt className="flex items-center gap-2 text-xs font-medium text-text/80 sm:text-sm">
-              <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-lg bg-warning-subtle text-warning">
-                <HandCoins className="size-4" />
+              <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-lg bg-warning-subtle text-warning">
+                <HandCoins aria-hidden="true" strokeWidth={1.85} className="size-4" />
               </span>
               <span>Total gaji yang harus dibayarkan</span>
             </dt>

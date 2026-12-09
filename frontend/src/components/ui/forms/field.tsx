@@ -188,13 +188,35 @@ export function describedBy(id: string, error?: string, hint?: string): string |
   return undefined;
 }
 
+/** Satu item pilihan pada `CheckboxGroupField`. */
+export interface CheckboxOption {
+  value: string;
+  label: string;
+  /** Ikon dekoratif opsional di sebelah kiri label pilihan (`aria-hidden="true"`). */
+  icon?: ReactNode;
+}
+
+/** Kelompok/section pilihan pada `CheckboxGroupField` mode grid seragam. */
+export interface CheckboxOptionGroup {
+  key: string;
+  label: string;
+  /** Ikon dekoratif opsional untuk header section (`aria-hidden="true"`). */
+  icon?: ReactNode;
+  options: CheckboxOption[];
+}
+
 interface CheckboxGroupFieldProps {
   id: string;
   legend: string;
   required?: boolean;
   hint?: string | undefined;
   error?: string | undefined;
-  options: { value: string; label: string }[];
+  /** Daftar pilihan datar (kompatibilitas lama bila tidak memakai `groups`). */
+  options?: CheckboxOption[];
+  /** Daftar pilihan terkelompok per section dengan grid ukuran seragam. */
+  groups?: CheckboxOptionGroup[];
+  /** Jumlah kolom maksimum pada mode `groups`: `'default'` (1/2/3 kolom) atau `'compact'` (1/2 kolom untuk panel sempit). */
+  columns?: 'default' | 'compact';
   value: readonly string[];
   onChange: (value: string[]) => void;
   /** Batas jumlah pilihan; pilihan lain dinonaktifkan saat batas tercapai. */
@@ -202,42 +224,122 @@ interface CheckboxGroupFieldProps {
   className?: string;
 }
 
-/** Pilihan ganda (checkbox) dalam `fieldset` + `legend`, dengan penanda wajib, hint, dan error. */
-export function CheckboxGroupField({ id, legend, required = false, hint, error, options, value, onChange, max, className }: CheckboxGroupFieldProps) {
+/**
+ * Merender satu kartu checkbox pilihan yang aksesibel dengan ring fokus keyboard dan target sentuh 44px.
+ * Mode `uniform` membuat lebar penuh mengikuti sel grid agar seluruh pilihan sejajar rapi dan membungkus teks panjang.
+ */
+function renderCheckboxOption({
+  option,
+  checked,
+  full,
+  uniform,
+  onToggle,
+}: {
+  option: CheckboxOption;
+  checked: boolean;
+  full: boolean;
+  uniform: boolean;
+  onToggle: (value: string, checked: boolean) => void;
+}) {
+  return (
+    <label
+      key={option.value}
+      className={cn(
+        uniform
+          ? 'group flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-sm leading-snug transition-colors duration-150 pointer-coarse:min-h-11 motion-reduce:transition-none'
+          : 'group inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm transition-colors duration-150 pointer-coarse:min-h-11 motion-reduce:transition-none',
+        'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus-ring',
+        checked
+          ? 'border-primary bg-primary-subtle font-medium text-text shadow-xs'
+          : full
+            ? 'cursor-not-allowed border-border-strong bg-surface text-text opacity-50'
+            : 'border-border-strong bg-surface text-text hover:border-primary/45 hover:bg-surface-muted/70',
+      )}
+    >
+      <input
+        type="checkbox"
+        className="size-4 shrink-0 accent-[var(--color-primary)] focus-visible:outline-none"
+        checked={checked}
+        disabled={!checked && full}
+        onChange={(event) => onToggle(option.value, event.target.checked)}
+      />
+      {option.icon}
+      <span className={cn(uniform && 'min-w-0 break-words')}>{option.label}</span>
+    </label>
+  );
+}
+
+/**
+ * Pilihan ganda (checkbox) dalam `fieldset` + `legend`, dengan penanda wajib, hint, dan error.
+ * Mendukung daftar datar (`options`) maupun daftar terkelompok per section (`groups`) dalam grid seragam.
+ */
+export function CheckboxGroupField({
+  id,
+  legend,
+  required = false,
+  hint,
+  error,
+  options = [],
+  groups,
+  columns = 'default',
+  value,
+  onChange,
+  max,
+  className,
+}: CheckboxGroupFieldProps) {
   const full = max !== undefined && value.length >= max;
   const toggle = (option: string, checked: boolean) =>
     onChange(checked ? [...value, option] : value.filter((selected) => selected !== option));
+  const visibleGroups = groups ? groups.filter((group) => group.options.length > 0) : null;
 
   return (
-    <fieldset className={cn('flex flex-col gap-1.5', className)} aria-describedby={describedBy(id, error, hint)} aria-invalid={Boolean(error) || undefined}>
+    <fieldset className={cn('min-w-0 flex flex-col gap-1.5', className)} aria-describedby={describedBy(id, error, hint)} aria-invalid={Boolean(error) || undefined}>
       <legend className="mb-1.5 text-sm font-medium text-text">
         {legend} <span className="font-normal text-muted">{required ? '(wajib)' : '(opsional)'}</span>
       </legend>
-      <div className="flex flex-wrap gap-2">
-        {options.map((option) => {
-          const checked = value.includes(option.value);
-          return (
-            <label
-              key={option.value}
-              className={cn(
-                'inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm transition-colors duration-150 pointer-coarse:min-h-11 motion-reduce:transition-none',
-                'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus-ring',
-                checked ? 'border-primary bg-primary-subtle font-medium text-text' : 'border-border-strong bg-surface text-text hover:bg-surface-muted',
-                !checked && full && 'cursor-not-allowed opacity-50',
-              )}
-            >
-              <input
-                type="checkbox"
-                className="size-4 accent-[var(--color-primary)]"
-                checked={checked}
-                disabled={!checked && full}
-                onChange={(event) => toggle(option.value, event.target.checked)}
-              />
-              {option.label}
-            </label>
-          );
-        })}
-      </div>
+      {visibleGroups ? (
+        <div className="flex flex-col gap-3">
+          {visibleGroups.map((group) => {
+            const headingId = `${id}-group-${group.key}`;
+            return (
+              <div
+                key={group.key}
+                role="group"
+                aria-labelledby={headingId}
+                className="@container flex flex-col gap-2 rounded-lg border border-border bg-surface-muted/40 p-3"
+              >
+                <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted">
+                  {group.icon}
+                  <p id={headingId}>{group.label}</p>
+                </div>
+                <div className={cn('grid grid-cols-1 gap-2 @[26rem]:grid-cols-2', columns === 'default' && '@[40rem]:grid-cols-3')}>
+                  {group.options.map((option) =>
+                    renderCheckboxOption({
+                      option,
+                      checked: value.includes(option.value),
+                      full,
+                      uniform: true,
+                      onToggle: toggle,
+                    }),
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {options.map((option) =>
+            renderCheckboxOption({
+              option,
+              checked: value.includes(option.value),
+              full,
+              uniform: false,
+              onToggle: toggle,
+            }),
+          )}
+        </div>
+      )}
       {hint && !error && (
         <p id={`${id}-hint`} className="text-meta text-pretty text-muted">
           {hint}

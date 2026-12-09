@@ -17,10 +17,10 @@ beforeEach(() => {
 });
 
 describe('Navigasi portal Orang Tua (sidebar + tab bawah)', () => {
-  it('sidebar berisi Beranda, Catatan Belajar & Tagihan dengan tema parent', async () => {
+  it('sidebar berisi Beranda, Catatan Belajar, Tagihan & Profil dengan tema parent', async () => {
     await loginParent();
     const nav = screen.getByRole('navigation', { name: 'Navigasi utama' });
-    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Beranda', 'Catatan Belajar', 'Tagihan']);
+    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Beranda', 'Catatan Belajar', 'Tagihan', 'Profil']);
     expect(document.documentElement.dataset.appRole).toBe('parent');
   });
 
@@ -38,6 +38,7 @@ describe('Navigasi portal Orang Tua (sidebar + tab bawah)', () => {
   it('keluar lewat menu avatar di header', async () => {
     const user = await loginParent();
     await user.click(screen.getByRole('button', { name: /^Menu akun/ }));
+    expect(await screen.findByRole('menuitem', { name: 'Profil' })).toBeInTheDocument();
     await user.click(await screen.findByRole('menuitem', { name: 'Keluar' }));
     expect(await screen.findByLabelText(/ID Akses Orang Tua/)).toBeInTheDocument();
   });

@@ -254,7 +254,7 @@ export function ParentLoginPage() {
   const afterLogin = useAfterLogin();
   const form = useForm<ParentAccessRequest>({ resolver: zodResolver(parentAccessRequestSchema), defaultValues: { access_code: '' } });
   const error = form.formState.errors.access_code?.message;
-  const hint = 'Kode diberikan Admin secara pribadi. Jangan bagikan kode ini kepada orang lain.';
+  const hint = 'Masukkan ID Akses dari Admin atau ID Akses pribadi Anda. Jangan bagikan kepada orang lain.';
 
   if (session.isPending || session.data) return <AlreadySignedIn role="parent" fields={1} />;
 
@@ -273,12 +273,12 @@ export function ParentLoginPage() {
       <form noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-5">
         {mutation.isError && <InlineAlert tone="danger" title={toApiError(mutation.error).message} />}
         <FormField id="access_code" label="ID Akses Orang Tua" required hint={hint} error={error}>
-          <Input
+          <PasswordInput
             id="access_code"
-            type="password"
+            visibilityLabel="kode akses"
             inputSize="lg"
             autoComplete="off"
-            autoCapitalize="characters"
+            autoCapitalize="none"
             spellCheck={false}
             aria-invalid={Boolean(error)}
             aria-describedby={describedBy('access_code', error, hint)}

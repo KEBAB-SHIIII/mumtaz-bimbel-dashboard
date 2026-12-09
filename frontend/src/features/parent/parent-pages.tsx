@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { BookMarked, BookOpen, CalendarCheck, Clock, History, type LucideIcon } from 'lucide-react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { m } from 'motion/react';
 import { useId, useState, type ReactNode } from 'react';
@@ -14,11 +15,13 @@ import { Avatar } from '../../components/ui/data-display/avatar';
 import { Pagination } from '../../components/ui/data-display/data-table';
 import { EmptyState, ErrorState } from '../../components/ui/feedback/states';
 import { FilterSelect } from '../../components/ui/forms/filter-select';
+import { HelpPopover } from '../../components/ui/overlay/help-popover';
 import { Card, PageHeader } from '../../components/ui/surfaces/layout-primitives';
 import { PeriodSelector } from '../../components/ui/forms/period-selector';
 import { QueryView } from '../../components/ui/feedback/query-view';
 import { LoadingSwitch, SkeletonCardList, SkeletonProfile, SkeletonStatCards } from '../../components/ui/feedback/skeleton';
 import { useIsDesktop } from '../../components/ui/overlay/side-panel';
+import { cn } from '../../lib/cn';
 import { formatDuration, formatLessonDate, formatPeriod, formatRelativeLessonDate } from '../../lib/format';
 import { usePeriodParam } from '../../hooks/use-period-param';
 import { useRealtimeDate } from '../../hooks/use-realtime-date';
@@ -37,6 +40,7 @@ import {
   MonthlyLearningSummaryCard,
   SessionSummaryPanel,
 } from './learning-summary-card';
+import { SubjectBadge, SubjectIcon } from './subject-icon';
 import { sessionCardStyle, subjectStyle } from './subject-style';
 
 /** Anak terpilih dari URL; default anak pertama yang terhubung. */
@@ -239,16 +243,29 @@ function SessionNoteBoard({
                         </span>
                       )}
                     </div>
-                    <h3 id={headingId} className="mt-2 text-[15px] font-semibold leading-snug tracking-tight text-balance break-words text-text">
-                      {session.subject_name}
-                    </h3>
-                    <p className="mt-0.5 text-meta text-muted tabular-nums">
-                      {session.grade && `${session.grade} · `}Tutor {session.tutor_name} · {formatDuration(session.duration_minutes)}
-                    </p>
+                    <div className="mt-2.5 flex items-start gap-2.5">
+                      <span
+                        aria-hidden="true"
+                        className={`grid size-8 shrink-0 place-items-center rounded-lg bg-white/80 ring-1 ring-inset ring-black/5 ${tone.accentTextClass}`}
+                      >
+                        <SubjectIcon name={session.subject_name} className="size-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <h3 id={headingId} className="text-[15px] font-semibold leading-snug tracking-tight text-balance break-words text-text">
+                          {session.subject_name}
+                        </h3>
+                        <p className="mt-0.5 text-meta text-muted tabular-nums">
+                          {session.grade && `${session.grade} · `}Tutor {session.tutor_name} · {formatDuration(session.duration_minutes)}
+                        </p>
+                      </div>
+                    </div>
                   </header>
 
                   <div className="mt-3.5 rounded-lg bg-white/80 px-3.5 py-2.5 ring-1 ring-inset ring-black/5">
-                    <p className={`text-meta font-semibold ${tone.accentTextClass}`}>Materi</p>
+                    <p className={`flex items-center gap-1.5 text-meta font-semibold ${tone.accentTextClass}`}>
+                      <BookOpen aria-hidden="true" strokeWidth={1.85} className="size-3.5 shrink-0" />
+                      <span>Materi</span>
+                    </p>
                     <ExpandableText
                       text={session.learning_material}
                       lines={2}
@@ -412,16 +429,59 @@ export function ParentDashboardPage() {
 }
 
 const STAT_TONES = {
-  blue: 'bg-pastel-blue',
-  teal: 'bg-pastel-teal',
-  amber: 'bg-pastel-amber',
+  blue: { card: 'bg-pastel-blue', icon: 'text-ink-blue' },
+  teal: { card: 'bg-pastel-teal', icon: 'text-ink-teal' },
+  amber: { card: 'bg-pastel-amber', icon: 'text-ink-amber' },
 } as const;
 
-function StatTile({ label, value, unit, tone }: { label: string; value: string; unit: string; tone: keyof typeof STAT_TONES }) {
+/**
+ * Kartu metrik Ringkasan bulan ini:
+ * - `featured` di HP (`< sm`): span 2 kolom dengan tata letak horizontal ringkas (`[ikon + label]` di kiri, `[angka satuan]` di kanan) agar hierarki utama langsung terbaca.
+ * - Kartu pendukung di HP: 2 kolom sejajar (`Waktu belajar` & `Mata pelajaran`) dengan baseline nilai rata bawah.
+ * - Tablet/Desktop (`>= sm`): ketiga kartu tampil seragam dalam 3 kolom sejajar.
+ */
+function StatTile({
+  label,
+  value,
+  unit,
+  tone,
+  icon: Icon,
+  featured = false,
+}: {
+  label: string;
+  value: string;
+  unit: string;
+  tone: keyof typeof STAT_TONES;
+  icon: LucideIcon;
+  featured?: boolean;
+}) {
+  const styles = STAT_TONES[tone];
   return (
-    <li className={`flex flex-col gap-2 rounded-2xl p-3 sm:gap-3 sm:p-4 ${STAT_TONES[tone]}`}>
-      <span className="text-meta font-semibold text-text">{label}</span>
-      <p className="flex flex-col sm:flex-row sm:items-baseline sm:gap-1.5">
+    <li
+      className={cn(
+        'flex min-w-0 rounded-2xl',
+        featured
+          ? 'col-span-2 flex-row items-center justify-between gap-3 px-4 py-3.5 sm:col-span-1 sm:flex-col sm:items-stretch sm:justify-between sm:p-4'
+          : 'flex-col justify-between gap-2.5 p-3.5 sm:gap-3 sm:p-4',
+        styles.card,
+      )}
+    >
+      <div className={cn('flex min-w-0 items-center', featured ? 'gap-2.5 sm:gap-2' : 'gap-2')}>
+        <span
+          aria-hidden="true"
+          className={cn(
+            'grid shrink-0 place-items-center rounded-lg bg-white/75',
+            featured ? 'size-8 sm:size-7' : 'size-7',
+            styles.icon,
+          )}
+        >
+          <Icon aria-hidden="true" strokeWidth={1.85} className="size-4" />
+        </span>
+        <span className={cn('font-semibold text-text', featured ? 'text-sm sm:text-meta' : 'text-meta')}>
+          {label}
+        </span>
+      </div>
+      <p className={cn('flex items-baseline gap-x-1.5', featured ? 'shrink-0' : 'flex-wrap gap-y-0.5')}>
         <span className="text-2xl font-bold text-text tabular-nums sm:text-3xl">{value}</span>
         <span className="text-meta text-muted">{unit}</span>
       </p>
@@ -429,12 +489,32 @@ function StatTile({ label, value, unit, tone }: { label: string; value: string; 
   );
 }
 
-function SectionCard({ id, title, actions, children }: { id: string; title: string; actions?: ReactNode; children: ReactNode }) {
+function SectionCard({
+  id,
+  title,
+  help,
+  icon: Icon,
+  actions,
+  children,
+}: {
+  id: string;
+  title: string;
+  help?: ReactNode;
+  icon?: LucideIcon | undefined;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <section aria-labelledby={id} className="h-full rounded-2xl border border-border bg-surface px-4 pt-4 pb-2 sm:px-5 sm:pt-5">
       {/* Tinggi header tetap (h-7) di semua kartu; aksi memakai margin negatif agar area sentuh 44px tidak menambah tinggi. */}
       <div className="flex h-7 items-center justify-between gap-3">
-        <h2 id={id} className="text-card-title text-text">{title}</h2>
+        <div className="flex min-w-0 items-center gap-1.5">
+          <h2 id={id} className="flex min-w-0 items-center gap-2 text-card-title text-text">
+            {Icon && <Icon aria-hidden="true" strokeWidth={1.85} className="size-4 shrink-0 text-muted" />}
+            <span className="truncate">{title}</span>
+          </h2>
+          {help}
+        </div>
         {actions}
       </div>
       {children}
@@ -462,11 +542,22 @@ function HomeContent({ studentId, period }: { studentId: string; period: string 
       {({ summary: data, progress: detail }) => {
         return (
           <>
-            <ul aria-label="Ringkasan bulan ini" className="grid grid-cols-3 gap-2 sm:gap-4">
-              <StatTile tone="blue" label="Sesi belajar" value={String(data.approved_sessions)} unit="sesi" />
-              <StatTile tone="teal" label="Waktu belajar" value={formatHours(data.approved_duration_minutes)} unit="jam" />
-              <StatTile tone="amber" label="Mata pelajaran" value={String(data.subject_sessions.length)} unit="mapel" />
-            </ul>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-meta font-semibold text-muted">Ringkasan bulan ini</p>
+                <HelpPopover label="Ringkasan bulan ini" align="end">
+                  <p>
+                    Angka Sesi belajar, Waktu belajar, dan Mata pelajaran hanya menghitung sesi yang sudah diverifikasi pada bulan terpilih.
+                  </p>
+                  <p>Sesi yang baru dicatat tutor dan masih menunggu validasi belum ditampilkan di sini.</p>
+                </HelpPopover>
+              </div>
+              <ul aria-label="Ringkasan bulan ini" className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4">
+                <StatTile featured tone="blue" icon={CalendarCheck} label="Sesi belajar" value={String(data.approved_sessions)} unit="sesi" />
+                <StatTile tone="teal" icon={Clock} label="Waktu belajar" value={formatHours(data.approved_duration_minutes)} unit="jam" />
+                <StatTile tone="amber" icon={BookOpen} label="Mata pelajaran" value={String(data.subject_sessions.length)} unit="mapel" />
+              </ul>
+            </div>
 
             {data.approved_sessions === 0 ? (
               <Card>
@@ -487,30 +578,33 @@ function HomeContent({ studentId, period }: { studentId: string; period: string 
                   <SectionCard
                     id="recent-sessions-title"
                     title="Sesi terakhir"
+                    help={
+                      <HelpPopover label="Sesi terakhir">
+                        <p>Menampilkan maksimal 5 sesi terverifikasi terbaru pada bulan terpilih beserta tutor dan durasi belajar.</p>
+                        <p>Pilih Lihat semua catatan untuk membaca catatan lengkap tiap sesi.</p>
+                      </HelpPopover>
+                    }
+                    icon={History}
                     actions={<Link to={notesLink} className="-my-2.5 -me-2 inline-flex min-h-11 items-center rounded-md px-2 text-sm font-semibold text-primary hover:text-ink-blue hover:underline focus-visible:outline-2 focus-visible:outline-primary">Lihat semua catatan</Link>}
                   >
                     <ol className="mt-2 divide-y divide-border">
-                      {detail.sessions.slice(0, 5).map((session) => {
-                        const style = subjectStyle(session.subject_name);
-                        return (
-                          <li key={session.id} className="flex items-center gap-3 py-3">
-                            {/* Penanda warna mapel (tanpa ikon): garis tegak tipis di kiri. */}
-                            <span aria-hidden className={`h-9 w-1 shrink-0 rounded-full ${style.barClass}`} />
-                            <div className="min-w-0 flex-1">
-                              <p className="font-semibold break-words text-text">{session.subject_name}</p>
-                              <p className="text-meta text-muted">{session.tutor_name} · {formatDuration(session.duration_minutes)}</p>
-                            </div>
-                            <div className="flex shrink-0 flex-col items-end text-right">
-                              <span className="text-meta font-semibold text-text">
-                                {formatRelativeLessonDate(session.lesson_date, now)}
-                              </span>
-                              <time dateTime={session.lesson_date} className="text-meta text-muted">
-                                {formatShortDate(session.lesson_date)}
-                              </time>
-                            </div>
-                          </li>
-                        );
-                      })}
+                      {detail.sessions.slice(0, 5).map((session) => (
+                        <li key={session.id} className="flex items-center gap-3 py-3">
+                          <SubjectBadge name={session.subject_name} size="md" />
+                          <div className="min-w-0 flex-1">
+                            <p className="font-semibold break-words text-text">{session.subject_name}</p>
+                            <p className="text-meta text-muted">{session.tutor_name} · {formatDuration(session.duration_minutes)}</p>
+                          </div>
+                          <div className="flex shrink-0 flex-col items-end text-right">
+                            <span className="text-meta font-semibold text-text">
+                              {formatRelativeLessonDate(session.lesson_date, now)}
+                            </span>
+                            <time dateTime={session.lesson_date} className="text-meta text-muted">
+                              {formatShortDate(session.lesson_date)}
+                            </time>
+                          </div>
+                        </li>
+                      ))}
                     </ol>
                   </SectionCard>
                   <SubjectsCard items={data.subject_sessions} />
@@ -532,15 +626,28 @@ function SubjectsCard({ items }: { items: { name: string; sessions: number }[] }
   const maxSessions = Math.max(1, ...items.map((item) => item.sessions));
   const visible = expanded ? items : items.slice(0, SUBJECTS_COLLAPSED);
   return (
-    <SectionCard id="subjects-title" title="Pelajaran bulan ini">
+    <SectionCard
+      id="subjects-title"
+      title="Pelajaran bulan ini"
+      help={
+        <HelpPopover label="Pelajaran bulan ini" align="end">
+          <p>Menunjukkan jumlah sesi terverifikasi untuk setiap mata pelajaran pada bulan terpilih.</p>
+          <p>Panjang garis membandingkan porsi antar mata pelajaran; satu sesi bisa mencakup lebih dari satu mapel.</p>
+        </HelpPopover>
+      }
+      icon={BookMarked}
+    >
       <ul className="mt-2 divide-y divide-border">
         {visible.map((item) => {
           const style = subjectStyle(item.name);
           return (
             <li key={item.name} className="py-3">
               <div className="flex min-w-0 flex-col gap-1.5">
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 break-words text-sm font-semibold text-text">{item.name}</span>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <SubjectBadge name={item.name} size="sm" />
+                    <span className="min-w-0 break-words text-sm font-semibold text-text">{item.name}</span>
+                  </div>
                   <span className="shrink-0 text-meta text-muted tabular-nums">{item.sessions} sesi</span>
                 </div>
                 <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-surface-muted">
@@ -598,7 +705,16 @@ function HistoryList({ studentId, period }: { studentId: string; period: string 
   return (
     <QueryView query={progress} skeleton={<Card><SkeletonCardList count={4} /></Card>}>
       {(data) => (
-        <Card title="Semua sesi" description={formatPeriod(period)}>
+        <Card
+          title="Semua sesi"
+          help={
+            <HelpPopover label="Semua sesi">
+              <p>Setiap kartu menampilkan materi dan catatan asli dari tutor untuk sesi yang sudah diverifikasi.</p>
+              <p>Pilih Lihat ringkasan tutor untuk membaca poin kelebihan, hal yang perlu dilatih, dan fokus berikutnya.</p>
+            </HelpPopover>
+          }
+          description={formatPeriod(period)}
+        >
           {data.sessions.length === 0 ? (
             <EmptyState title="Belum ada sesi terverifikasi" description={`Belum ada sesi yang diverifikasi pada ${formatPeriod(period)}.`} />
           ) : (

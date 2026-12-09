@@ -35,7 +35,7 @@ function AccessCodeDialog({ issued, onClose }: { issued: ParentAccessCodeIssued 
     >
       <div className="flex flex-col gap-4">
         <InlineAlert tone="warning" title="Salin dan simpan sekarang">
-          Setelah dialog ditutup kode tidak dapat dilihat lagi. Sampaikan ke wali secara pribadi; jika hilang, rotasi kode.
+          Setelah dialog ditutup kode tidak dapat dilihat lagi. Sampaikan ke wali secara pribadi; orang tua/wali wajib membuat ID Akses pribadi di menu Profil setelah login sebelum menggunakan menu lainnya. Jika lupa, gunakan Rotasi kode.
         </InlineAlert>
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
           <code className="flex-1 rounded-xl border border-border/80 bg-surface-muted/60 px-3.5 py-2.5 font-mono text-sm tracking-wider text-text break-all">{issued.access_code}</code>
@@ -169,7 +169,7 @@ function ParentFormDialog({
         open={open}
         onClose={onClose}
         title={isEdit ? 'Ubah orang tua/wali' : 'Tambah orang tua/wali'}
-        description={isEdit ? undefined : 'ID Akses acak akan dibuat otomatis dan ditampilkan sekali setelah disimpan.'}
+        description={isEdit ? undefined : 'ID Akses sementara akan dibuat otomatis dan ditampilkan sekali setelah disimpan.'}
         footer={
           <>
             <Button variant="secondary" onClick={onClose} disabled={mutation.isPending}>Batal</Button>
@@ -320,7 +320,7 @@ export function ParentsPage() {
         onClose={() => { setRotating(null); rotate.reset(); }}
         onConfirm={() => rotating && rotate.mutate(rotating.id)}
         title="Rotasi ID Akses?"
-        description={`Kode lama milik ${rotating?.full_name ?? ''} langsung tidak berlaku dan sesi login wali dicabut. Kode baru ditampilkan sekali.`}
+        description={`Kode lama milik ${rotating?.full_name ?? ''} langsung tidak berlaku, sesi login wali dicabut, dan wali wajib membuat ID Akses pribadi baru saat login kembali.`}
         confirmLabel="Rotasi kode"
         tone="danger"
         loading={rotate.isPending}
