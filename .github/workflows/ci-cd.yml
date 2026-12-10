@@ -24,8 +24,8 @@ concurrency:
 env:
   IMAGE: ghcr.io/kebab-shiiii/mumtaz-bimbel
   AZURE_RESOURCE_GROUP: rg-mumtaz
-  AZURE_CONTAINER_APP: mumtaz-bimbel
-  APP_URL: https://mumtaz-bimbel.blueisland-f1eff200.indonesiacentral.azurecontainerapps.io
+  AZURE_CONTAINER_APP: mumtaz-dashboard
+  APP_URL: https://app.mumtazbimbel.web.id
 
 jobs:
   verify:
