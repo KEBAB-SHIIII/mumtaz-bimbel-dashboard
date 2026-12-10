@@ -197,4 +197,31 @@ describe('createSheetsExporter (konfigurasi)', () => {
     expect(exporter).toBeInstanceOf(SheetsApiExporter);
     expect(exporter?.spreadsheetId).toBe('demo-sheet');
   });
+
+  const jsonEnv = (keyJson: string, keyFile?: string) =>
+    makeTestEnv({
+      GOOGLE_SHEETS_EXPORT_ENABLED: 'true',
+      GOOGLE_SHEETS_SPREADSHEET_ID: 'demo-sheet',
+      GOOGLE_SERVICE_ACCOUNT_KEY_JSON: keyJson,
+      ...(keyFile ? { GOOGLE_SERVICE_ACCOUNT_KEY_FILE: keyFile } : {}),
+    });
+
+  it('key dari env GOOGLE_SERVICE_ACCOUNT_KEY_JSON (tanpa file) → exporter aktif', () => {
+    const { logger } = recordingLogger();
+    const keyJson = JSON.stringify({ client_email: 'svc@example.test', private_key: FAKE_PRIVATE_KEY });
+    const exporter = createSheetsExporter(jsonEnv(keyJson), logger);
+    expect(exporter).toBeInstanceOf(SheetsApiExporter);
+    expect(exporter?.spreadsheetId).toBe('demo-sheet');
+  });
+
+  it('KEY_JSON diutamakan atas KEY_FILE; JSON tidak valid → null tanpa mencatat isinya', () => {
+    const { logger, lines } = recordingLogger();
+    const valid = join(dir, 'valid-json-precedence.json');
+    writeFileSync(valid, JSON.stringify({ client_email: 'svc@example.test', private_key: FAKE_PRIVATE_KEY }));
+
+    expect(createSheetsExporter(jsonEnv('{"private_key": "FAKE-TEST-ONLY-SECRET"', valid), logger)).toBeNull();
+    expect(createSheetsExporter(jsonEnv(JSON.stringify({ private_key: 'FAKE-TEST-ONLY-SECRET' })), logger)).toBeNull();
+    expect(lines.join('\n')).not.toMatch(/FAKE-TEST-ONLY|svc@example/);
+    expect(lines.join('\n')).toMatch(/GOOGLE_SERVICE_ACCOUNT_KEY_JSON bukan key service account/);
+  });
 });

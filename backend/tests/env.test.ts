@@ -88,6 +88,14 @@ describe('parseEnv', () => {
     expect(() => makeTestEnv({ TRUST_PROXY: 'true' })).toThrow(/TRUST_PROXY/);
   });
 
+  it('ekspor Sheets aktif wajib punya key: file ATAU JSON (env), plus spreadsheet ID', () => {
+    const sheets = { GOOGLE_SHEETS_EXPORT_ENABLED: 'true', GOOGLE_SHEETS_SPREADSHEET_ID: 'demo-sheet' };
+    expect(() => makeTestEnv(sheets)).toThrow(/GOOGLE_SERVICE_ACCOUNT_KEY_FILE/);
+    expect(makeTestEnv({ ...sheets, GOOGLE_SERVICE_ACCOUNT_KEY_FILE: './secrets/key.json' }).GOOGLE_SHEETS_EXPORT_ENABLED).toBe(true);
+    expect(makeTestEnv({ ...sheets, GOOGLE_SERVICE_ACCOUNT_KEY_JSON: '{"client_email":"x"}' }).GOOGLE_SERVICE_ACCOUNT_KEY_JSON).toBe('{"client_email":"x"}');
+    expect(() => makeTestEnv({ GOOGLE_SHEETS_EXPORT_ENABLED: 'true', GOOGLE_SERVICE_ACCOUNT_KEY_JSON: '{}' })).toThrow(/GOOGLE_SHEETS_SPREADSHEET_ID/);
+  });
+
   it('memperlakukan nilai kosong sebagai tidak diset', () => {
     const env = makeTestEnv({ ANOMALY_MODEL_NAME: '', DATABASE_MIGRATION_URL: '', ANOMALY_SERVICE_URL: '' });
     expect(env.ANOMALY_MODEL_NAME).toBeUndefined();

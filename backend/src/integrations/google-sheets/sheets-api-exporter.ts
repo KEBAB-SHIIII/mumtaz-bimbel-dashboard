@@ -228,26 +228,44 @@ export function createSheetsApiClient(credentials: ServiceAccountKey, timeoutMs:
 }
 
 /**
- * Exporter live hanya bila `GOOGLE_SHEETS_EXPORT_ENABLED=true` dan key file ada.
- * Selain itu `null` → endpoint ekspor mengembalikan 503 (tidak ada fake success).
+ * Membaca key service account: `GOOGLE_SERVICE_ACCOUNT_KEY_JSON` (isi JSON dari env/secret) diutamakan,
+ * lalu `GOOGLE_SERVICE_ACCOUNT_KEY_FILE`. Mengembalikan `null` bila tidak ada/tidak valid; isi key tidak pernah dicatat.
  */
-export function createSheetsExporter(env: Env, logger: Logger): GoogleSheetsExporter | null {
-  if (!env.GOOGLE_SHEETS_EXPORT_ENABLED || !env.GOOGLE_SHEETS_SPREADSHEET_ID || !env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE) return null;
+function loadServiceAccountKey(env: Env, logger: Logger): ServiceAccountKey | null {
+  const parse = (raw: string): unknown => {
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  };
+
+  if (env.GOOGLE_SERVICE_ACCOUNT_KEY_JSON) {
+    const credentials = parse(env.GOOGLE_SERVICE_ACCOUNT_KEY_JSON);
+    if (isServiceAccountKey(credentials)) return credentials;
+    logger.warn('sheets_key_json_invalid', { message: 'GOOGLE_SERVICE_ACCOUNT_KEY_JSON bukan key service account yang valid; ekspor dinonaktifkan' });
+    return null;
+  }
+
+  if (!env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE) return null;
   const keyFile = resolve(env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE);
   if (!existsSync(keyFile)) {
     logger.warn('sheets_key_file_missing', { message: 'GOOGLE_SERVICE_ACCOUNT_KEY_FILE tidak ditemukan; ekspor dinonaktifkan' });
     return null;
   }
-  let credentials: unknown;
-  try {
-    credentials = JSON.parse(readFileSync(keyFile, 'utf8'));
-  } catch {
-    credentials = null;
-  }
-  if (!isServiceAccountKey(credentials)) {
-    // Isi file tidak pernah dicatat.
-    logger.warn('sheets_key_file_invalid', { message: 'GOOGLE_SERVICE_ACCOUNT_KEY_FILE bukan key service account yang valid; ekspor dinonaktifkan' });
-    return null;
-  }
+  const credentials = parse(readFileSync(keyFile, 'utf8'));
+  if (isServiceAccountKey(credentials)) return credentials;
+  logger.warn('sheets_key_file_invalid', { message: 'GOOGLE_SERVICE_ACCOUNT_KEY_FILE bukan key service account yang valid; ekspor dinonaktifkan' });
+  return null;
+}
+
+/**
+ * Exporter live hanya bila `GOOGLE_SHEETS_EXPORT_ENABLED=true` dan key (JSON env atau file) valid.
+ * Selain itu `null` → endpoint ekspor mengembalikan 503 (tidak ada fake success).
+ */
+export function createSheetsExporter(env: Env, logger: Logger): GoogleSheetsExporter | null {
+  if (!env.GOOGLE_SHEETS_EXPORT_ENABLED || !env.GOOGLE_SHEETS_SPREADSHEET_ID) return null;
+  const credentials = loadServiceAccountKey(env, logger);
+  if (!credentials) return null;
   return new SheetsApiExporter(env.GOOGLE_SHEETS_SPREADSHEET_ID, createSheetsApiClient(credentials, env.GOOGLE_SHEETS_TIMEOUT_MS));
 }
