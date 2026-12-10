@@ -38,6 +38,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # Frontend mengimpor @mumtaz/contracts lewat dist/; di runner bersih dist belum ada.
+      - run: npm run build -w @mumtaz/contracts
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
