@@ -39,6 +39,9 @@ RUN node -e "const f='package.json',p=require('./'+f);p.workspaces=p.workspaces.
 
 # --- 3. Runtime ------------------------------------------------------------------------
 FROM node:${NODE_VERSION}-bookworm-slim AS runtime
+# Menghubungkan package GHCR ke repo (tampil di halaman repo & izin GITHUB_TOKEN untuk Actions).
+LABEL org.opencontainers.image.source="https://github.com/KEBAB-SHIIII/mumtaz-bimbel-dashboard" \
+      org.opencontainers.image.description="Mumtaz Bimbel: API Express + SPA frontend dalam satu image"
 ENV NODE_ENV=production \
     PORT=3001 \
     FRONTEND_DIST_DIR=../frontend/dist
