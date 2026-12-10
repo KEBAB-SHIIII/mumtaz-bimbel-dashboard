@@ -2,7 +2,7 @@ import type { SheetExportHeader, SheetExportRow } from '@mumtaz/contracts';
 
 /**
  * Port ekspor laporan bulanan ke Google Sheets (docs/16).
- * Implementasi live (`googleapis`) dibuat pada Phase 08; test memakai fake in-memory.
+ * Implementasi live (`@googleapis/sheets`) dibuat pada Phase 08; test memakai fake in-memory.
  * Hanya dipanggil dari alur ekspor Admin, tidak pernah dari submit Tutor.
  */
 export interface SheetTabState {
