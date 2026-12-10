@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { sheets_v4 } from 'googleapis';
+import type { sheets_v4 } from '@googleapis/sheets';
 import { afterAll, describe, expect, it } from 'vitest';
 import { SHEET_EXPORT_HEADERS, type SheetExportRow } from '@mumtaz/contracts';
 import { EXPECTED_EXPORT_ROWS_2026_10 } from '@mumtaz/contracts/fixtures';

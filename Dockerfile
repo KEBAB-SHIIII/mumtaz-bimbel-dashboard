@@ -32,7 +32,10 @@ COPY backend/package.json backend/
 # workspace frontend dibuang dari manifest lalu dependency di-resolve dari lockfile yang sama.
 RUN node -e "const f='package.json',p=require('./'+f);p.workspaces=p.workspaces.filter(w=>w!=='frontend');delete p.devDependencies;require('fs').writeFileSync(f,JSON.stringify(p))" \
  && npm install --omit=dev --no-audit --no-fund --ignore-scripts=false \
- && npm cache clean --force
+ && npm cache clean --force \
+# PGlite (DB in-memory untuk test) ikut terpasang sebagai peer dependency opsional drizzle-orm;
+# runtime memakai driver `pg`, jadi dibuang dari image produksi.
+ && rm -rf node_modules/@electric-sql
 
 # --- 3. Runtime ------------------------------------------------------------------------
 FROM node:${NODE_VERSION}-bookworm-slim AS runtime

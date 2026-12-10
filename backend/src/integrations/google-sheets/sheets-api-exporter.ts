@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { google, type sheets_v4 } from 'googleapis';
+import { auth as googleAuth, sheets as googleSheets, type sheets_v4 } from '@googleapis/sheets';
 import { reportLayout, REPORT_HEADER_ROWS } from './report-layout.js';
 import { formatPeriodLabel, isManagedSheetTitle, periodFromSheetTitle, periodSchema } from '@mumtaz/contracts';
 import type { Env } from '../../config/env.js';
@@ -198,12 +198,12 @@ function isServiceAccountKey(value: unknown): value is ServiceAccountKey {
 
 /** Klien Google Sheets API v4 dengan service account (scope spreadsheets saja). */
 export function createSheetsApiClient(credentials: ServiceAccountKey, timeoutMs: number): SheetsApiClient {
-  const auth = new google.auth.JWT({
+  const auth = new googleAuth.JWT({
     email: credentials.client_email,
     key: credentials.private_key,
     scopes: ['https://www.googleapis.com/auth/spreadsheets'],
   });
-  const sheets = google.sheets({ version: 'v4', auth, timeout: timeoutMs });
+  const sheets = googleSheets({ version: 'v4', auth, timeout: timeoutMs });
   return {
     async listSheets(spreadsheetId) {
       const { data } = await sheets.spreadsheets.get({
