@@ -101,6 +101,7 @@ describe('integrationStatus', () => {
     expect(integrationStatus(makeTestEnv())).toEqual({
       googleSheetsExport: 'disabled',
       anomalyProvider: 'not_configured',
+      learningSummaryProvider: 'not_configured',
     });
   });
 
@@ -108,6 +109,7 @@ describe('integrationStatus', () => {
     expect(integrationStatus(makeTestEnv({ ANOMALY_SERVICE_URL: 'http://localhost:8000' }))).toEqual({
       googleSheetsExport: 'disabled',
       anomalyProvider: 'ml_fastapi',
+      learningSummaryProvider: 'not_configured',
     });
   });
 });
