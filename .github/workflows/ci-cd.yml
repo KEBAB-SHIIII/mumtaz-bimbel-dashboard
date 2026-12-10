@@ -1,0 +1,123 @@
+# CI/CD Mumtaz Bimbel
+# - Pull request ke main : typecheck, lint, test, build image (tanpa push/deploy).
+# - Push ke main         : semua di atas + push image ke GHCR, migrasi DB, update Azure Container App.
+#
+# Secret/variable GitHub yang dibutuhkan (Settings → Secrets and variables → Actions):
+#   secrets.AZURE_CLIENT_ID, secrets.AZURE_TENANT_ID, secrets.AZURE_SUBSCRIPTION_ID  (login OIDC, tanpa password)
+#   secrets.DATABASE_MIGRATION_URL                                                   (koneksi direct Neon untuk migrasi)
+name: CI/CD
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  IMAGE: ghcr.io/kebab-shiiii/mumtaz-bimbel
+  AZURE_RESOURCE_GROUP: rg-mumtaz
+  AZURE_CONTAINER_APP: mumtaz-bimbel
+  APP_URL: https://mumtaz-bimbel.blueisland-f1eff200.indonesiacentral.azurecontainerapps.io
+
+jobs:
+  verify:
+    name: Typecheck, lint, test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+
+  image:
+    name: Build image
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: meta
+        run: echo "tag=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: |
+            ${{ env.IMAGE }}:${{ steps.meta.outputs.tag }}
+            ${{ env.IMAGE }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    name: Migrate & deploy to Azure
+    if: github.event_name != 'pull_request'
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TAG: ${{ needs.image.outputs.tag }}
+    steps:
+      - name: Run database migrations
+        env:
+          DATABASE_MIGRATION_URL: ${{ secrets.DATABASE_MIGRATION_URL }}
+        # Migrasi hanya butuh koneksi DB; secret session/pepper diisi acak karena divalidasi parseEnv tapi tidak dipakai.
+        run: |
+          docker run --rm \
+            -e NODE_ENV=production \
+            -e FRONTEND_ORIGIN="$APP_URL" \
+            -e DATABASE_URL="$DATABASE_MIGRATION_URL" \
+            -e DATABASE_MIGRATION_URL="$DATABASE_MIGRATION_URL" \
+            -e SESSION_SECRET="$(openssl rand -hex 32)" \
+            -e PARENT_ACCESS_CODE_PEPPER="$(openssl rand -hex 32)" \
+            "$IMAGE:$TAG" node dist/scripts/migrate.js
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Update Container App image
+        run: |
+          az config set extension.use_dynamic_install=yes_without_prompt
+          az containerapp update \
+            --name "$AZURE_CONTAINER_APP" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --image "$IMAGE:$TAG" \
+            --output none
+
+      - name: Smoke test
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS -m 10 "$APP_URL/api/v1/health"; then echo; echo "Health OK"; exit 0; fi
+            sleep 10
+          done
+          echo "Health check gagal setelah deploy" >&2
+          exit 1
