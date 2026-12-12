@@ -81,15 +81,15 @@ const ADMIN_PANEL = 'bg-linear-to-br from-brand-gradient-from/55 via-brand-gradi
 /** Panel kiri desktop: ilustrasi edukatif + ringkasan manfaat portal. */
 function IllustrationPanel({ copy, role }: { copy: PortalCopy; role: Role }) {
   return (
-    <aside className="hidden p-4 lg:flex">
-      <div className={`relative flex flex-1 flex-col overflow-hidden rounded-3xl px-10 py-9 ${role === 'admin' ? ADMIN_PANEL : 'bg-background'}`}>
-        <BrandMark linkToLanding={role === 'parent'} className="self-start" />
-        <div className="flex flex-1 items-center justify-center py-8">
-          <AuthIllustration className="w-full max-w-[30rem]" />
+    <aside className="hidden min-h-0 p-4 lg:flex">
+      <div className={`relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl px-8 py-6 xl:px-10 xl:py-8 ${role === 'admin' ? ADMIN_PANEL : 'bg-background'}`}>
+        <BrandMark linkToLanding={role === 'parent'} className="shrink-0 self-start" />
+        <div className="flex min-h-0 flex-1 items-center justify-center py-4 xl:py-6">
+          <AuthIllustration role={role} className="h-auto max-h-full w-auto max-w-[min(100%,28rem)]" />
         </div>
-        <div className="max-w-md">
-          <p className="font-display text-2xl font-extrabold tracking-tight text-balance text-text">{copy.panelTitle}</p>
-          <p className="mt-2 text-base text-pretty text-muted">{copy.panelText}</p>
+        <div className="max-w-md shrink-0">
+          <p className="font-display text-xl font-extrabold tracking-tight text-balance text-text xl:text-2xl">{copy.panelTitle}</p>
+          <p className="mt-1.5 text-sm text-pretty text-muted xl:mt-2 xl:text-base">{copy.panelText}</p>
         </div>
       </div>
     </aside>
@@ -104,22 +104,22 @@ function AuthLayout({ role, children }: { role: Role; children: ReactNode }) {
   }, [copy.name]);
 
   return (
-    <main className={`${themeOf(role)} min-h-dvh bg-background lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:bg-surface`}>
+    <main className={`${themeOf(role)} min-h-dvh bg-background lg:grid lg:h-dvh lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:overflow-hidden lg:bg-surface`}>
       <IllustrationPanel copy={copy} role={role} />
-      <div className="flex min-h-dvh flex-col px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-6 sm:px-8 lg:px-12">
-        <BrandMark linkToLanding={isParent} className="self-center lg:hidden" />
-        <div className="flex flex-1 items-center justify-center py-8">
-          <div className="w-full max-w-[26rem] animate-fade-up rounded-2xl border border-border bg-surface p-6 shadow-sm motion-reduce:animate-none sm:p-8 lg:rounded-none lg:border-0 lg:p-0 lg:shadow-none">
-            <h1 className="font-display text-[1.75rem]/tight font-extrabold tracking-tight text-balance text-text sm:text-[2rem]/tight">{copy.title}</h1>
-            <p className="mt-2 text-base text-pretty text-muted">{copy.description}</p>
-            <div className="mt-7">{children}</div>
-            <div className="mt-6 flex gap-3 rounded-lg border border-border bg-background p-4 text-sm text-pretty text-muted">
+      <div className="flex min-h-dvh flex-col px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-8 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:px-12 lg:py-6">
+        <BrandMark linkToLanding={isParent} className="shrink-0 self-center lg:hidden" />
+        <div className="my-auto flex w-full justify-center py-5 lg:py-4">
+          <div className="w-full max-w-[26rem] animate-fade-up rounded-2xl border border-border bg-surface p-6 shadow-sm motion-reduce:animate-none sm:p-7 lg:rounded-none lg:border-0 lg:p-0 lg:shadow-none">
+            <h1 className="font-display text-[1.625rem]/tight font-extrabold tracking-tight text-balance text-text sm:text-[1.875rem]/tight xl:text-[2rem]/tight">{copy.title}</h1>
+            <p className="mt-1.5 text-sm text-pretty text-muted sm:mt-2 sm:text-base">{copy.description}</p>
+            <div className="mt-5 sm:mt-6">{children}</div>
+            <div className="mt-5 flex gap-3 rounded-lg border border-border bg-background p-3.5 text-sm text-pretty text-muted sm:mt-6 sm:p-4">
               <LifeBuoy aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
               <p>{copy.help}</p>
             </div>
           </div>
         </div>
-        <footer className={`flex flex-col items-center gap-1 text-sm text-muted sm:flex-row ${isParent ? 'justify-between' : 'justify-center'}`}>
+        <footer className={`flex shrink-0 flex-col items-center gap-1 text-sm text-muted sm:flex-row ${isParent ? 'justify-between' : 'justify-center'}`}>
           {isParent && (
             <a href={LANDING_URL} className="inline-flex min-h-11 items-center gap-1.5 font-medium text-primary underline-offset-4 hover:underline sm:min-h-0">
               <ArrowLeft aria-hidden className="size-4" />
@@ -153,20 +153,20 @@ function useAfterLogin() {
 /** Kerangka halaman login (refresh): geometri sama dengan `AuthLayout`, jadi form muncul tanpa lompatan. */
 function AuthSkeleton({ role, fields }: { role: Role; fields: number }) {
   return (
-    <SkeletonRegion label="Memuat…" className={`${themeOf(role)} min-h-dvh bg-background lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:bg-surface`}>
-      <div aria-hidden className="hidden p-4 lg:flex">
+    <SkeletonRegion label="Memuat…" className={`${themeOf(role)} min-h-dvh bg-background lg:grid lg:h-dvh lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:overflow-hidden lg:bg-surface`}>
+      <div aria-hidden className="hidden min-h-0 p-4 lg:flex">
         <div className={`flex-1 rounded-3xl ${role === 'admin' ? ADMIN_PANEL : 'bg-background'}`} />
       </div>
-      <div aria-hidden className="flex min-h-dvh flex-col px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-6 sm:px-8 lg:px-12">
-        <div className="flex items-center justify-center gap-2.5 lg:hidden">
+      <div aria-hidden className="flex min-h-dvh flex-col px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-8 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:px-12 lg:py-6">
+        <div className="flex shrink-0 items-center justify-center gap-2.5 lg:hidden">
           <Skeleton className="size-10 rounded-full" />
           <Skeleton className="h-4 w-32" />
         </div>
-        <div className="flex flex-1 items-center justify-center py-8">
-          <div className="w-full max-w-[26rem] rounded-2xl border border-border bg-surface p-6 sm:p-8 lg:rounded-none lg:border-0 lg:p-0">
+        <div className="my-auto flex w-full justify-center py-5 lg:py-4">
+          <div className="w-full max-w-[26rem] rounded-2xl border border-border bg-surface p-6 sm:p-7 lg:rounded-none lg:border-0 lg:p-0">
             <Skeleton className="h-8 w-64" />
             <Skeleton className="mt-3 h-4 w-full" />
-            <div className="mt-7 flex flex-col gap-5">
+            <div className="mt-5 flex flex-col gap-4 sm:mt-6 sm:gap-5">
               {Array.from({ length: fields }, (_, index) => (
                 <div key={index} className="flex flex-col gap-1.5">
                   <Skeleton className="h-3.5 w-24" />
@@ -175,7 +175,7 @@ function AuthSkeleton({ role, fields }: { role: Role; fields: number }) {
               ))}
               <Skeleton className="mt-1 h-12 w-full rounded-lg" />
             </div>
-            <Skeleton className="mt-6 h-16 w-full rounded-lg" />
+            <Skeleton className="mt-5 h-16 w-full rounded-lg sm:mt-6" />
           </div>
         </div>
       </div>
@@ -207,7 +207,7 @@ function StaffLoginPage({ portal }: { portal: StaffPortal }) {
 
   return (
     <AuthLayout role={portal}>
-      <form noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-5">
+      <form noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-4 sm:gap-5">
         {mutation.isError && <InlineAlert tone="danger" title={toApiError(mutation.error).message} />}
         <FormField id="username" label="Username" required error={errors.username?.message}>
           <Input
@@ -270,7 +270,7 @@ export function ParentLoginPage() {
 
   return (
     <AuthLayout role="parent">
-      <form noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-5">
+      <form noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-4 sm:gap-5">
         {mutation.isError && <InlineAlert tone="danger" title={toApiError(mutation.error).message} />}
         <FormField id="access_code" label="ID Akses Orang Tua" required hint={hint} error={error}>
           <PasswordInput
