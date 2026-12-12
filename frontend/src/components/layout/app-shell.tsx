@@ -79,14 +79,16 @@ export function AppShell() {
   };
 
   return (
-    <HeaderSlotContext.Provider value={slots}>
+    <HeaderSlotContext value={slots}>
       <div className="min-h-dvh bg-background lg:flex">
-        <a
-          href="#main"
-          className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-[60] focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:shadow-md"
-        >
-          Lewati ke konten
-        </a>
+        <div className="pointer-events-none fixed inset-s-3 top-3 z-60">
+          <a
+            href="#main"
+            className="sr-only focus:not-sr-only focus:pointer-events-auto focus:inline-block focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:shadow-md"
+          >
+            Lewati ke konten
+          </a>
+        </div>
 
         <aside
           className={cn(
@@ -104,7 +106,7 @@ export function AppShell() {
           />
           <DialogPanel
             transition
-            className="fixed inset-y-0 start-0 w-[min(18rem,85vw)] bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] ps-[env(safe-area-inset-left)] shadow-lg transition duration-300 ease-out data-closed:-translate-x-full data-leave:duration-200 data-leave:ease-in motion-reduce:transition-none"
+            className="fixed inset-y-0 inset-s-0 w-[min(18rem,85vw)] bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] ps-[env(safe-area-inset-left)] shadow-lg transition duration-300 ease-out data-closed:-translate-x-full data-leave:duration-200 data-leave:ease-in motion-reduce:transition-none"
           >
             <DialogTitle className="sr-only">Menu navigasi</DialogTitle>
             <Sidebar {...sidebarProps} variant="drawer" onClose={() => setDrawerOpen(false)} />
@@ -146,7 +148,7 @@ export function AppShell() {
               isParent ? 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]' : 'pb-8',
             )}
           >
-            <div className="mx-auto lg:ms-0 flex w-full max-w-[90rem] flex-1 flex-col gap-4 lg:rounded-xl lg:border lg:border-border lg:bg-surface lg:p-6 lg:shadow-sm">
+            <div className="mx-auto flex w-full max-w-360 flex-1 flex-col gap-4 lg:ms-0 lg:rounded-xl lg:border lg:border-border lg:bg-surface lg:p-6 lg:shadow-sm">
               {/* Pindah halaman: isi frame memudar + naik 6px (keyframe), sidebar & header diam. */}
               <div key={location.pathname} className="flex flex-1 flex-col gap-4">
                 <Suspense
@@ -166,11 +168,11 @@ export function AppShell() {
         {/* Slot sidebar kanan (desktop ≥ 1024px): penuh dari tepi atas hingga bawah (`h-dvh`), menempel di tepi kanan sejajar sidebar kiri, dan otomatis hilang saat kosong (`empty:hidden`). */}
         <div
           ref={setRightPanelSlot}
-          className="sticky top-0 z-40 hidden h-dvh shrink-0 lg:block empty:hidden"
+          className="sticky top-0 z-40 hidden h-dvh shrink-0 lg:block lg:empty:hidden"
         />
 
         {isParent && <ParentBottomNav locked={credentialRequired} />}
       </div>
-    </HeaderSlotContext.Provider>
+    </HeaderSlotContext>
   );
 }
