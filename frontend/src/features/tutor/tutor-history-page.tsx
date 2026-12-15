@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Eye, NotebookPen, PencilLine, RotateCcw } from 'lucide-react';
+import { Eye, PencilLine, RotateCcw } from 'lucide-react';
 import { Link } from 'react-router';
 import { sessionStatusSchema, type TutorSession } from '@mumtaz/contracts';
 import { Button } from '../../components/ui/actions/button';
@@ -168,10 +168,31 @@ export function TutorHistoryPage() {
         <search
           role="search"
           aria-label="Filter riwayat mengajar"
-          className="flex flex-col gap-2.5 border-b border-border bg-surface-muted/40 p-3.5 sm:px-5 sm:py-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-3"
+          className="flex flex-col gap-2.5 border-b border-border bg-surface-muted/40 p-3.5 sm:px-5 sm:py-3 lg:flex-row lg:flex-wrap lg:items-center lg:gap-3"
         >
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2.5">
-            <PeriodSelector value={period} onChange={setPeriod} hideLabel fullWidthOnMobile />
+            <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1 sm:flex-none">
+                <PeriodSelector value={period} onChange={setPeriod} hideLabel fullWidthOnMobile />
+              </div>
+              <HelpPopover label="Status dan filter riwayat" title="Periode & arti status" align="end">
+                <p>Periode mengikuti tanggal les berlangsung, bukan tanggal Anda mengisi form.</p>
+                <ul className="space-y-1">
+                  <li>
+                    <strong className="font-semibold text-text">Valid</strong>: disetujui dan masuk hitungan honor.
+                  </li>
+                  <li>
+                    <strong className="font-semibold text-text">Menunggu validasi</strong>: sedang diperiksa.
+                  </li>
+                  <li>
+                    <strong className="font-semibold text-text">Perlu revisi</strong>: perbaiki lewat tombol Revisi pada baris sesi.
+                  </li>
+                  <li>
+                    <strong className="font-semibold text-text">Ditolak</strong>: tidak memenuhi validasi dan tidak masuk honor.
+                  </li>
+                </ul>
+              </HelpPopover>
+            </div>
             <div role="group" aria-label="Filter sesi" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
               <FilterSelect
                 label="Status"
@@ -202,32 +223,6 @@ export function TutorHistoryPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:shrink-0">
-            <HelpPopover label="Status dan filter riwayat" title="Periode & arti status" align="end">
-              <p>Periode mengikuti tanggal les berlangsung, bukan tanggal Anda mengisi form.</p>
-              <ul className="space-y-1">
-                <li>
-                  <strong className="font-semibold text-text">Valid</strong>: disetujui dan masuk hitungan honor.
-                </li>
-                <li>
-                  <strong className="font-semibold text-text">Menunggu validasi</strong>: sedang diperiksa.
-                </li>
-                <li>
-                  <strong className="font-semibold text-text">Perlu revisi</strong>: perbaiki lewat tombol Revisi pada baris sesi.
-                </li>
-                <li>
-                  <strong className="font-semibold text-text">Ditolak</strong>: tidak memenuhi validasi dan tidak masuk honor.
-                </li>
-              </ul>
-            </HelpPopover>
-            <Link
-              to="/tutor/absensi"
-              className="inline-flex min-h-9 w-full min-w-0 flex-1 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-3.5 py-2 text-sm font-medium whitespace-nowrap text-primary-foreground shadow-xs transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring sm:w-auto sm:flex-none pointer-coarse:min-h-11 motion-reduce:transition-none"
-            >
-              <NotebookPen aria-hidden="true" strokeWidth={1.85} className="size-4" />
-              Isi absensi
-            </Link>
-          </div>
         </search>
 
         {list.isError && !list.data ? (

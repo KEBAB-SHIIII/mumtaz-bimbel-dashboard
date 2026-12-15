@@ -64,12 +64,12 @@ const STATUS_TILE_TONES: Record<StatusMetricTone, { activeCard: string; activeIc
   },
 };
 
-/** Aksi utama tutor: penuh lebar di HP agar simetris, sejajar dengan pemilih periode di layar lebih besar. */
+/** Aksi utama tutor: sebaris dengan pemilih periode di semua ukuran layar. */
 function FillAttendanceCta() {
   return (
     <Link
       to="/tutor/absensi"
-      className="inline-flex min-h-9 w-full shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-3.5 py-2 text-sm font-medium whitespace-nowrap text-primary-foreground shadow-xs transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring sm:w-auto pointer-coarse:min-h-11 motion-reduce:transition-none"
+      className="inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-3.5 py-2 text-sm font-medium whitespace-nowrap text-primary-foreground shadow-xs transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring pointer-coarse:min-h-[2.875rem] motion-reduce:transition-none"
     >
       <NotebookPen aria-hidden="true" strokeWidth={1.85} className="size-4" />
       Isi absensi
@@ -204,8 +204,10 @@ export function TutorDashboardPage() {
           <h2 className="text-page-title-mobile text-balance text-text lg:text-page-title">Halo, {user.full_name}!</h2>
           <p className="mt-0.5 text-sm text-pretty text-muted sm:mt-1">Ringkasan mengajar {formatPeriod(period)}.</p>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2.5">
-          <PeriodSelector value={period} onChange={setPeriod} hideLabel fullWidthOnMobile />
+        <div className="flex items-center gap-2 sm:gap-2.5">
+          <div className="min-w-0 flex-1 sm:flex-none">
+            <PeriodSelector value={period} onChange={setPeriod} hideLabel fullWidthOnMobile compactOnMobile />
+          </div>
           <FillAttendanceCta />
         </div>
       </div>

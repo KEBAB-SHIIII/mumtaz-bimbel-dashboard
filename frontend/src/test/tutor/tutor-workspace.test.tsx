@@ -138,8 +138,11 @@ describe('Tutor: Dashboard (Calm Editorial Workspace)', () => {
     const cta = screen.getByRole('link', { name: 'Isi absensi' });
     expect(cta).toBeInTheDocument();
     expect(cta.className).toContain('text-primary-foreground');
-    expect(cta.className).toContain('w-full');
+    // Mobile: CTA sebaris dengan pemilih periode (tidak lagi penuh lebar di bawahnya).
+    expect(cta.className).not.toContain('w-full');
+    expect(cta.className).toContain('shrink-0');
     expect(cta.className).toContain('min-h-9');
+    expect(cta.parentElement?.className ?? '').not.toContain('flex-col');
     expect(cta.className).not.toContain('text-primary-ink');
     expect(cta.className).not.toContain('bg-primary-hover');
 
@@ -253,10 +256,10 @@ describe('Tutor: Riwayat Mengajar (toolbar <search> & auto-close panel)', () => 
     expect(filterGroup.className).toContain('grid-cols-2');
     expect(within(filterGroup).getByRole('button', { name: /^Status/ })).toBeInTheDocument();
     expect(within(filterGroup).getByRole('button', { name: /^Siswa/ })).toBeInTheDocument();
-    const cta = within(searchBar).getByRole('link', { name: 'Isi absensi' });
-    expect(cta.className).toContain('text-primary-foreground');
-    expect(cta.className).toContain('w-full');
-    expect(cta.className).not.toContain('text-primary-ink');
+    // CTA "Isi absensi" tidak diulang di Riwayat; bantuan status sebaris dengan pemilih periode.
+    expect(within(searchBar).queryByRole('link', { name: 'Isi absensi' })).not.toBeInTheDocument();
+    const help = within(searchBar).getByRole('button', { name: /Status dan filter riwayat/ });
+    expect(help.closest('div.flex.items-center')).toContainElement(within(searchBar).getByLabelText('Periode'));
 
     const trigger = await screen.findByRole('button', { name: 'Detail sesi Aisyah 1 Oktober 2026' });
     await user.click(trigger);
