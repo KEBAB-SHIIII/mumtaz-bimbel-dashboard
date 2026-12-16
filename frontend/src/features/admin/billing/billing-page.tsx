@@ -191,11 +191,11 @@ function PaymentActions({ family, period }: { family: BillingFamily; period: str
   return (
     <>
       {family.payment_status === 'paid' ? (
-        <Button variant="secondary" size="sm" className="shrink-0" icon={<Undo2 aria-hidden className="size-4" />} aria-label={`Batalkan lunas ${name}`} onClick={() => setDialog('cancel')}>
+        <Button variant="ghost" size="sm" className="shrink-0 text-muted hover:text-text" icon={<Undo2 aria-hidden className="size-4" />} aria-label={`Batalkan lunas ${name}`} onClick={() => setDialog('cancel')}>
           Batalkan lunas
         </Button>
       ) : (
-        <Button variant="secondary" size="sm" className="shrink-0" icon={<CircleCheck aria-hidden className="size-4" />} aria-label={`${family.payment_status === 'mismatch' ? 'Perbarui pelunasan' : 'Tandai lunas'} ${name}`} onClick={() => setDialog('mark')}>
+        <Button variant="primary" size="sm" className="shrink-0" icon={<CircleCheck aria-hidden className="size-4" />} aria-label={`${family.payment_status === 'mismatch' ? 'Perbarui pelunasan' : 'Tandai lunas'} ${name}`} onClick={() => setDialog('mark')}>
           {family.payment_status === 'mismatch' ? 'Perbarui pelunasan' : 'Tandai lunas'}
         </Button>
       )}
@@ -247,25 +247,27 @@ function FamilyInvoice({ family, period }: { family: BillingFamily; period: stri
             )}
           </div>
         </div>
-        <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-3 sm:justify-end sm:border-t-0 sm:pt-0">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-border/60 pt-3 sm:flex-nowrap sm:justify-end sm:border-t-0 sm:pt-0">
           <div className="min-w-0 text-start sm:text-end">
             <p className="text-meta text-muted">Total tagihan · {family.sessions} sesi</p>
-            <p className="text-base font-semibold tabular-nums text-text">{formatRupiah(family.total_amount)}</p>
-            <div className="mt-1"><PaymentBadge status={family.payment_status} paidOn={family.paid_on} outstanding={family.outstanding_amount} /></div>
+            <div className="mt-0.5 flex flex-wrap items-center gap-2 sm:justify-end">
+              <span className="text-base font-semibold tabular-nums text-text">{formatRupiah(family.total_amount)}</span>
+              <PaymentBadge status={family.payment_status} paidOn={family.paid_on} outstanding={family.outstanding_amount} variant="subtle" />
+            </div>
           </div>
-          <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
-          <PaymentActions family={family} period={period} />
-          <Button
-            variant="primary"
-            size="sm"
-            className="shrink-0"
-            icon={<Download aria-hidden className="size-4" />}
-            loading={download.isPending}
-            aria-label={`Unduh invoice PDF ${name}`}
-            onClick={() => download.mutate()}
-          >
-            Unduh PDF
-          </Button>
+          <div className="flex shrink-0 items-center gap-2 sm:border-s sm:border-border/75 sm:ps-4">
+            <PaymentActions family={family} period={period} />
+            <Button
+              variant="secondary"
+              size="sm"
+              className="shrink-0"
+              icon={<Download aria-hidden className="size-4" />}
+              loading={download.isPending}
+              aria-label={`Unduh invoice PDF ${name}`}
+              onClick={() => download.mutate()}
+            >
+              PDF
+            </Button>
           </div>
         </div>
       </div>
@@ -319,30 +321,31 @@ export function BillingPage() {
       <div
         role="search"
         aria-label="Filter penagihan"
-        className="flex flex-col gap-2.5 rounded-xl border border-border bg-surface p-3 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-4"
+        className="flex flex-col gap-2.5 rounded-xl border border-border bg-surface p-3 shadow-xs md:flex-row md:items-center md:justify-between md:gap-3"
       >
-        <div className="w-full sm:max-w-xs">
-          <label htmlFor="billing-family-filter" className="sr-only">Orang tua atau anak</label>
-          <SearchSelect
-            id="billing-family-filter"
-            placeholder="Cari nama orang tua atau anak…"
-            value={values.family}
-            onChange={(next) => update({ family: next })}
-            items={[{ value: '', label: 'Semua orang tua' }, ...familyOptions]}
+        <div className="flex min-w-0 flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-2">
+          <div className="w-full sm:w-60">
+            <label htmlFor="billing-family-filter" className="sr-only">Orang tua atau anak</label>
+            <SearchSelect
+              id="billing-family-filter"
+              placeholder="Cari nama orang tua atau anak…"
+              value={values.family}
+              onChange={(next) => update({ family: next })}
+              items={[{ value: '', label: 'Semua orang tua' }, ...familyOptions]}
+            />
+          </div>
+          <SegmentedControl
+            label="Status pembayaran"
+            options={STATUS_OPTIONS}
+            value={statusFilter}
+            onChange={(next) => update({ status: next === 'all' ? '' : next })}
+            className="self-start sm:self-auto"
           />
         </div>
-        <div className="w-full sm:w-auto">
+        <div className="w-full md:w-auto">
           <PeriodSelector value={period} onChange={setPeriod} hideLabel fullWidthOnMobile />
         </div>
       </div>
-
-      <SegmentedControl
-        label="Status pembayaran"
-        options={STATUS_OPTIONS}
-        value={statusFilter}
-        onChange={(next) => update({ status: next === 'all' ? '' : next })}
-        className="self-start"
-      />
 
       <QueryView
         query={billing}
