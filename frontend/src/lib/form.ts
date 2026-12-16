@@ -8,15 +8,19 @@ export function stripEmpty<T extends Record<string, unknown>>(values: T): Partia
 }
 
 /**
- * Validasi nilai form dengan schema kontrak (sama dengan backend). Error ditampilkan
- * di dekat field; mengembalikan payload siap kirim atau `null` bila tidak valid.
+ * Validasi nilai form dengan schema kontrak (sama dengan backend). Error pertama tiap field
+ * ditampilkan di dekat input; mengembalikan payload siap kirim atau `null` bila tidak valid.
  */
 export function validateWith<F extends FieldValues, S extends z.ZodType>(form: UseFormReturn<F>, schema: S, payload: unknown): z.output<S> | null {
   const result = schema.safeParse(payload);
   if (result.success) return result.data;
+  const seen = new Set<string>();
   for (const issue of result.error.issues) {
     const field = issue.code === 'unrecognized_keys' ? issue.keys[0] : issue.path.map(String).join('.');
-    if (field) form.setError(field as Path<F>, { message: issue.message });
+    if (field && !seen.has(field)) {
+      seen.add(field);
+      form.setError(field as Path<F>, { message: issue.message });
+    }
   }
   return null;
 }

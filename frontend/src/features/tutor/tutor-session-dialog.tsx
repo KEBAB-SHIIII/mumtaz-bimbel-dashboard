@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Calendar, ChevronLeft, ChevronRight, Clock, PencilLine, Send } from 'lucide-react';
+import { BookOpen, Calendar, ChevronLeft, ChevronRight, Clock, NotebookPen, PencilLine, Send } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type MutableRefObject } from 'react';
 import { useForm } from 'react-hook-form';
 import {
@@ -30,6 +30,7 @@ import {
   toEditablePayload,
   type AttendanceFormValues,
 } from '../shared/attendance-fields';
+import { SubjectIcon } from '../shared/subject-icon';
 import { fetchAttendanceOptions, reviseAttendance } from './api';
 
 export interface TutorSessionEditState {
@@ -182,9 +183,9 @@ function SessionFeedbackAlert({ session }: { session: TutorSession }) {
 
 /**
  * Tampilan baca detail sesi Tutor dalam 4 lapisan editorial:
- * 1. Fokus sesi (status validitas + durasi, mata pelajaran, identitas murid) berlatar warna status lembut.
+ * 1. Fokus sesi (status validitas + durasi, ikon mapel dinamis, identitas murid) berlatar warna status lembut.
  * 2. Strip jadwal (tanggal & jam les) berlatar netral tipis, 2 kolom responsif (1 kolom di < 360px).
- * 3. Isi pembelajaran full-width (blok materi beraksen sage tipis + catatan belajar lega).
+ * 3. Isi pembelajaran full-width (blok materi & catatan pembelajaran dengan header berikon rapi).
  * 4. Jejak validasi tenang di bawah garis pemisah halus.
  */
 function TutorSessionDetailBody({
@@ -198,7 +199,7 @@ function TutorSessionDetailBody({
 }) {
   return (
     <div className="flex flex-col gap-4">
-      {/* 1. Fokus Sesi: status, durasi, mata pelajaran, dan identitas murid */}
+      {/* 1. Fokus Sesi: status, durasi, ikon & nama mata pelajaran, dan identitas murid */}
       <section
         aria-label="Ringkasan sesi"
         className={cn('rounded-xl border px-3.5 py-3 sm:px-4 sm:py-3.5', sessionHeroTone(session.validity, revised))}
@@ -206,21 +207,31 @@ function TutorSessionDetailBody({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <ValidityBadge validity={revised ? null : session.validity} />
           <span className="inline-flex items-center gap-1 rounded-full bg-surface/85 px-2.5 py-0.5 text-meta font-medium text-text tabular-nums ring-1 ring-inset ring-border/70">
-            <Clock aria-hidden className="size-3 shrink-0 text-muted" />
+            <Clock aria-hidden="true" strokeWidth={1.85} className="size-3 shrink-0 text-muted" />
             {formatDuration(session.duration_minutes)}
           </span>
         </div>
 
-        <h3 className="mt-2.5 text-[15px] font-semibold leading-snug text-balance [overflow-wrap:anywhere] text-text">
-          {session.subject_name}
-        </h3>
-        <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-meta leading-relaxed text-pretty text-muted">
-          <span className="font-medium text-text/90">{session.student_name}</span>
-          <span aria-hidden>·</span>
-          <span>
-            {session.grade} · {session.school_name}
+        <div className="mt-2.5 flex items-start gap-2.5">
+          <span
+            aria-hidden="true"
+            className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface/85 text-primary ring-1 ring-inset ring-border/70"
+          >
+            <SubjectIcon name={session.subject_name} className="size-4" />
           </span>
-        </p>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-[15px] font-semibold leading-snug text-balance [overflow-wrap:anywhere] text-text">
+              {session.subject_name}
+            </h3>
+            <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-meta leading-relaxed text-pretty text-muted">
+              <span className="font-medium text-text/90">{session.student_name}</span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {session.grade} · {session.school_name}
+              </span>
+            </p>
+          </div>
+        </div>
       </section>
 
       {showFeedbackAlert && <SessionFeedbackAlert session={session} />}
@@ -230,7 +241,7 @@ function TutorSessionDetailBody({
         <dl className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 min-[360px]:gap-x-4">
           <div className="min-w-0">
             <dt className="flex items-center gap-1.5 text-meta font-medium text-muted">
-              <Calendar aria-hidden className="size-3.5 shrink-0 text-primary/80" />
+              <Calendar aria-hidden="true" strokeWidth={1.85} className="size-3.5 shrink-0 text-primary/80" />
               Tanggal les
             </dt>
             <dd className="mt-1 text-sm font-medium text-text">
@@ -239,7 +250,7 @@ function TutorSessionDetailBody({
           </div>
           <div className="min-w-0 min-[360px]:border-s min-[360px]:border-border/70 min-[360px]:ps-4">
             <dt className="flex items-center gap-1.5 text-meta font-medium text-muted">
-              <Clock aria-hidden className="size-3.5 shrink-0 text-primary/80" />
+              <Clock aria-hidden="true" strokeWidth={1.85} className="size-3.5 shrink-0 text-primary/80" />
               Jam les
             </dt>
             <dd className="mt-1 text-sm font-medium text-text tabular-nums">
@@ -249,28 +260,29 @@ function TutorSessionDetailBody({
         </dl>
       </section>
 
-      {/* 3. Isi Pembelajaran: blok full-width agar nyaman dibaca di HP maupun desktop */}
+      {/* 3. Isi Pembelajaran: blok full-width dengan header berikon rapi tanpa garis dekoratif kiri */}
       <section aria-label="Isi pembelajaran" className="flex flex-col gap-3">
         <div className="rounded-xl border border-primary/15 bg-primary-subtle/35 px-3.5 py-3 sm:px-4">
-          <div className="flex items-stretch gap-2.5">
-            <span aria-hidden className="my-0.5 w-0.5 shrink-0 rounded-full bg-primary/55" />
-            <div className="min-w-0 flex-1">
-              <p className="text-meta font-semibold text-primary">Materi pembelajaran</p>
-              <p className="mt-1 text-sm font-medium leading-relaxed text-pretty [overflow-wrap:anywhere] text-text">
-                {session.learning_material}
-              </p>
-            </div>
-          </div>
+          <p className="flex items-center gap-1.5 border-b border-primary/15 pb-2 text-meta font-semibold text-primary">
+            <BookOpen aria-hidden="true" strokeWidth={1.85} className="size-3.5 shrink-0" />
+            <span>Materi pembelajaran</span>
+          </p>
+          <p className="mt-2.5 text-sm font-medium leading-relaxed text-pretty [overflow-wrap:anywhere] text-text">
+            {session.learning_material}
+          </p>
         </div>
 
         <div className="rounded-xl border border-border/80 bg-surface px-3.5 py-3 sm:px-4 sm:py-3.5">
-          <p className="text-meta font-semibold text-text">Catatan pembelajaran</p>
+          <p className="flex items-center gap-1.5 border-b border-border/60 pb-2 text-meta font-semibold text-text">
+            <NotebookPen aria-hidden="true" strokeWidth={1.85} className="size-3.5 shrink-0 text-muted" />
+            <span>Catatan pembelajaran</span>
+          </p>
           {session.learning_notes ? (
-            <p className="mt-1.5 max-w-[60ch] whitespace-pre-line text-sm leading-relaxed text-pretty [overflow-wrap:anywhere] text-text/90">
+            <p className="mt-2.5 max-w-[60ch] whitespace-pre-line text-sm leading-relaxed text-pretty [overflow-wrap:anywhere] text-text/90">
               {session.learning_notes}
             </p>
           ) : (
-            <p className="mt-1.5 text-sm text-muted">Belum ada catatan tambahan.</p>
+            <p className="mt-2.5 text-sm text-muted">Belum ada catatan tambahan.</p>
           )}
         </div>
       </section>
@@ -359,7 +371,7 @@ function RevisionForm({
         <Button variant="secondary" onClick={onCancel} disabled={mutation.isPending} className="w-full sm:w-auto">
           Batal
         </Button>
-        <Button type="submit" loading={mutation.isPending} icon={<Send aria-hidden className="size-4" />} className="w-full sm:w-auto">
+        <Button type="submit" loading={mutation.isPending} icon={<Send aria-hidden="true" strokeWidth={1.85} className="size-4" />} className="w-full sm:w-auto">
           Kirim revisi
         </Button>
       </div>
@@ -517,7 +529,7 @@ export function TutorSessionDialog({
         {canRevise && (
           <Button
             className="w-full"
-            icon={<PencilLine aria-hidden className="size-4" />}
+            icon={<PencilLine aria-hidden="true" strokeWidth={1.85} className="size-4" />}
             onClick={() => setEditing(true)}
           >
             Revisi sesi
@@ -529,7 +541,7 @@ export function TutorSessionDialog({
               variant="secondary"
               size="sm"
               disabled={!onPrev}
-              icon={<ChevronLeft aria-hidden className="size-4" />}
+              icon={<ChevronLeft aria-hidden="true" className="size-4" />}
               onClick={onPrev}
             >
               Sebelumnya
@@ -544,7 +556,7 @@ export function TutorSessionDialog({
               onClick={onNext}
             >
               Berikutnya
-              <ChevronRight aria-hidden className="size-4" />
+              <ChevronRight aria-hidden="true" className="size-4" />
             </Button>
           </div>
         )}

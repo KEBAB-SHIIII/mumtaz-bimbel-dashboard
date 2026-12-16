@@ -74,23 +74,32 @@ describe('Sesi dicabut di tengah pemakaian', () => {
 
 
 describe('Wajib ganti password melalui Profil', () => {
-  it('login mengunci menu dan membuka dashboard setelah password pribadi disimpan', async () => {
+  it('login mengunci menu, menampilkan status & checklist live 5 syarat, dan membuka dashboard setelah password pribadi disimpan', async () => {
     useFakeBackend(createFakeBackend({ passwordRequired: true }));
     renderApp('/login/tutor');
     const user = await loginStaff('farhan', TEST_ONLY_CREDENTIALS.tutorPassword);
     expect(await screen.findByText('Ganti password untuk melanjutkan')).toBeInTheDocument();
+    expect(screen.getByText('Status password')).toBeInTheDocument();
+    expect(screen.getByText('Menunggu password pribadi')).toBeInTheDocument();
+
     for (const name of ['Dashboard', 'Form Absensi', 'Riwayat Mengajar', 'Honor Saya', 'Cari menu']) {
       expect(screen.getByRole('button', { name })).toBeDisabled();
     }
     expect(screen.getByRole('link', { name: 'Profil' })).toBeInTheDocument();
+
+    const rulesList = document.getElementById('tutor-profile-new_password-rules');
+    expect(rulesList).toBeTruthy();
+    expect(within(rulesList as HTMLElement).getAllByRole('listitem')).toHaveLength(5);
+
     await user.type(screen.getByLabelText(/^Password saat ini/), TEST_ONLY_CREDENTIALS.tutorPassword);
-    await user.type(screen.getByLabelText(/^Password baru/), 'password-pribadi-123');
+    await user.type(screen.getByLabelText(/^Password baru/), 'Pribadi-123');
     await user.type(screen.getByLabelText(/^Konfirmasi password baru/), 'berbeda');
     await user.click(screen.getByRole('button', { name: 'Simpan dan lanjutkan ke Dashboard' }));
     expect(await screen.findByText('Konfirmasi password tidak sama')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Dashboard' })).toBeDisabled();
+
     await user.clear(screen.getByLabelText(/^Konfirmasi password baru/));
-    await user.type(screen.getByLabelText(/^Konfirmasi password baru/), 'password-pribadi-123');
+    await user.type(screen.getByLabelText(/^Konfirmasi password baru/), 'Pribadi-123');
     await user.click(screen.getByRole('button', { name: 'Simpan dan lanjutkan ke Dashboard' }));
     expect(await screen.findByRole('heading', { name: 'Halo, Farhan!' })).toBeInTheDocument();
     expect(screen.getByText('Password berhasil diganti')).toBeInTheDocument();
@@ -102,26 +111,47 @@ describe('Wajib ganti password melalui Profil', () => {
 
 
 describe('Validasi password tidak mengeluarkan tutor', () => {
-  it('password pendek dan password saat ini salah tetap di Profil; sesi dicabut kembali ke login', async () => {
+  it('password lemah dan password saat ini salah tetap di Profil; checklist memperbarui status secara live; sesi dicabut kembali ke login', async () => {
     const backend = useFakeBackend(createFakeBackend({ passwordRequired: true }));
     renderApp('/login/tutor');
     const user = await loginStaff('farhan', TEST_ONLY_CREDENTIALS.tutorPassword);
     await screen.findByText('Ganti password untuk melanjutkan');
-    await user.type(screen.getByLabelText(/^Password saat ini/), 'password-lama-salah');
-    await user.type(screen.getByLabelText(/^Password baru/), 'short');
-    await user.type(screen.getByLabelText(/^Konfirmasi password baru/), 'short');
+
+    const currentInput = screen.getByLabelText(/^Password saat ini/);
+    const nextInput = screen.getByLabelText(/^Password baru/);
+    const confirmInput = screen.getByLabelText(/^Konfirmasi password baru/);
     const submit = screen.getByRole('button', { name: 'Simpan dan lanjutkan ke Dashboard' });
+
+    // Checklist terhubung ke input lewat aria-describedby & ikut berubah live saat mengetik.
+    expect(nextInput.getAttribute('aria-describedby') ?? '').toContain('tutor-profile-new_password-rules');
+
+    await user.type(currentInput, 'password-lama-salah');
+    await user.type(nextInput, 'short');
+    await user.type(confirmInput, 'short');
     await user.click(submit);
     expect(await screen.findByText('Password baru minimal 6 karakter')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Selamat Datang, Tutor!' })).not.toBeInTheDocument();
-    await user.clear(screen.getByLabelText(/^Password baru/));
-    await user.clear(screen.getByLabelText(/^Konfirmasi password baru/));
-    await user.type(screen.getByLabelText(/^Password baru/), 'password-baru-valid');
-    await user.type(screen.getByLabelText(/^Konfirmasi password baru/), 'password-baru-valid');
+
+    // Format lemah (tanpa simbol) -> ditolak validasi schema.
+    await user.clear(nextInput);
+    await user.clear(confirmInput);
+    await user.type(nextInput, 'Farhan2026');
+    await user.type(confirmInput, 'Farhan2026');
+    await user.click(submit);
+    expect(await screen.findByText(/Password baru harus mengandung minimal 1 simbol/i)).toBeInTheDocument();
+    expect(screen.getByText('Minimal 1 simbol (mis. @, #, !, $, _, .)').closest('li')?.className ?? '').not.toContain('text-success-strong');
+
+    // Password valid (dengan simbol `-`), tetapi password saat ini salah -> 422 dari server.
+    await user.clear(nextInput);
+    await user.clear(confirmInput);
+    await user.type(nextInput, 'Password-baru-123');
+    await user.type(confirmInput, 'Password-baru-123');
+    expect(screen.getByText('Minimal 1 simbol (mis. @, #, !, $, _, .)').closest('li')?.className ?? '').toContain('text-success-strong');
     await user.click(submit);
     expect(await screen.findByText('Password saat ini tidak sesuai')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Dashboard' })).toBeDisabled();
     expect(screen.queryByRole('heading', { name: 'Selamat Datang, Tutor!' })).not.toBeInTheDocument();
+
     backend.revokeSession();
     await user.click(submit);
     expect(await screen.findByRole('heading', { name: 'Selamat Datang, Tutor!' })).toBeInTheDocument();

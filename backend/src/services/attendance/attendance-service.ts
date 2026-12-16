@@ -276,7 +276,7 @@ const resetToPendingValidation = (now: Date) => ({
 // Tutor
 // ---------------------------------------------------------------------------
 
-/** `GET /tutor/attendance-options`: murid & mata pelajaran aktif yang dapat dipilih Tutor. */
+/** `GET /tutor/attendance-options`: murid & mata pelajaran aktif (beserta kategori/section) yang dapat dipilih Tutor. */
 export async function listAttendanceOptions(ctx: ServiceContext, lessonDate?: string): Promise<AttendanceOptions> {
   const [studentRows, subjectRows] = await Promise.all([
     ctx.db
@@ -285,7 +285,7 @@ export async function listAttendanceOptions(ctx: ServiceContext, lessonDate?: st
       .where(eq(students.is_active, true))
       .orderBy(asc(students.full_name), asc(students.id)),
     ctx.db
-      .select({ id: subjects.id, name: subjects.name })
+      .select({ id: subjects.id, name: subjects.name, category: subjects.category })
       .from(subjects)
       .where(eq(subjects.is_active, true))
       .orderBy(asc(subjects.name), asc(subjects.id)),
@@ -616,7 +616,7 @@ export async function adminUpdateAttendance(
       .select()
       .from(lessonSessions)
       .where(eq(lessonSessions.id, sessionId))
-      .for('update')
+      .for('update', { of: lessonSessions })
       .limit(1);
     if (!locked) throw notFound('Sesi');
     await assertTutorExists(tx, input.tutor_id);

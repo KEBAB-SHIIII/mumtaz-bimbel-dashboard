@@ -1,19 +1,34 @@
 import { useQuery } from '@tanstack/react-query';
-import { attendanceOptionsSchema, isoDateSchema } from '@mumtaz/contracts';
+import { BookHeart, BookOpen, CalendarDays, Clock, Languages, Layers, Palette, Sparkles, type LucideIcon } from 'lucide-react';
+import {
+  LEARNING_NOTES_MIN,
+  MAX_SUBJECTS_PER_SESSION,
+  SUBJECT_CATEGORY_LABELS,
+  SUBJECT_CATEGORY_OPTIONS,
+  attendanceOptionsSchema,
+  durationBetween,
+  isoDateSchema,
+  todayInBusinessTimeZone,
+  type AttendanceOptions,
+  type SubjectCategory,
+} from '@mumtaz/contracts';
 import { apiClient } from '../../lib/api-client';
 import { useSession } from '../auth/session';
 import type { ReactNode } from 'react';
 import { Controller, useWatch, type UseFormReturn } from 'react-hook-form';
 import {
-  LEARNING_NOTES_MIN,
-  MAX_SUBJECTS_PER_SESSION,
-  durationBetween,
-  todayInBusinessTimeZone,
-  type AttendanceOptions,
-} from '@mumtaz/contracts';
-import { CheckboxGroupField, FormField, Input, SearchSelect, Textarea, describedBy } from '../../components/ui/forms/field';
+  CheckboxGroupField,
+  FormField,
+  Input,
+  SearchSelect,
+  Textarea,
+  describedBy,
+  type CheckboxOptionGroup,
+} from '../../components/ui/forms/field';
+import { HelpPopover } from '../../components/ui/overlay/help-popover';
 import { cn } from '../../lib/cn';
 import { formatDuration } from '../../lib/format';
+import { SubjectBadge } from './subject-icon';
 
 /** Nilai mentah form HTML; dikonversi & divalidasi schema kontrak saat submit. */
 export interface AttendanceFormValues {
@@ -87,6 +102,51 @@ export function attendanceValuesOf(session: {
   };
 }
 
+/** Ikon header section untuk masing-masing kategori mata pelajaran. */
+const SUBJECT_CATEGORY_ICONS: Record<SubjectCategory, LucideIcon> = {
+  general: BookOpen,
+  language: Languages,
+  religion: BookHeart,
+  early_childhood: Sparkles,
+  arts_skills: Palette,
+  other: Layers,
+};
+
+/**
+ * Mengelompokkan daftar mata pelajaran aktif ke section kategori sesuai urutan tetap
+ * (`SUBJECT_CATEGORY_OPTIONS`), melampirkan ikon kategori dan badge ikon dinamis tiap mapel,
+ * mengurutkan abjad di tiap section, dan menyembunyikan section kosong.
+ */
+export function groupSubjectsByCategory(subjects: AttendanceOptions['subjects']): CheckboxOptionGroup[] {
+  const groups: CheckboxOptionGroup[] = [];
+  for (const category of SUBJECT_CATEGORY_OPTIONS) {
+    const CategoryIcon = SUBJECT_CATEGORY_ICONS[category];
+    const options = subjects
+      .filter((subject) => subject.category === category)
+      .sort((a, b) => a.name.localeCompare(b.name, 'id'))
+      .map((subject) => ({
+        value: subject.id,
+        label: subject.name,
+        icon: (
+          <SubjectBadge
+            name={subject.name}
+            size="sm"
+            className="ring-1 ring-inset ring-border/60 transition-transform duration-150 group-hover:scale-105 motion-reduce:transition-none"
+          />
+        ),
+      }));
+    if (options.length > 0) {
+      groups.push({
+        key: category,
+        label: SUBJECT_CATEGORY_LABELS[category],
+        icon: <CategoryIcon aria-hidden="true" strokeWidth={1.85} className="size-3.5 shrink-0 text-primary/80" />,
+        options,
+      });
+    }
+  }
+  return groups;
+}
+
 const HINTS = {
   lesson_date: 'Tanggal sesi berlangsung; tidak boleh di masa depan.',
   subject_ids: `Boleh lebih dari satu (maksimal ${MAX_SUBJECTS_PER_SESSION}); tarif tetap per sesi.`,
@@ -148,6 +208,7 @@ export function AttendanceFields({
   const datedStudent = dated.data?.students.find((s) => s.id === studentId);
   const selected = options.students.find((student) => student.id === studentId);
   const duration = startTime && endTime ? durationBetween(startTime, endTime) : null;
+  const subjectGroups = groupSubjectsByCategory(options.subjects);
   const id = (name: string) => `${idPrefix}-${name}`;
   const control = (name: keyof AttendanceFormValues, hint?: string) => ({
     id: id(name),
@@ -203,7 +264,8 @@ export function AttendanceFields({
             required
             hint={HINTS.subject_ids}
             error={errors.subject_ids?.message}
-            options={options.subjects.map((subject) => ({ value: subject.id, label: subject.name }))}
+            groups={subjectGroups}
+            columns={layout === 'stacked' ? 'compact' : 'default'}
             value={field.value}
             onChange={field.onChange}
             max={MAX_SUBJECTS_PER_SESSION}
@@ -226,6 +288,7 @@ export function AttendanceFields({
       </div>
 
       <div className={cn('flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md bg-surface-muted px-3 py-2 text-sm', spanFull)} aria-live="polite">
+        <Clock aria-hidden="true" strokeWidth={1.85} className="size-4 shrink-0 text-muted" />
         <span className="text-muted">Durasi les (otomatis):</span>
         <span className="font-medium text-text tabular-nums">
           {duration !== null ? formatDuration(duration) : startTime && endTime ? 'Jam selesai harus setelah jam mulai' : '—'}
@@ -265,19 +328,42 @@ export function AttendanceFields({
   if (grouped) {
     return (
       <>
-        <fieldset className={cn('min-w-0 space-y-4', spanFull)}>
-          <legend className="w-full border-b border-border pb-2 text-sm font-semibold text-text">
-            1. Siswa & jadwal
+        <fieldset className={cn('relative min-w-0 space-y-4', spanFull)}>
+          <legend className="w-full border-b border-border pb-2 pe-9 text-sm font-semibold text-text">
+            <span className="inline-flex items-center gap-2">
+              <CalendarDays aria-hidden="true" strokeWidth={1.85} className="size-4 shrink-0 text-primary" />
+              <span>1. Siswa &amp; jadwal</span>
+            </span>
           </legend>
+          <div className="absolute top-0 end-0">
+            <HelpPopover label="Data siswa dan jadwal" title="1. Siswa & jadwal" align="end">
+              <p>
+                Tanggal les menentukan masuk ke periode bulan honor dan tagihan mana, serta menyesuaikan kelas anak saat sesi berlangsung.
+              </p>
+              <p>
+                Durasi dihitung otomatis dari jam mulai dan selesai (format 24 jam). Memilih 1 sampai {MAX_SUBJECTS_PER_SESSION} mata pelajaran dalam satu sesi tetap dihitung 1 tarif sesi.
+              </p>
+            </HelpPopover>
+          </div>
           <div className={cn('grid grid-cols-1 gap-x-4 gap-y-4 pt-1', layout === 'grid' && 'md:grid-cols-2')}>
             {sessionDetailsFields}
           </div>
         </fieldset>
 
-        <fieldset className={cn('min-w-0 space-y-4', spanFull)}>
-          <legend className="w-full border-b border-border pb-2 text-sm font-semibold text-text">
-            2. Materi & catatan belajar
+        <fieldset className={cn('relative min-w-0 space-y-4', spanFull)}>
+          <legend className="w-full border-b border-border pb-2 pe-9 text-sm font-semibold text-text">
+            <span className="inline-flex items-center gap-2">
+              <BookOpen aria-hidden="true" strokeWidth={1.85} className="size-4 shrink-0 text-primary" />
+              <span>2. Materi &amp; catatan belajar</span>
+            </span>
           </legend>
+          <div className="absolute top-0 end-0">
+            <HelpPopover label="Materi dan catatan belajar" title="2. Materi & catatan belajar" align="end">
+              <p>
+                Materi dan catatan minimal {LEARNING_NOTES_MIN} karakter akan dibaca oleh orang tua dan digunakan untuk menyusun ringkasan perkembangan belajar anak.
+              </p>
+            </HelpPopover>
+          </div>
           <div className="flex flex-col gap-4 pt-1">
             {learningRecordFields}
           </div>

@@ -1,4 +1,5 @@
 import type { Role } from '../enums.js';
+import type { SubjectCategory } from '../master-data.js';
 import {
   STUDENT_IDS,
   SUBJECT_IDS,
@@ -42,6 +43,7 @@ export interface FixtureParentStudent {
 export interface FixtureSubject {
   id: string;
   name: string;
+  category: SubjectCategory;
   is_active: boolean;
 }
 
@@ -146,10 +148,10 @@ export const fixtureParentStudents: FixtureParentStudent[] = [
 ];
 
 export const fixtureSubjects: FixtureSubject[] = [
-  { id: SUBJECT_IDS.matematika, name: 'Matematika', is_active: true },
-  { id: SUBJECT_IDS.bahasaInggris, name: 'Bahasa Inggris', is_active: true },
-  { id: SUBJECT_IDS.ipa, name: 'IPA', is_active: true },
-  { id: SUBJECT_IDS.bahasaIndonesia, name: 'Bahasa Indonesia', is_active: true },
+  { id: SUBJECT_IDS.matematika, name: 'Matematika', category: 'general', is_active: true },
+  { id: SUBJECT_IDS.bahasaInggris, name: 'Bahasa Inggris', category: 'language', is_active: true },
+  { id: SUBJECT_IDS.ipa, name: 'IPA', category: 'general', is_active: true },
+  { id: SUBJECT_IDS.bahasaIndonesia, name: 'Bahasa Indonesia', category: 'language', is_active: true },
 ];
 
 /**

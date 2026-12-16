@@ -89,7 +89,7 @@ describe('autentikasi & navigasi per role', () => {
     await user.type(await screen.findByLabelText(/ID Akses Orang Tua/), 'MUMTAZ-DEMO-PARENT-ACCESS-ONLY');
     await user.click(screen.getByRole('button', { name: 'Masuk' }));
     expect(await screen.findByRole('heading', { name: 'Beranda', level: 1 })).toBeInTheDocument();
-    expect(await navLinks()).toEqual(['Beranda', 'Catatan Belajar', 'Tagihan']);
+    expect(await navLinks()).toEqual(['Beranda', 'Catatan Belajar', 'Tagihan', 'Profil']);
   });
 
   it('logout membersihkan sesi dan kembali ke login', async () => {
@@ -160,7 +160,7 @@ describe('Admin: validitas data (label AI)', () => {
     await user.click(await screen.findByRole('button', { name: 'Detail sesi Citra 12 Oktober 2026' }));
     const dialog = await screen.findByRole('dialog', { name: 'Detail sesi' });
     expect(within(dialog).getByText('Durasi di luar batas (30–180 menit)')).toBeInTheDocument();
-    expect(within(dialog).getByText('Hasil uji (fake detector), bukan AI live')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Klasifikasi|AI Model|fake detector|Sumber tidak diketahui/i)).not.toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Review temuan' })).not.toBeInTheDocument();
 
     // Admin meminta revisi dari tab Temuan anomali (tanpa pilihan status approval).

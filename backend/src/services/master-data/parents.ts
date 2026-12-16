@@ -111,7 +111,7 @@ async function replaceLinks(db: DbOrTx, parentUserId: string, links: StudentLink
 
 /**
  * Membuat akun parent + relasi siswa dalam satu transaksi.
- * Kode akses mentah dikembalikan SEKALI; DB hanya menyimpan digest HMAC.
+ * Kode akses mentah dikembalikan SEKALI; DB hanya menyimpan digest HMAC dan mewajibkan ganti ID Akses saat login pertama.
  */
 export async function createParent(ctx: ServiceContext, input: CreateParentRequest): Promise<ParentAccessCodeIssued> {
   const accessCode = generateParentAccessCode();
@@ -123,6 +123,7 @@ export async function createParent(ctx: ServiceContext, input: CreateParentReque
         email: input.email ?? null,
         role: 'parent',
         parent_access_code_hash: digestParentAccessCode(accessCode, ctx.parentAccessCodePepper),
+        must_change_password: true,
       })
       .returning({ id: users.id });
     if (!user) throw new Error('Insert parent gagal');
@@ -158,7 +159,7 @@ export async function updateParent(ctx: ServiceContext, id: string, input: Updat
   });
 }
 
-/** Rotasi: kode lama langsung tidak berlaku dan session parent yang aktif dicabut. */
+/** Rotasi: kode lama langsung tidak berlaku, session parent aktif dicabut, dan wali wajib membuat ID Akses baru saat login kembali. */
 export async function rotateParentAccessCode(ctx: ServiceContext, id: string): Promise<ParentAccessCodeIssued> {
   const accessCode = generateParentAccessCode();
   const parent = await ctx.db.transaction(async (tx) => {
@@ -166,6 +167,7 @@ export async function rotateParentAccessCode(ctx: ServiceContext, id: string): P
       .update(users)
       .set({
         parent_access_code_hash: digestParentAccessCode(accessCode, ctx.parentAccessCodePepper),
+        must_change_password: true,
         credential_version: sql`${users.credential_version} + 1`,
         updated_at: ctx.now(),
       })

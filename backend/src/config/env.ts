@@ -77,6 +77,8 @@ export const envSchema = z
     GOOGLE_SHEETS_EXPORT_ENABLED: booleanFlag,
     GOOGLE_SHEETS_SPREADSHEET_ID: optionalString,
     GOOGLE_SERVICE_ACCOUNT_KEY_FILE: optionalString,
+    /** Isi JSON key service account langsung dari env (mis. secret Azure Container Apps); diutamakan atas KEY_FILE. */
+    GOOGLE_SERVICE_ACCOUNT_KEY_JSON: optionalString,
     /** Batas waktu satu panggilan Google Sheets API (ms). */
     GOOGLE_SHEETS_TIMEOUT_MS: positiveInt(20_000),
 
@@ -144,17 +146,19 @@ export const envSchema = z
     }
 
     if (env.GOOGLE_SHEETS_EXPORT_ENABLED) {
-      for (const key of [
-        'GOOGLE_SHEETS_SPREADSHEET_ID',
-        'GOOGLE_SERVICE_ACCOUNT_KEY_FILE',
-      ] as const) {
-        if (!env[key]) {
-          ctx.addIssue({
-            code: 'custom',
-            path: [key],
-            message: 'Wajib diisi bila GOOGLE_SHEETS_EXPORT_ENABLED=true',
-          });
-        }
+      if (!env.GOOGLE_SHEETS_SPREADSHEET_ID) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['GOOGLE_SHEETS_SPREADSHEET_ID'],
+          message: 'Wajib diisi bila GOOGLE_SHEETS_EXPORT_ENABLED=true',
+        });
+      }
+      if (!env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE && !env.GOOGLE_SERVICE_ACCOUNT_KEY_JSON) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['GOOGLE_SERVICE_ACCOUNT_KEY_FILE'],
+          message: 'Isi GOOGLE_SERVICE_ACCOUNT_KEY_FILE atau GOOGLE_SERVICE_ACCOUNT_KEY_JSON bila GOOGLE_SHEETS_EXPORT_ENABLED=true',
+        });
       }
     }
 

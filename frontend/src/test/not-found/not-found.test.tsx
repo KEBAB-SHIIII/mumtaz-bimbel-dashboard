@@ -21,7 +21,7 @@ describe('Halaman 404', () => {
     renderApp('/alamat-asal');
     await screen.findByRole('heading', HEADING);
     expect(await screen.findByRole('link', { name: 'Masuk sebagai Orang Tua' })).toHaveAttribute('href', '/login/orang-tua');
-    expect(screen.getByRole('link', { name: 'Kembali ke beranda' })).toHaveAttribute('href', expect.stringContaining('mumtaz-bimbel-landing-page'));
+    expect(screen.getByRole('link', { name: 'Kembali ke beranda' })).toHaveAttribute('href', 'https://www.mumtazbimbel.web.id/');
     expect(screen.queryByRole('link', { name: /admin|tutor/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Cari halaman' })).not.toBeInTheDocument();
   });

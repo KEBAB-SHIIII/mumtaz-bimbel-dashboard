@@ -68,10 +68,10 @@ describe('dashboard mengarahkan ke data di balik angka', () => {
     renderApp('/login/admin');
     await loginStaff('admin.demo', TEST_ONLY_CREDENTIALS.adminPassword);
     await choosePeriod('2026-10');
-    // Bukan <input type="month"> bawaan (bahasa mengikuti browser): daftar bulan Listbox berbahasa Indonesia.
+    // Bukan <input type="month"> bawaan (bahasa mengikuti browser): popover grid bulan berbahasa Indonesia.
     expect(document.querySelector('input[type="month"]')).toBeNull();
     const user = userEvent.setup();
     await user.click(await screen.findByLabelText('Periode'));
-    expect(await screen.findByRole('option', { name: 'Oktober 2026' })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByRole('button', { name: 'Oktober 2026' })).toHaveAttribute('aria-pressed', 'true');
   });
 });

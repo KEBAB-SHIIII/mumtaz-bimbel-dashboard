@@ -9,8 +9,21 @@
     font-family: var(--font-sans);
     background-color: var(--color-background);
     color: var(--color-text);
+    scroll-padding-top: 4.5rem;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  /*
+   * HP sempit (< 412px, mis. Samsung A-series 360–384px) menampilkan proporsi layout yang sama
+   * dengan acuan 412px (Pixel 9 Pro Fold): seluruh ukuran berbasis rem diskalakan sebanding lebar
+   * layar, jadi elemen tidak terlihat membesar/sesak. Breakpoint media query tidak terpengaruh.
+   * Batas bawah = skala pada lebar 320px.
+   */
+  @media (max-width: 411.98px) {
+    html {
+      font-size: max(calc(100vw / 25.75), 12.43px);
+    }
   }
 
   body {

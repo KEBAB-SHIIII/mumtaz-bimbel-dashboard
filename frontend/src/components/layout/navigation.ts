@@ -93,6 +93,10 @@ export const NAVIGATION: Record<Role, NavGroup[]> = {
         { to: '/orang-tua-murid/tagihan', label: 'Tagihan', icon: ReceiptText },
       ],
     },
+    {
+      label: 'Akun',
+      items: [{ to: '/orang-tua-murid/profil', label: 'Profil', icon: UserRound }],
+    },
   ],
 };
 

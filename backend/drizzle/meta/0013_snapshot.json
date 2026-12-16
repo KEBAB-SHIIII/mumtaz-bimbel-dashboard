@@ -1589,6 +1589,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "category": {
+          "name": "category",
+          "type": "varchar(24)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'other'"
+        },
         "is_active": {
           "name": "is_active",
           "type": "boolean",
@@ -1632,7 +1639,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "subjects_category_check": {
+          "name": "subjects_category_check",
+          "value": "\"subjects\".\"category\" IN ('general', 'language', 'religion', 'early_childhood', 'arts_skills', 'other')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.tutors": {

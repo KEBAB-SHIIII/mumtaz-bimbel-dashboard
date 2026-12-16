@@ -1,22 +1,36 @@
-import { Field, Label, Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headlessui/react';
-import { Check, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
-import { cn } from '../../../lib/cn';
-import { periodSchema } from '@mumtaz/contracts';
-import { formatPeriod } from '../../../lib/format';
+import { Popover, PopoverButton, PopoverPanel } from '@headlessui/react';
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { apiClient } from '../../../lib/api-client';
+import { periodSchema } from '@mumtaz/contracts';
 import { useCurrentUser } from '../../../features/auth/session';
+import { apiClient } from '../../../lib/api-client';
+import { cn } from '../../../lib/cn';
+import { formatPeriod } from '../../../lib/format';
 
-/** "2026-09" → "Sep 2026" (label ringkas untuk layar sempit). */
+/** Singkatan 12 bulan bahasa Indonesia untuk sel grid 4x3 agar panjangnya seragam dan tidak membungkus baris. */
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'] as const;
+
+/** "2026-09" -> "Sep 2026" (label ringkas untuk trigger pada layar sempit). */
 function formatPeriodShort(period: string): string {
   const [y, m] = period.split('-').map(Number) as [number, number];
   return new Intl.DateTimeFormat('id-ID', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1)));
 }
 
 /**
- * Pemilih bulan `YYYY-MM` (berbasis `lesson_date`): ‹ bulan › dengan daftar bulan berbahasa Indonesia
- * ("Oktober 2026") di panel Listbox beranimasi — konsisten di semua browser, berbeda dengan
- * `type="month"` yang mengikuti bahasa browser dan tidak didukung Safari desktop.
+ * Mengelompokkan daftar periode `YYYY-MM` terurut ke daftar tahun unik dan himpunan cepat
+ * agar grid 4x3 dapat memeriksa ketersediaan tiap bulan dalam O(1).
+ */
+function buildPeriodIndex(periods: string[]) {
+  const availableSet = new Set(periods);
+  const yearSet = new Set(periods.map((period) => period.slice(0, 4)));
+  const years = Array.from(yearSet).sort();
+  return { availableSet, years };
+}
+
+/**
+ * Pemilih bulan `YYYY-MM` (berbasis `lesson_date`): kontrol segmen ‹ bulan › dengan popover grid 4x3 per tahun
+ * ("Jan"-"Des") agar panel tetap ringkas, konsisten di semua browser, dan tidak menjulur panjang ke bawah.
  */
 export function PeriodSelector({
   value,
@@ -33,8 +47,16 @@ export function PeriodSelector({
   /** Bila `true`, di `< sm` bulan ditulis singkat ("Sep 2026") dan lebar tombol mengikuti isi agar muat sebaris dengan kontrol lain. */
   compactOnMobile?: boolean;
 }) {
+  const labelId = useId();
+  const triggerId = useId();
+  const [browsedYear, setBrowsedYear] = useState<string | null>(null);
+  const panelBodyRef = useRef<HTMLDivElement | null>(null);
+  const prevYearRef = useRef<HTMLButtonElement | null>(null);
+  const nextYearRef = useRef<HTMLButtonElement | null>(null);
+
   const stepClass =
-    'disabled:opacity-40 disabled:cursor-not-allowed grid w-9 shrink-0 place-items-center text-muted transition-[background-color,color] duration-150 hover:bg-surface-muted hover:text-text active:bg-surface-muted pointer-coarse:w-11 focus-visible:-outline-offset-2 motion-reduce:transition-none';
+    'grid w-9 shrink-0 cursor-pointer place-items-center text-muted transition-[background-color,color] duration-150 hover:bg-surface-muted hover:text-text active:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40 pointer-coarse:w-11 focus-visible:-outline-offset-2 motion-reduce:transition-none';
+
   const user = useCurrentUser();
   const { data: options = [], isError, isPending } = useQuery({
     queryKey: [user.role, 'periods'],
@@ -44,12 +66,40 @@ export function PeriodSelector({
     },
     refetchInterval: 30_000,
   });
+
+  const { availableSet, years } = useMemo(() => buildPeriodIndex(options), [options]);
+  const selectedYear = value.slice(0, 4);
+  const defaultYear = years.includes(selectedYear) ? selectedYear : (years.at(-1) ?? selectedYear);
+  const activeYear = browsedYear && years.includes(browsedYear) ? browsedYear : defaultYear;
+  const activeYearIndex = years.indexOf(activeYear);
+  const previousYear = activeYearIndex > 0 ? years[activeYearIndex - 1] : undefined;
+  const nextYear = activeYearIndex >= 0 && activeYearIndex < years.length - 1 ? years[activeYearIndex + 1] : undefined;
+
   const previous = options.find((period) => period < value);
   const next = options.filter((period) => period > value).at(-1);
+
+  /** Memindahkan fokus ke tombol/panel yang masih aktif bila tombol tahun mencapai batas dan menjadi disabled. */
+  function stepYear(direction: 'prev' | 'next', keyboardTriggered: boolean) {
+    if (direction === 'prev' && previousYear) {
+      setBrowsedYear(previousYear);
+      if (activeYearIndex - 1 === 0) {
+        if (keyboardTriggered) nextYearRef.current?.focus();
+        else panelBodyRef.current?.focus({ preventScroll: true });
+      }
+    } else if (direction === 'next' && nextYear) {
+      setBrowsedYear(nextYear);
+      if (activeYearIndex + 1 === years.length - 1) {
+        if (keyboardTriggered) prevYearRef.current?.focus();
+        else panelBodyRef.current?.focus({ preventScroll: true });
+      }
+    }
+  }
+
   return (
-    <Field className={cn('flex flex-col gap-1.5', fullWidthOnMobile && 'w-full sm:w-auto')}>
-      <Label className={cn('text-sm font-medium text-text', hideLabel && 'sr-only')}>Periode</Label>
-      {/* Satu kontrol tersegmentasi (Ref 2): ‹ bulan › dengan batas bersama. */}
+    <div className={cn('flex flex-col gap-1.5', fullWidthOnMobile && 'w-full sm:w-auto')}>
+      <span id={labelId} className={cn('text-sm font-medium text-text', hideLabel && 'sr-only')}>
+        Periode
+      </span>
       <div
         className={cn(
           'flex h-9 items-stretch overflow-hidden rounded-md border border-border-strong bg-surface shadow-xs pointer-coarse:h-[2.875rem]',
@@ -59,15 +109,13 @@ export function PeriodSelector({
         <button type="button" aria-label="Bulan sebelumnya" className={stepClass} disabled={!previous} onClick={() => previous && onChange(previous)}>
           <ChevronLeft aria-hidden className="size-4" />
         </button>
-        <Listbox
-          value={value}
-          onChange={(next: string) => {
-            if (periodSchema.safeParse(next).success) onChange(next);
-          }}
-        >
-          <ListboxButton
+        <Popover className="flex flex-1 sm:flex-none">
+          <PopoverButton
+            id={triggerId}
+            aria-labelledby={`${labelId} ${triggerId}`}
+            onClick={() => setBrowsedYear(null)}
             className={cn(
-              'group flex items-center justify-center gap-2 border-x border-border px-2.5 text-sm font-medium whitespace-nowrap text-text tabular-nums transition-colors duration-150 hover:bg-surface-muted focus-visible:-outline-offset-2 data-open:bg-surface-muted sm:w-40 sm:flex-none sm:justify-between sm:px-3 motion-reduce:transition-none',
+              'group flex cursor-pointer items-center justify-center gap-2 border-x border-border px-2.5 text-sm font-medium whitespace-nowrap text-text tabular-nums transition-colors duration-150 hover:bg-surface-muted focus-visible:-outline-offset-2 data-open:bg-surface-muted sm:w-40 sm:flex-none sm:justify-between sm:px-3 motion-reduce:transition-none',
               fullWidthOnMobile ? 'min-w-0 flex-1' : compactOnMobile ? 'max-sm:px-2' : 'w-32',
             )}
           >
@@ -80,29 +128,82 @@ export function PeriodSelector({
               <span key={value} className="animate-pop-in motion-reduce:animate-none">{formatPeriod(value)}</span>
             )}
             <ChevronDown aria-hidden className="size-3.5 shrink-0 text-muted max-sm:hidden transition-transform duration-200 group-data-open:rotate-180 motion-reduce:transition-none" />
-          </ListboxButton>
-          <ListboxOptions
-            anchor="bottom"
+          </PopoverButton>
+          <PopoverPanel
+            anchor={{ to: 'bottom', gap: 6, padding: 12 }}
             transition
-            className="z-50 max-h-72 w-(--button-width) min-w-44 overflow-y-auto overscroll-contain rounded-lg border border-border bg-surface p-1 shadow-md [--anchor-gap:0.375rem] focus:outline-none origin-top transition duration-180 ease-out data-closed:-translate-y-1 data-closed:scale-95 data-closed:opacity-0 data-leave:duration-120 data-leave:ease-in motion-reduce:transition-none"
+            className="z-50 w-64 rounded-lg border border-border bg-surface p-2.5 shadow-md focus:outline-none origin-top transition duration-150 ease-out data-closed:-translate-y-1 data-closed:scale-95 data-closed:opacity-0 data-leave:duration-120 data-leave:ease-in motion-reduce:transition-none"
           >
-            {options.length === 0 && <p className="px-2.5 py-2 text-sm text-muted">{isPending ? 'Memuat periode…' : isError ? 'Gagal memuat periode' : 'Belum ada data sesi'}</p>}
-            {options.map((period) => (
-              <ListboxOption
-                key={period}
-                value={period}
-                className="group flex cursor-pointer items-center justify-between gap-3 rounded-md px-2.5 py-2 text-sm text-text tabular-nums select-none data-focus:bg-surface-muted data-selected:font-medium pointer-coarse:min-h-11"
-              >
-                {formatPeriod(period)}
-                <Check aria-hidden className="invisible size-4 shrink-0 text-primary group-data-selected:visible" />
-              </ListboxOption>
-            ))}
-          </ListboxOptions>
-        </Listbox>
+            {({ close }) =>
+              options.length === 0 ? (
+                <p className="px-1.5 py-2 text-sm text-muted">
+                  {isPending ? 'Memuat periode…' : isError ? 'Gagal memuat periode. Coba muat ulang halaman.' : 'Belum ada data sesi untuk memilih periode.'}
+                </p>
+              ) : (
+                <div ref={panelBodyRef} tabIndex={-1} className="flex flex-col gap-2 focus:outline-none">
+                  <div className="flex items-center justify-between border-b border-border pb-2">
+                    <button
+                      ref={prevYearRef}
+                      type="button"
+                      aria-label="Tahun sebelumnya"
+                      disabled={!previousYear}
+                      onClick={(event) => stepYear('prev', event.detail === 0)}
+                      className="grid size-8 cursor-pointer place-items-center rounded-md text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-text disabled:cursor-not-allowed disabled:opacity-35 pointer-coarse:size-11 motion-reduce:transition-none"
+                    >
+                      <ChevronLeft aria-hidden className="size-4" />
+                    </button>
+                    <span className="text-sm font-semibold text-text tabular-nums">{activeYear}</span>
+                    <button
+                      ref={nextYearRef}
+                      type="button"
+                      aria-label="Tahun berikutnya"
+                      disabled={!nextYear}
+                      onClick={(event) => stepYear('next', event.detail === 0)}
+                      className="grid size-8 cursor-pointer place-items-center rounded-md text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-text disabled:cursor-not-allowed disabled:opacity-35 pointer-coarse:size-11 motion-reduce:transition-none"
+                    >
+                      <ChevronRight aria-hidden className="size-4" />
+                    </button>
+                  </div>
+                  <div role="group" aria-label={`Bulan tahun ${activeYear}`} className="grid grid-cols-4 gap-1.5">
+                    {SHORT_MONTHS.map((shortLabel, index) => {
+                      const period = `${activeYear}-${String(index + 1).padStart(2, '0')}`;
+                      const isAvailable = availableSet.has(period);
+                      const isSelected = period === value;
+                      return (
+                        <button
+                          key={period}
+                          type="button"
+                          aria-label={formatPeriod(period)}
+                          aria-pressed={isSelected}
+                          disabled={!isAvailable}
+                          onClick={() => {
+                            if (!periodSchema.safeParse(period).success) return;
+                            onChange(period);
+                            close();
+                          }}
+                          className={cn(
+                            'min-h-9 rounded-md border text-xs tabular-nums transition-colors duration-150 pointer-coarse:min-h-11 motion-reduce:transition-none',
+                            isSelected
+                              ? 'cursor-pointer border-primary bg-primary font-semibold text-primary-foreground shadow-xs'
+                              : isAvailable
+                                ? 'cursor-pointer border-border bg-surface font-medium text-text hover:border-border-strong hover:bg-surface-muted active:bg-surface-muted'
+                                : 'cursor-not-allowed border-transparent bg-surface-muted/40 font-normal text-muted opacity-40',
+                          )}
+                        >
+                          {shortLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )
+            }
+          </PopoverPanel>
+        </Popover>
         <button type="button" aria-label="Bulan berikutnya" className={stepClass} disabled={!next} onClick={() => next && onChange(next)}>
           <ChevronRight aria-hidden className="size-4" />
         </button>
       </div>
-    </Field>
+    </div>
   );
 }

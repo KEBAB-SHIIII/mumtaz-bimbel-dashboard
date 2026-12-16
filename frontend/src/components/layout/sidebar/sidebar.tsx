@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { fetchAdminAttendance } from '../../../features/admin/api';
+import { profilePathFor } from '../../../features/auth/session';
 import { usePeriodParam } from '../../../hooks/use-period-param';
 import { queryKeys } from '../../../lib/query-keys';
 import { formatPeriod } from '../../../lib/format';
@@ -183,6 +184,11 @@ export function SidebarNav({ role, collapsed = false, onNavigate, passwordRequir
   const groups = NAVIGATION[role];
   const showLabels = groups.length > 1;
   const baseId = useId();
+  const allowedProfilePath = profilePathFor(role);
+  const lockTooltip =
+    role === 'parent'
+      ? 'Ganti ID Akses di Profil untuk membuka menu ini'
+      : 'Ganti password di Profil untuk membuka menu ini';
 
   return (
     <nav aria-label="Navigasi utama" className="flex flex-col gap-5 px-3 py-2">
@@ -198,9 +204,9 @@ export function SidebarNav({ role, collapsed = false, onNavigate, passwordRequir
             <ul aria-labelledby={showLabels ? labelId : undefined} className="flex flex-col gap-0.5">
               {group.items.map((item) => (
                 <li key={item.to}>
-                  {passwordRequired && item.to !== '/tutor/profil' ? (
+                  {passwordRequired && item.to !== allowedProfilePath ? (
                     <button type="button" disabled aria-disabled="true" aria-label={item.label}
-                      title="Ganti password di Profil untuk membuka menu ini"
+                      title={lockTooltip}
                       className={cn(ITEM_BASE, 'cursor-not-allowed text-muted opacity-60', collapsed && 'justify-center px-0')}>
                       <LockKeyhole aria-hidden className="size-4.5 shrink-0" />
                       <ItemLabel label={item.label} collapsed={collapsed} />
@@ -310,7 +316,7 @@ export function Sidebar({ passwordRequired = false, role, userId, fullName, onLo
               type="button"
               onClick={onLogout}
               disabled={logoutPending}
-              className="mt-1 inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-brand-ink/15 bg-white/65 px-5 py-2 text-sm font-medium text-brand-ink shadow-sm transition-colors hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:min-h-11 motion-reduce:transition-none"
+              className="mt-1 inline-flex min-h-9 cursor-pointer items-center justify-center gap-2 rounded-lg border border-brand-ink/15 bg-white/65 px-5 py-2 text-sm font-medium text-brand-ink shadow-sm transition-colors hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:min-h-11 motion-reduce:transition-none"
             >
               <LogOut aria-hidden className="size-4" />
               {logoutPending ? 'Keluar…' : 'Logout'}

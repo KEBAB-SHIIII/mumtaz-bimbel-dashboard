@@ -18,7 +18,7 @@ import {
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
-import type { LearningSummarySubjectHighlight, RegistrationSource } from '@mumtaz/contracts';
+import type { LearningSummarySubjectHighlight, RegistrationSource, SubjectCategory } from '@mumtaz/contracts';
 
 /**
  * Skema Neon PostgreSQL — docs/14 (ERD & data dictionary).
@@ -147,10 +147,18 @@ export const subjects = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     name: varchar('name', { length: 120 }).notNull(),
+    /** Section/kategori mapel (`SUBJECT_CATEGORY_OPTIONS`) untuk pengelompokan Form Absensi. */
+    category: varchar('category', { length: 24 }).$type<SubjectCategory>().notNull().default('other'),
     is_active: boolean('is_active').notNull().default(true),
     ...timestamps,
   },
-  (t) => [uniqueIndex('subjects_name_key').on(sql`lower(${t.name})`)],
+  (t) => [
+    uniqueIndex('subjects_name_key').on(sql`lower(${t.name})`),
+    check(
+      'subjects_category_check',
+      sql`${t.category} IN ('general', 'language', 'religion', 'early_childhood', 'arts_skills', 'other')`,
+    ),
+  ],
 );
 
 export const lessonSessions = pgTable(

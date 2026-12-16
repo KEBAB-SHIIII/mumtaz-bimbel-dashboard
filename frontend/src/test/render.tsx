@@ -41,18 +41,27 @@ export async function loginStaff(username: string, password: string) {
 
 /**
  * Buka URL terlindungi langsung (mis. `/admin/absensi?period=2026-12`): diarahkan ke login, lalu
- * kembali ke URL tersebut. Dipakai untuk periode tanpa sesi, yang tidak muncul di dropdown Periode.
+ * kembali ke URL tersebut. Dipakai untuk periode tanpa sesi, yang tidak muncul di pemilih Periode.
  */
 export async function openAt(route: string, username: string, password: string) {
   renderApp(route);
   return loginStaff(username, password);
 }
 
-/** Pilih periode (`YYYY-MM`) dari dropdown Periode (Listbox), seperti pengguna memilih bulan. */
+/** Pilih periode (`YYYY-MM`) dari popover grid bulan 4x3 pada `PeriodSelector`, seperti pengguna memilih bulan. */
 export async function choosePeriod(period: string) {
   const user = userEvent.setup();
   await user.click(await screen.findByLabelText('Periode'));
-  await user.click(await screen.findByRole('option', { name: formatPeriod(period) }));
+  const targetYear = period.slice(0, 4);
+  for (let guard = 0; guard < 10; guard++) {
+    const group = await screen.findByRole('group', { name: /^Bulan tahun \d{4}$/ });
+    const currentYear = group.getAttribute('aria-label')?.slice(-4) ?? '';
+    if (currentYear === targetYear) break;
+    const navButton = screen.getByRole('button', { name: targetYear < currentYear ? 'Tahun sebelumnya' : 'Tahun berikutnya' });
+    if ((navButton as HTMLButtonElement).disabled) break;
+    await user.click(navButton);
+  }
+  await user.click(await screen.findByRole('button', { name: formatPeriod(period) }));
 }
 
 /** Pilih opsi dari chip filter (`FilterSelect`), mis. `chooseFilter('Validitas', 'Perlu revisi')`. */

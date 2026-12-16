@@ -32,10 +32,16 @@ COPY backend/package.json backend/
 # workspace frontend dibuang dari manifest lalu dependency di-resolve dari lockfile yang sama.
 RUN node -e "const f='package.json',p=require('./'+f);p.workspaces=p.workspaces.filter(w=>w!=='frontend');delete p.devDependencies;require('fs').writeFileSync(f,JSON.stringify(p))" \
  && npm install --omit=dev --no-audit --no-fund --ignore-scripts=false \
- && npm cache clean --force
+ && npm cache clean --force \
+# PGlite (DB in-memory untuk test) ikut terpasang sebagai peer dependency opsional drizzle-orm;
+# runtime memakai driver `pg`, jadi dibuang dari image produksi.
+ && rm -rf node_modules/@electric-sql
 
 # --- 3. Runtime ------------------------------------------------------------------------
 FROM node:${NODE_VERSION}-bookworm-slim AS runtime
+# Menghubungkan package GHCR ke repo (tampil di halaman repo & izin GITHUB_TOKEN untuk Actions).
+LABEL org.opencontainers.image.source="https://github.com/KEBAB-SHIIII/mumtaz-bimbel-dashboard" \
+      org.opencontainers.image.description="Mumtaz Bimbel: API Express + SPA frontend dalam satu image"
 ENV NODE_ENV=production \
     PORT=3001 \
     FRONTEND_DIST_DIR=../frontend/dist

@@ -1,6 +1,13 @@
 import { and, eq, sql } from 'drizzle-orm';
-import type { AuthUser, ChangePasswordRequest, LoginRequest, Role, StaffPortal } from '@mumtaz/contracts';
-import { digestParentAccessCode } from '../auth/parent-access-code.js';
+import type {
+  AuthUser,
+  ChangeParentAccessCodeRequest,
+  ChangePasswordRequest,
+  LoginRequest,
+  Role,
+  StaffPortal,
+} from '@mumtaz/contracts';
+import { digestParentAccessCode, verifyParentAccessCode } from '../auth/parent-access-code.js';
 import {
   hashPassword,
   passwordNeedsRehash,
@@ -123,6 +130,44 @@ export async function changePassword(
     .update(users)
     .set({
       password_hash: await hashPassword(input.new_password),
+      must_change_password: false,
+      credential_version: sql`${users.credential_version} + 1`,
+      updated_at: ctx.now(),
+    })
+    .where(eq(users.id, userId))
+    .returning({ credentialVersion: users.credential_version });
+
+  if (!updated) throw notFound('Pengguna');
+  return updated;
+}
+
+/**
+ * `PATCH /parent/me/access-code`. Memverifikasi ID Akses saat ini secara constant-time,
+ * mengganti digest HMAC, melepas kunci login pertama, dan mencabut session perangkat lain.
+ * Benturan digest dengan wali lain dipetakan error-handler menjadi 409 aman pada `new_access_code`.
+ */
+export async function changeParentAccessCode(
+  ctx: ServiceContext,
+  userId: string,
+  input: ChangeParentAccessCodeRequest,
+): Promise<{ credentialVersion: number }> {
+  const [user] = await ctx.db
+    .select()
+    .from(users)
+    .where(and(eq(users.id, userId), eq(users.role, 'parent')))
+    .limit(1);
+
+  if (
+    !user?.parent_access_code_hash ||
+    !verifyParentAccessCode(user.parent_access_code_hash, input.current_access_code, ctx.parentAccessCodePepper)
+  ) {
+    throw validationFailed([{ field: 'current_access_code', message: 'ID Akses saat ini tidak sesuai' }]);
+  }
+
+  const [updated] = await ctx.db
+    .update(users)
+    .set({
+      parent_access_code_hash: digestParentAccessCode(input.new_access_code, ctx.parentAccessCodePepper),
       must_change_password: false,
       credential_version: sql`${users.credential_version} + 1`,
       updated_at: ctx.now(),

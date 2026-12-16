@@ -43,6 +43,8 @@ export function PageHeader({ title, description, actions }: { title: string; des
 interface CardProps {
   leading?: ReactNode;
   title?: string;
+  /** Tombol bantuan opsional di luar elemen `<h2>` agar nama aksesibel heading tetap murni. */
+  help?: ReactNode;
   /** Subjudul di bawah judul (Ref 2), mis. periode. */
   description?: ReactNode;
   actions?: ReactNode;
@@ -51,7 +53,7 @@ interface CardProps {
 }
 
 /** Kartu konten: judul + subjudul di kiri, aksi di kanan (Ref 2). Radius `lg` (14px). */
-export function Card({ title, description, actions, leading, children, className }: CardProps) {
+export function Card({ title, help, description, actions, leading, children, className }: CardProps) {
   return (
     <section className={cn('overflow-clip rounded-lg border border-border bg-surface shadow-sm', className)}>
       {(title || actions) && (
@@ -60,7 +62,10 @@ export function Card({ title, description, actions, leading, children, className
             <div className="flex min-w-0 items-center gap-3">
               {leading}
               <div className="min-w-0">
-                <h2 className="text-card-title text-balance text-text">{title}</h2>
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <h2 className="text-card-title text-balance text-text">{title}</h2>
+                  {help}
+                </div>
                 {description && <p className="mt-0.5 text-meta text-muted">{description}</p>}
               </div>
             </div>

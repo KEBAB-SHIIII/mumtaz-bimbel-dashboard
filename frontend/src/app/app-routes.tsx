@@ -15,8 +15,8 @@ import { TutorsPage } from '../features/admin/master-data/tutors-page';
 import { AdminPayrollPage } from '../features/admin/payroll/payroll-page';
 import { BillingPage } from '../features/admin/billing/billing-page';
 import { ParentBillingPage } from '../features/parent/parent-billing-page';
-import { ParentDashboardPage } from '../features/parent/parent-pages';
-import { ParentHistoryPage, ParentSubjectsRedirect } from '../features/parent/parent-pages';
+import { ParentDashboardPage, ParentHistoryPage, ParentSubjectsRedirect } from '../features/parent/parent-pages';
+import { ParentProfilePage } from '../features/parent/parent-profile-page';
 import { AttendanceFormPage } from '../features/tutor/attendance-form-page';
 import { TutorDashboardPage } from '../features/tutor/tutor-dashboard-page';
 import { TutorHistoryPage } from '../features/tutor/tutor-history-page';
@@ -65,6 +65,7 @@ export function AppRoutes() {
         <Route index element={<ParentDashboardPage />} />
         <Route path="riwayat" element={<ParentHistoryPage />} />
         <Route path="tagihan" element={<ParentBillingPage />} />
+        <Route path="profil" element={<ParentProfilePage />} />
         <Route path="mata-pelajaran" element={<ParentSubjectsRedirect />} />
       </Route>
 

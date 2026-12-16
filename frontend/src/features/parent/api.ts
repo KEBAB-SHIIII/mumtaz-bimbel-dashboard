@@ -3,7 +3,6 @@ import {
   generateMonthlySummaryResponseSchema,
   generateSessionSummaryResponseSchema,
   parentBillingResponseSchema,
-  parentBillsResponseSchema,
   parentDashboardSummarySchema,
   parentLearningSummariesResponseSchema,
   parentProgressResponseSchema,
@@ -60,10 +59,4 @@ export async function generateSessionSummary(studentId: string, sessionId: strin
 export async function fetchParentBilling(studentId: string, period: string) {
   const { data } = await apiClient.get<unknown>(`/parent/students/${encodeURIComponent(studentId)}/billing`, { params: { period } });
   return parentBillingResponseSchema.parse(data);
-}
-
-/** Semua bulan bertagihan anak beserta status lunas (tab Belum lunas / Lunas). */
-export async function fetchParentBills(studentId: string) {
-  const { data } = await apiClient.get<unknown>(`/parent/students/${encodeURIComponent(studentId)}/bills`);
-  return parentBillsResponseSchema.parse(data);
 }
