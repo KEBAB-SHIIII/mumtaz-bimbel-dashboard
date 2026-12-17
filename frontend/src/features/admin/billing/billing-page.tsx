@@ -37,9 +37,9 @@ import {
 
 type StatusFilter = 'all' | 'unpaid' | 'paid';
 const STATUS_OPTIONS = [
-  { value: 'all', label: 'Semua' },
-  { value: 'unpaid', label: 'Belum lunas' },
-  { value: 'paid', label: 'Lunas' },
+  { value: 'all', label: 'Semua', tone: 'info' },
+  { value: 'unpaid', label: 'Belum lunas', tone: 'warning' },
+  { value: 'paid', label: 'Lunas', tone: 'success' },
 ] as const;
 
 const isPayableForPayment = (line: BillingLine) => line.payment.status !== 'paid';
@@ -613,7 +613,6 @@ export function BillingPage() {
                   options={STATUS_OPTIONS}
                   value={statusFilter}
                   onChange={(next) => update({ status: next === 'all' ? '' : next })}
-                  className="ring-1 ring-border"
                 />
               </div>
             )}
