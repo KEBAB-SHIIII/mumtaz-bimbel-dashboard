@@ -194,7 +194,11 @@ export async function getTutorDashboardSummary(
     period,
     status_counts: statusCounts(rows),
     // Tutor hanya melihat pendapatan bersihnya (setelah potongan Admin).
-    honor: { estimated_amount: payroll.net_amount },
+    honor: {
+      estimated_amount: payroll.net_amount,
+      payment_status: payroll.payment_status,
+      paid_on: payroll.paid_on,
+    },
   };
 }
 
