@@ -1,45 +1,43 @@
 import { and, inArray, isNull } from 'drizzle-orm';
 import { Decimal } from 'decimal.js';
-import type { PaymentStatus, StudentPayment } from '@mumtaz/contracts';
-import { billingPayments } from '../../db/schema.js';
+import type { PaymentStatus, SessionPayment, StudentPayment } from '@mumtaz/contracts';
+import { sessionPayments } from '../../db/schema.js';
 import type { DbOrTx } from '../../db/client.js';
 import { money } from '../../lib/format.js';
 
-export interface ActivePayment {
+export interface ActiveSessionPayment {
   paid_amount: string;
   paid_on: string;
 }
 
-const keyOf = (studentId: string, period: string) => `${studentId}|${period}`;
-
-/** Pembayaran aktif (belum dibatalkan) untuk pasangan murid × periode, dikunci `murid|periode`. */
-export async function activePayments(db: DbOrTx, studentIds: string[], periods: string[]) {
+/** Pembayaran aktif (belum dibatalkan) untuk daftar `lesson_session_id`. */
+export async function activeSessionPayments(db: DbOrTx, sessionIds: string[]) {
   const rows =
-    studentIds.length === 0 || periods.length === 0
+    sessionIds.length === 0
       ? []
       : await db
           .select({
-            student_id: billingPayments.student_id,
-            period: billingPayments.period,
-            paid_amount: billingPayments.paid_amount,
-            paid_on: billingPayments.paid_on,
+            lesson_session_id: sessionPayments.lesson_session_id,
+            paid_amount: sessionPayments.paid_amount,
+            paid_on: sessionPayments.paid_on,
           })
-          .from(billingPayments)
-          .where(
-            and(
-              inArray(billingPayments.student_id, studentIds),
-              inArray(billingPayments.period, periods),
-              isNull(billingPayments.cancelled_at),
-            ),
-          );
-  const map = new Map<string, ActivePayment>(rows.map((row) => [keyOf(row.student_id, row.period), row]));
-  return { get: (studentId: string, period: string) => map.get(keyOf(studentId, period)) };
+          .from(sessionPayments)
+          .where(and(inArray(sessionPayments.lesson_session_id, sessionIds), isNull(sessionPayments.cancelled_at)));
+  const map = new Map<string, ActiveSessionPayment>(rows.map((row) => [row.lesson_session_id, row]));
+  return { get: (sessionId: string) => map.get(sessionId) };
 }
 
-/** Status lunas satu murid dari total tagihan sekarang dan pembayaran aktifnya (D-30). */
-export function paymentOf(totalAmount: string, payment: ActivePayment | undefined): StudentPayment {
-  if (!payment) return { status: 'unpaid', paid_amount: null, paid_on: null, outstanding_amount: money(totalAmount) };
-  const outstanding = new Decimal(totalAmount).minus(payment.paid_amount);
+/** Status lunas satu sesi dari nominal tagihan sekarang dan pembayaran aktifnya. */
+export function sessionPaymentOf(lineAmount: string, payment: ActiveSessionPayment | undefined): SessionPayment {
+  if (!payment) {
+    return {
+      status: 'unpaid',
+      paid_amount: null,
+      paid_on: null,
+      outstanding_amount: money(lineAmount),
+    };
+  }
+  const outstanding = new Decimal(lineAmount).minus(payment.paid_amount);
   return {
     status: outstanding.isZero() ? 'paid' : 'mismatch',
     paid_amount: money(payment.paid_amount),
@@ -48,17 +46,33 @@ export function paymentOf(totalAmount: string, payment: ActivePayment | undefine
   };
 }
 
-/** Agregat keluarga: `paid` bila semua anak lunas, `mismatch` bila ada yang kurang/lebih bayar, selain itu `unpaid`. */
-export function familyPayment(payments: StudentPayment[]) {
-  const status: PaymentStatus = payments.some((payment) => payment.status === 'mismatch')
-    ? 'mismatch'
-    : payments.every((payment) => payment.status === 'paid')
-      ? 'paid'
-      : 'unpaid';
-  const paidOn = payments.map((payment) => payment.paid_on).filter((date): date is string => date !== null).sort().at(-1) ?? null;
+/**
+ * Agregat status lunas untuk satu murid, satu keluarga, atau satu bulan tagihan:
+ * - `mismatch`: ada minimal satu sesi yang nominalnya berubah setelah ditandai lunas
+ * - `paid`: seluruh sesi berstatus lunas
+ * - `partial`: sebagian sesi sudah lunas dan ada sesi belum lunas
+ * - `unpaid`: belum ada sesi yang ditandai lunas
+ */
+export function aggregatePayments(payments: readonly SessionPayment[]): StudentPayment {
+  const hasMismatch = payments.some((payment) => payment.status === 'mismatch');
+  const hasPaid = payments.some((payment) => payment.status === 'paid');
+  const allPaid = payments.length > 0 && payments.every((payment) => payment.status === 'paid');
+  const status: PaymentStatus = hasMismatch ? 'mismatch' : allPaid ? 'paid' : hasPaid ? 'partial' : 'unpaid';
+  const paidSessions = payments.filter((payment) => payment.status === 'paid').length;
+  const paidAmount = payments.reduce((sum, payment) => sum.plus(payment.paid_amount ?? 0), new Decimal(0));
+  const outstandingAmount = payments.reduce((sum, payment) => sum.plus(payment.outstanding_amount), new Decimal(0));
+  const paidOn =
+    payments
+      .map((payment) => payment.paid_on)
+      .filter((date): date is string => date !== null)
+      .sort()
+      .at(-1) ?? null;
+
   return {
-    payment_status: status,
+    status,
+    paid_sessions: paidSessions,
+    paid_amount: money(paidAmount),
     paid_on: paidOn,
-    outstanding_amount: money(payments.reduce((sum, payment) => sum.plus(payment.outstanding_amount), new Decimal(0))),
+    outstanding_amount: money(outstandingAmount),
   };
 }

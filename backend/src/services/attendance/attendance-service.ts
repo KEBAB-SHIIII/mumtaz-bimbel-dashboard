@@ -29,7 +29,7 @@ import {
   type TutorSession,
 } from '@mumtaz/contracts';
 import type { DbOrTx } from '../../db/client.js';
-import { anomalyFlags, lessonSessionSubjects, lessonSessions, students, subjects, tutors, users } from '../../db/schema.js';
+import { anomalyFlags, lessonSessionSubjects, lessonSessions, sessionPayments, students, subjects, tutors, users } from '../../db/schema.js';
 import { PG_UNIQUE_VIOLATION, isPgError } from '../../lib/db-errors.js';
 import { iso, isoOrNull } from '../../lib/format.js';
 import {
@@ -645,6 +645,18 @@ export async function adminUpdateAttendance(
   return detail;
 }
 
+/** Tolak hapus atau pengeluaran sesi dari `approved` jika sesi sudah ditandai lunas. */
+async function assertSessionNotPaid(tx: DbOrTx, sessionId: string, action: string): Promise<void> {
+  const [paid] = await tx
+    .select({ id: sessionPayments.id })
+    .from(sessionPayments)
+    .where(and(eq(sessionPayments.lesson_session_id, sessionId), isNull(sessionPayments.cancelled_at)))
+    .limit(1);
+  if (paid) {
+    throw stateConflict(`Sesi ini sudah ditandai lunas. Batalkan status lunas di menu Penagihan sebelum ${action}.`);
+  }
+}
+
 /** `DELETE /admin/attendance/:id` — hapus sesi beserta temuannya (mis. data duplikat yang Ditolak). */
 export async function deleteAttendance(
   ctx: ServiceContext,
@@ -653,6 +665,7 @@ export async function deleteAttendance(
 ): Promise<void> {
   let dependents: string[] = [];
   await ctx.db.transaction(async (tx) => {
+    await assertSessionNotPaid(tx, sessionId, 'menghapus sesi');
     dependents = await resetDependentSessions(tx, sessionId, ctx.now());
     // Temuan sesi lain yang merujuk sesi ini sebagai pembanding: lepaskan rujukannya.
     await tx
@@ -687,6 +700,9 @@ export async function setAttendanceValidity(
     if (!locked) throw notFound('Sesi');
 
     const approval = 'pending';
+    if (locked.status === 'approved' && sessionStatusFor(input.validity, approval) !== 'approved') {
+      await assertSessionNotPaid(tx, sessionId, 'mengubah validitasnya');
+    }
     const now = ctx.now();
     await tx
       .update(lessonSessions)
