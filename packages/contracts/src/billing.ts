@@ -13,6 +13,29 @@ export const billingQuerySchema = z.object({
 });
 export type BillingQuery = z.infer<typeof billingQuerySchema>;
 
+/** Nominal bertanda: sisa tagihan (`total - dibayar`); negatif = lebih bayar. */
+export const signedMoneyStringSchema = z.string().regex(/^-?\d+(\.\d{1,2})?$/, 'Nominal tidak valid');
+
+/**
+ * Status pelunasan satu sesi (diturunkan saat baca dari baris aktif di `session_payments`):
+ * `unpaid` = belum ditandai lunas; `paid` = lunas dan nominal tidak berubah; `mismatch` = sudah
+ * ditandai lunas tetapi nominal sesi berubah setelahnya (kurang bayar > 0, lebih bayar < 0).
+ */
+export const sessionPaymentStatusSchema = z.enum(['unpaid', 'paid', 'mismatch']);
+export type SessionPaymentStatus = z.infer<typeof sessionPaymentStatusSchema>;
+
+export const sessionPaymentSchema = z.strictObject({
+  status: sessionPaymentStatusSchema,
+  paid_amount: moneyStringSchema.nullable(),
+  paid_on: isoDateSchema.nullable(),
+  outstanding_amount: signedMoneyStringSchema,
+});
+export type SessionPayment = z.infer<typeof sessionPaymentSchema>;
+
+/** Status agregat pelunasan untuk satu murid atau satu keluarga pada suatu periode. */
+export const paymentStatusSchema = z.enum(['unpaid', 'partial', 'paid', 'mismatch']);
+export type PaymentStatus = z.infer<typeof paymentStatusSchema>;
+
 export const billingLineSchema = z.object({
   session_id: uuidSchema,
   lesson_date: isoDateSchema,
@@ -26,23 +49,14 @@ export const billingLineSchema = z.object({
   grade_source: z.string().optional(),
   hourly_rate: moneyStringSchema.nullable().optional(),
   amount: moneyStringSchema,
+  payment: sessionPaymentSchema,
 });
 export type BillingLine = z.infer<typeof billingLineSchema>;
 
-/**
- * Status lunas (D-30), diturunkan saat baca dari pembayaran aktif di `billing_payments`:
- * `unpaid` = belum ditandai lunas; `paid` = lunas dan total tidak berubah; `mismatch` = sudah ditandai lunas
- * tetapi total tagihan berubah setelahnya (kurang bayar bila sisa > 0, lebih bayar bila < 0).
- */
-export const paymentStatusSchema = z.enum(['unpaid', 'paid', 'mismatch']);
-export type PaymentStatus = z.infer<typeof paymentStatusSchema>;
-
-/** Nominal bertanda: sisa tagihan (`total − dibayar`); negatif = lebih bayar. */
-export const signedMoneyStringSchema = z.string().regex(/^-?\d+(\.\d{1,2})?$/, 'Nominal tidak valid');
-
 export const studentPaymentSchema = z.object({
   status: paymentStatusSchema,
-  paid_amount: moneyStringSchema.nullable(),
+  paid_sessions: z.number().int().min(0),
+  paid_amount: moneyStringSchema,
   paid_on: isoDateSchema.nullable(),
   outstanding_amount: signedMoneyStringSchema,
 });
@@ -71,9 +85,11 @@ export const billingFamilySchema = z.object({
   parent_names: z.array(z.string()),
   sessions: z.number().int().min(1),
   total_amount: moneyStringSchema,
-  /** `paid` bila semua anak lunas; `mismatch` bila ada anak kurang/lebih bayar; selain itu `unpaid`. */
+  /** `paid` bila semua sesi lunas; `partial` bila sebagian lunas; `mismatch` bila ada selisih; selain itu `unpaid`. */
   payment_status: paymentStatusSchema,
-  /** Tanggal bayar terbaru di antara anak-anak yang sudah ditandai lunas. */
+  paid_sessions: z.number().int().min(0),
+  paid_amount: moneyStringSchema,
+  /** Tanggal bayar terbaru di antara sesi yang sudah ditandai lunas. */
   paid_on: isoDateSchema.nullable(),
   outstanding_amount: signedMoneyStringSchema,
   students: z.array(billingStudentSchema).min(1),
@@ -94,22 +110,36 @@ export const billingResponseSchema = z.object({
 });
 export type BillingResponse = z.infer<typeof billingResponseSchema>;
 
-/** `GET /admin/billing/families/:family_id/invoice.pdf?period=` — query invoice gabungan satu keluarga. */
-export const invoiceQuerySchema = z.object({ period: periodSchema });
+export const invoiceScopeSchema = z.enum(['unpaid', 'all']);
+export type InvoiceScope = z.infer<typeof invoiceScopeSchema>;
+
+/** `GET /admin/billing/families/:family_id/invoice.pdf?period=&scope=` */
+export const invoiceQuerySchema = z.object({
+  period: periodSchema,
+  scope: invoiceScopeSchema.default('unpaid'),
+});
 
 /**
- * `POST /admin/billing/families/:family_id/payment` — tandai lunas seluruh anak keluarga pada periode.
- * `expected_total_amount` = total yang dilihat Admin; bila tagihan berubah sejak dimuat → 409.
+ * `POST /admin/billing/families/:family_id/payment` : tandai lunas sesi terpilih milik keluarga pada periode.
+ * `expected_amount` = jumlah nominal sesi terpilih yang dilihat Admin; bila berubah sejak dimuat -> 409.
  */
 export const markFamilyPaidRequestSchema = z.strictObject({
   period: periodSchema,
   paid_on: isoDateSchema,
-  expected_total_amount: moneyStringSchema,
+  session_ids: z
+    .array(uuidSchema)
+    .min(1, 'Pilih minimal 1 sesi')
+    .max(200)
+    .refine((ids) => new Set(ids).size === ids.length, 'Daftar sesi tidak boleh duplikat'),
+  expected_amount: moneyStringSchema,
 });
 export type MarkFamilyPaidRequest = z.infer<typeof markFamilyPaidRequestSchema>;
 
-/** `DELETE /admin/billing/families/:family_id/payment?period=` — batalkan status lunas (riwayat tetap ada). */
-export const cancelFamilyPaymentQuerySchema = z.object({ period: periodSchema });
+/** `DELETE /admin/billing/families/:family_id/payment?period=&session_id=` : batalkan status lunas (riwayat tetap ada). */
+export const cancelFamilyPaymentQuerySchema = z.object({
+  period: periodSchema,
+  session_id: uuidSchema.optional(),
+});
 
 /**
  * Tagihan Orang Tua (lihat di layar; tanpa unduh PDF): sesi yang dihitung (approved) untuk SATU anak
@@ -130,6 +160,7 @@ export const parentBillingLineSchema = z.strictObject({
   grade: z.string().optional(),
   hourly_rate: moneyStringSchema.nullable().optional(),
   amount: moneyStringSchema,
+  payment: sessionPaymentSchema,
 });
 export type ParentBillingLine = z.infer<typeof parentBillingLineSchema>;
 
@@ -142,6 +173,8 @@ export const parentBillingResponseSchema = z.strictObject({
   /** Sesi yang belum dihitung karena masih menunggu validasi/persetujuan (tanpa nominal). */
   pending_sessions: z.number().int().min(0),
   payment_status: paymentStatusSchema,
+  paid_sessions: z.number().int().min(0),
+  paid_amount: moneyStringSchema,
   paid_on: isoDateSchema.nullable(),
   outstanding_amount: signedMoneyStringSchema,
   lines: z.array(parentBillingLineSchema),
@@ -155,6 +188,8 @@ export const parentBillSchema = z.strictObject({
   total_amount: moneyStringSchema,
   pending_sessions: z.number().int().min(0),
   payment_status: paymentStatusSchema,
+  paid_sessions: z.number().int().min(0),
+  paid_amount: moneyStringSchema,
   paid_on: isoDateSchema.nullable(),
   outstanding_amount: signedMoneyStringSchema,
 });
