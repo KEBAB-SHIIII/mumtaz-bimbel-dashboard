@@ -45,6 +45,13 @@ describe('Honor Tutor (Admin)', () => {
     for (const row of within(table).getAllByRole('row').slice(1)) {
       expect((row as HTMLTableRowElement).cells[1]).toHaveTextContent(/^.+ \((PAUD|TK|[1-6] (SD|SMP|SMA))\)$/);
     }
+    // Tampilan mobile (< md): daftar kartu per sesi dengan nomor urut, siswa, mapel, validitas, dan nominal.
+    const mobileList = within(farhan).getByRole('list', { name: 'Rincian sesi Farhan' });
+    expect(mobileList).toHaveClass('md:hidden');
+    expect(within(mobileList).getAllByRole('listitem')).toHaveLength(5);
+    expect(within(mobileList).getByText('#1')).toBeInTheDocument();
+    expect(within(mobileList).getAllByText('Tarif (kotor)')).toHaveLength(5);
+    expect(within(mobileList).getAllByText('Tidak dihitung')).toHaveLength(2);
   });
 
   it('tandai dibayarkan -> badge Sudah dibayarkan & filter; batalkan pembayaran -> kembali Belum dibayarkan', async () => {
@@ -113,6 +120,13 @@ describe('Honor Saya (Tutor)', () => {
     const table = await screen.findByRole('table', { name: 'Rincian honor per sesi' });
     expect(within(table).getAllByRole('row').slice(1)).toHaveLength(4);
     expect(within(table).getByRole('columnheader', { name: 'Honor (bersih)' })).toBeInTheDocument();
+    const mobileList = screen.getByRole('list', { name: 'Rincian honor per sesi' });
+    expect(mobileList).toHaveClass('md:hidden');
+    expect(within(mobileList).getAllByRole('listitem')).toHaveLength(4);
+    expect(within(mobileList).getByText('#1')).toBeInTheDocument();
+    expect(within(mobileList).getAllByText('Honor (bersih)')).toHaveLength(4);
+    expect(within(mobileList).getByText(/Rp\s?70\.000/)).toBeInTheDocument();
+    expect(within(mobileList).getAllByText('Tidak dihitung')).toHaveLength(3);
     expect(screen.queryByText(/80\.000|kotor|Potongan/)).not.toBeInTheDocument();
     expect(screen.queryByText('Farhan')).not.toBeInTheDocument();
   });
