@@ -7,7 +7,6 @@ import { cn } from '../../lib/cn';
 import { PageSkeleton } from '../ui/feedback/skeleton';
 import { RouteSkeletonContent } from './route-skeleton';
 import { AccountMenu } from './header/account-menu';
-import { ParentBottomNav } from './parent-bottom-nav';
 import { HeaderSlotContext } from './header/header-slot';
 import { NavSearch } from './header/nav-search';
 import { RefreshButton } from './header/refresh-button';
@@ -115,17 +114,14 @@ export function AppShell() {
 
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-2 border-b border-border/70 bg-background/90 px-3 backdrop-blur-md sm:gap-3 sm:px-6 lg:border-b-0 lg:bg-background/85 lg:ps-2 lg:pe-4">
-            {/* Orang Tua memakai tab bawah di HP, bukan drawer. */}
-            {!isParent && (
-              <button
-                type="button"
-                aria-label="Buka menu"
-                onClick={() => setDrawerOpen(true)}
-                className="grid size-10 shrink-0 place-items-center rounded-md text-text transition-colors duration-150 hover:bg-surface pointer-coarse:size-11 motion-reduce:transition-none lg:hidden"
-              >
-                <Menu aria-hidden className="size-5" />
-              </button>
-            )}
+            <button
+              type="button"
+              aria-label="Buka menu"
+              onClick={() => setDrawerOpen(true)}
+              className="grid size-10 shrink-0 place-items-center rounded-md text-text transition-colors duration-150 hover:bg-surface pointer-coarse:size-11 motion-reduce:transition-none lg:hidden"
+            >
+              <Menu aria-hidden className="size-5" />
+            </button>
             {/* Judul halaman (h1) dirender di sini oleh PageHeader lewat portal. */}
             {/* Kosong selama halaman dimuat: tampilkan bar skeleton judul agar header tidak terlihat bolong. */}
             <div
@@ -143,10 +139,7 @@ export function AppShell() {
           <main
             id="main"
             tabIndex={-1}
-            className={cn(
-              'flex min-w-0 flex-1 flex-col px-4 pt-4 focus:outline-none sm:px-6 sm:pt-5 lg:ps-2 lg:pe-4 lg:pt-0 lg:pb-8',
-              isParent ? 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]' : 'pb-8',
-            )}
+            className="flex min-w-0 flex-1 flex-col px-4 pt-4 pb-8 focus:outline-none sm:px-6 sm:pt-5 lg:ps-2 lg:pe-4 lg:pt-0 lg:pb-8"
           >
             <div className="mx-auto flex w-full max-w-360 flex-1 flex-col gap-4 lg:ms-0 lg:rounded-xl lg:border lg:border-border lg:bg-surface lg:p-6 lg:shadow-sm">
               {/* Pindah halaman: isi frame memudar + naik 6px (keyframe), sidebar & header diam. */}
@@ -170,8 +163,6 @@ export function AppShell() {
           ref={setRightPanelSlot}
           className="sticky top-0 z-40 hidden h-dvh shrink-0 lg:block lg:empty:hidden"
         />
-
-        {isParent && <ParentBottomNav locked={credentialRequired} />}
       </div>
     </HeaderSlotContext>
   );

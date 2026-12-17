@@ -14,22 +14,18 @@ async function submitParentLogin(code: string, route = '/login/orang-tua') {
 }
 
 describe('Wajib ganti ID Akses Orang Tua saat login pertama', () => {
-  it('mengunci menu sidebar, tab bawah, pencarian & muat ulang lalu membuka Beranda setelah ID Akses pribadi disimpan', async () => {
+  it('mengunci menu sidebar, pencarian & muat ulang lalu membuka Beranda setelah ID Akses pribadi disimpan', async () => {
     useFakeBackend(createFakeBackend({ passwordRequired: true }));
     const user = await submitParentLogin('MUMTAZ-DEMO-PARENT-ACCESS-ONLY');
 
     expect(await screen.findByText('Ganti ID Akses untuk melanjutkan')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Navigasi bawah' })).not.toBeInTheDocument();
 
     const sidebarNav = screen.getByRole('navigation', { name: 'Navigasi utama' });
     for (const name of ['Beranda', 'Catatan Belajar', 'Tagihan']) {
       expect(within(sidebarNav).getByRole('button', { name })).toBeDisabled();
     }
     expect(within(sidebarNav).getByRole('link', { name: 'Profil' })).toBeInTheDocument();
-
-    const bottomNav = screen.getByRole('navigation', { name: 'Navigasi bawah' });
-    for (const name of ['Beranda', 'Catatan', 'Tagihan']) {
-      expect(within(bottomNav).getByRole('button', { name })).toBeDisabled();
-    }
 
     const banner = screen.getByRole('banner');
     expect(within(banner).getByRole('button', { name: 'Cari menu' })).toBeDisabled();
@@ -52,7 +48,6 @@ describe('Wajib ganti ID Akses Orang Tua saat login pertama', () => {
     expect(await screen.findByRole('heading', { name: 'Beranda', level: 1 })).toBeInTheDocument();
     expect(screen.getByText('ID Akses berhasil diganti')).toBeInTheDocument();
     expect(within(screen.getByRole('navigation', { name: 'Navigasi utama' })).getByRole('link', { name: 'Beranda' })).toBeInTheDocument();
-    expect(within(screen.getByRole('navigation', { name: 'Navigasi bawah' })).getByRole('link', { name: 'Beranda' })).toBeInTheDocument();
   });
 
   it('validasi aturan format, kode saat ini salah, dan benturan dengan wali lain tetap di Profil; sesi dicabut kembali ke login', async () => {
