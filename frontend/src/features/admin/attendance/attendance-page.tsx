@@ -50,7 +50,11 @@ export function AttendancePage() {
   const [form, setForm] = useState<{ session: AdminAttendanceDetail | null } | null>(null);
   const [deleting, setDeleting] = useState<{ id: string; label: string } | null>(null);
   const exporter = useSheetsExport();
-  const options = useQuery({ queryKey: queryKeys.admin.attendanceOptions, queryFn: fetchAdminAttendanceOptions });
+  const options = useQuery({
+    queryKey: queryKeys.admin.attendanceOptions,
+    queryFn: fetchAdminAttendanceOptions,
+    staleTime: 5 * 60_000,
+  });
 
   const scopeKey = `${period}|${values.validity}|${values.tutor_id}|${values.student_id}|${values.subject_id}|${values.search}|${page}`;
   const [prevScopeKey, setPrevScopeKey] = useState(scopeKey);

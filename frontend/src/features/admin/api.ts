@@ -1,5 +1,5 @@
 import { gradeHistoryResponseSchema, gradeChangePreviewSchema, type GradeChangeRequest } from '@mumtaz/contracts';
-import type { z } from 'zod';
+import { z, type z as ZodNamespace } from 'zod';
 import {
   adminAttendanceDetailSchema,
   adminAttendanceListItemSchema,
@@ -13,6 +13,8 @@ import {
   parentAccessCodeIssuedSchema,
   parentSchema,
   payrollPreviewResponseSchema,
+  payrollTutorSummarySchema,
+  billingFamilySchema,
   billingResponseSchema,
   sheetExportResponseSchema,
   sheetExportRunSchema,
@@ -23,11 +25,15 @@ import {
   type AdminAttendanceListQuery,
   type AdminCreateAttendanceRequest,
   type AdminUpdateAttendanceRequest,
+  type InvoiceScope,
+  type MarkFamilyPaidRequest,
+  type MarkPayrollPaidRequest,
   type Paginated,
   type SetValidityRequest,
   type SheetExportRequest,
 } from '@mumtaz/contracts';
 import { apiClient } from '../../lib/api-client';
+import { fileNameFromDisposition } from '../../lib/download';
 
 type QueryParams = Record<string, string | number | boolean | undefined>;
 
@@ -36,7 +42,7 @@ function compact(params: QueryParams): QueryParams {
   return Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined && value !== ''));
 }
 
-async function get<S extends z.ZodType>(schema: S, url: string, params?: QueryParams): Promise<z.output<S>> {
+async function get<S extends ZodNamespace.ZodType>(schema: S, url: string, params?: QueryParams): Promise<z.output<S>> {
   const { data } = await apiClient.get<unknown>(url, params ? { params: compact(params) } : undefined);
   return schema.parse(data);
 }
@@ -65,19 +71,55 @@ export const fetchAdminRegistrationSources = () =>
 /** Tagihan per keluarga (orang tua); filter nama orang tua/anak dilakukan di klien. */
 export const fetchBilling = (period: string) => get(billingResponseSchema, '/admin/billing', { period });
 
-/** Unduh invoice PDF gabungan satu keluarga (Axios + cookie session); nama file dari header server. */
-export async function downloadInvoice(familyId: string, period: string): Promise<{ blob: Blob; fileName: string }> {
+/** Unduh invoice PDF gabungan satu keluarga (Axios + cookie session); default hanya sesi belum lunas (Opsi B). */
+export async function downloadInvoice(familyId: string, period: string, scope: InvoiceScope = 'unpaid'): Promise<{ blob: Blob; fileName: string }> {
   const response = await apiClient.get<Blob>(`/admin/billing/families/${encodeURIComponent(familyId)}/invoice.pdf`, {
-    params: { period },
+    params: { period, scope },
     responseType: 'blob',
   });
-  const disposition = String(response.headers['content-disposition'] ?? '');
-  const fileName = /filename="([^"]+)"/.exec(disposition)?.[1] ?? `tagihan-${period}.pdf`;
+  const fileName = fileNameFromDisposition(response.headers['content-disposition'], `tagihan-${period}.pdf`);
   return { blob: response.data, fileName };
+}
+
+/** Tandai lunas sesi terpilih milik satu keluarga; `expected_amount` mencegah menimpa data usang (409). */
+export async function markFamilyPaid(familyId: string, input: MarkFamilyPaidRequest) {
+  const { data } = await apiClient.post<unknown>(`/admin/billing/families/${encodeURIComponent(familyId)}/payment`, input);
+  return billingFamilySchema.parse(data);
+}
+
+/** Batalkan status lunas satu sesi atau seluruh sesi keluarga pada periode (riwayat tetap tersimpan di server). */
+export async function cancelFamilyPayment(familyId: string, period: string, sessionId?: string) {
+  const params = sessionId ? { period, session_id: sessionId } : { period };
+  const { data } = await apiClient.delete<unknown>(`/admin/billing/families/${encodeURIComponent(familyId)}/payment`, { params });
+  return billingFamilySchema.parse(data);
 }
 
 export const fetchPayrollPreview = (period: string) =>
   get(payrollPreviewResponseSchema, '/admin/payroll/preview', { period });
+
+/** Unduh slip gaji PDF bersih satu tutor (Admin dapat mengunduh kapan saja). */
+export async function downloadPayrollSlip(tutorId: string, period: string): Promise<{ blob: Blob; fileName: string }> {
+  const response = await apiClient.get<Blob>(`/admin/payroll/tutors/${encodeURIComponent(tutorId)}/slip.pdf`, {
+    params: { period },
+    responseType: 'blob',
+  });
+  const fileName = fileNameFromDisposition(response.headers['content-disposition'], `slip-gaji-${period}.pdf`);
+  return { blob: response.data, fileName };
+}
+
+/** Tandai gaji bulanan satu tutor sudah dibayarkan. */
+export async function markTutorPayrollPaid(tutorId: string, input: MarkPayrollPaidRequest) {
+  const { data } = await apiClient.post<unknown>(`/admin/payroll/tutors/${encodeURIComponent(tutorId)}/payment`, input);
+  return payrollTutorSummarySchema.parse(data);
+}
+
+/** Batalkan status dibayarkan gaji bulanan tutor pada periode (soft cancel; riwayat tetap tersimpan). */
+export async function cancelTutorPayrollPayment(tutorId: string, period: string) {
+  const { data } = await apiClient.delete<unknown>(`/admin/payroll/tutors/${encodeURIComponent(tutorId)}/payment`, {
+    params: { period },
+  });
+  return payrollTutorSummarySchema.parse(data);
+}
 
 // --- Data Absensi ----------------------------------------------------------------
 
@@ -85,6 +127,11 @@ export type AttendanceFilters = Partial<Omit<AdminAttendanceListQuery, 'period'>
 
 export const fetchAdminAttendance = (filters: AttendanceFilters) =>
   get(paginatedSchema(adminAttendanceListItemSchema), '/admin/attendance', filters);
+
+/** Jumlah sesi beranomali aktif pada periode (endpoint hitung ringan untuk badge sidebar). */
+const adminAttendanceAnomalyCountSchema = z.object({ count: z.number().int().nonnegative() });
+export const fetchAdminAttendanceAnomalyCount = (period: string) =>
+  get(adminAttendanceAnomalyCountSchema, '/admin/attendance/anomaly-count', { period });
 
 export const fetchAdminAttendanceDetail = (id: string) =>
   get(adminAttendanceDetailSchema, `/admin/attendance/${encodeURIComponent(id)}`);

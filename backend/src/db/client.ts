@@ -29,10 +29,10 @@ export interface DatabaseHandle {
  * Pool `pg` + Drizzle untuk Neon (pooled `DATABASE_URL`).
  * Pool bersifat lazy: koneksi dibuka saat query pertama.
  */
-export function createDatabase(connectionString: string): DatabaseHandle {
+export function createDatabase(connectionString: string, maxConnections = 15): DatabaseHandle {
   const pool = new pg.Pool({
     connectionString,
-    max: 10,
+    max: maxConnections,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 10_000,
   });

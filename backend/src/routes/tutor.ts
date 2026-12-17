@@ -4,6 +4,7 @@ import { Router } from 'express';
 import {
   changePasswordRequestSchema,
   idParamSchema,
+  payrollSlipQuerySchema,
   periodQuerySchema,
   reviseAttendanceRequestSchema,
   submitAttendanceRequestSchema,
@@ -13,7 +14,7 @@ import {
 import { authOf, requireRole, tutorIdOf } from '../auth/middleware.js';
 import type { AuthRateLimiters } from '../auth/rate-limit.js';
 import { establishSession } from '../auth/session-helpers.js';
-import { HttpError } from '../lib/http-error.js';
+import { conflict, HttpError } from '../lib/http-error.js';
 import { parseInput } from '../lib/validation.js';
 import {
   listAttendanceOptions,
@@ -25,7 +26,8 @@ import { changePassword } from '../services/auth-service.js';
 import type { AnomalyQueue } from '../services/anomaly/anomaly-worker.js';
 import type { ServiceContext } from '../services/context.js';
 import { getTutorDashboardSummary } from '../services/dashboard-service.js';
-import { getTutorPayroll } from '../services/payroll-service.js';
+import { getTutorPayroll, getTutorSlipData } from '../services/payroll-service.js';
+import { payrollSlipFileName, renderPayrollSlipPdf } from '../services/payroll-slip-pdf.js';
 
 /**
  * Semua route `/tutor/*` — role Tutor saja. Identitas tutor SELALU dari session,
@@ -87,6 +89,24 @@ export function tutorRouter(ctx: ServiceContext, limiters: AuthRateLimiters, ano
   router.get('/tutor/me/payroll', async (req, res) => {
     const { period } = parseInput(periodQuerySchema, req.query);
     res.json(await getTutorPayroll(ctx, tutorIdOf(req), period));
+  });
+
+  /** Unduh slip gaji PDF bersih milik tutor login: tersedia setelah Admin menandai sudah dibayarkan (Opsi 1). */
+  router.get('/tutor/me/payroll/slip.pdf', async (req, res) => {
+    const { period } = parseInput(payrollSlipQuerySchema, req.query);
+    const slip = await getTutorSlipData(ctx, tutorIdOf(req), period);
+    if (slip.payment_status !== 'paid') {
+      throw conflict('Slip gaji baru tersedia setelah Admin menandai gaji bulan ini sudah dibayarkan.');
+    }
+    const pdf = await renderPayrollSlipPdf({ period, slip, now: ctx.now() });
+    res
+      .status(200)
+      .set({
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `attachment; filename="${payrollSlipFileName(period, slip.tutor_name)}"`,
+        'Cache-Control': 'no-store',
+      })
+      .send(pdf);
   });
 
   /** Tab Profil: ganti password → session diregenerasi, session lain dicabut. */

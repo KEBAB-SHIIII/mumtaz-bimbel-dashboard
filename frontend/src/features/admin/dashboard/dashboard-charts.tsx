@@ -23,6 +23,7 @@ import {
   type AdminRevenue,
   type AdminStudentGrowth,
 } from '@mumtaz/contracts';
+import { DashboardChartsSkeleton } from '../../../components/ui/feedback/skeleton';
 import { FilterSelect } from '../../../components/ui/forms/filter-select';
 import { Card } from '../../../components/ui/surfaces/layout-primitives';
 import { useThemeColors, type ThemeColors } from '../../../hooks/use-theme-colors';
@@ -322,6 +323,11 @@ export function DashboardCharts({ period }: { period: string }) {
   const growthYearOptions = toYearOptions(studentGrowth.data?.years, shownGrowthYear);
   const growth = studentGrowth.data ? toGrowthChart(studentGrowth.data.months) : [];
   const periodLabel = formatPeriod(period);
+
+  // Skeleton sendiri agar grafik dapat dimuat paralel tanpa menunggu ringkasan dashboard.
+  if (revenue.isPending || sources.isPending || charts.isPending || studentGrowth.isPending) {
+    return <DashboardChartsSkeleton />;
+  }
 
   return (
     <div className="flex flex-col gap-5 sm:gap-6">

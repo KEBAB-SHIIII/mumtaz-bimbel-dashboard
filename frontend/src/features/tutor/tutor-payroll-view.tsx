@@ -1,21 +1,31 @@
-import { CalendarCheck, CalendarClock, ReceiptText, Wallet } from 'lucide-react';
+import { useMutation } from '@tanstack/react-query';
+import { CalendarCheck, CalendarClock, Download, ReceiptText, Wallet } from 'lucide-react';
 import { MAX_SUBJECTS_PER_SESSION, type TutorPayrollResponse } from '@mumtaz/contracts';
-import { EmptyState } from '../../components/ui/feedback/states';
+import { Button } from '../../components/ui/actions/button';
+import { EmptyState, InlineAlert } from '../../components/ui/feedback/states';
 import { CountUp } from '../../components/ui/motion/count-up';
 import { HelpPopover } from '../../components/ui/overlay/help-popover';
 import { Card } from '../../components/ui/surfaces/layout-primitives';
+import { toApiError } from '../../lib/api-error';
+import { saveBlob } from '../../lib/download';
 import { formatPeriod } from '../../lib/format';
+import { PayrollPaymentBadge } from '../shared/payment-badge';
 import { PayrollSessionLines, PayrollWarnings, rupiahCount } from '../shared/payroll-view';
 import { SectionIconBadge } from '../shared/subject-icon';
+import { downloadMyPayrollSlip } from './api';
 
 /**
  * Honor Saya (Tutor; Calm Editorial Workspace):
- * Hanya menampilkan pendapatan bersih setelah potongan admin dan komposisi sesi —
- * tanpa nominal kotor, tanpa rincian potongan admin, dan tanpa klaim status pembayaran.
+ * Hanya menampilkan pendapatan bersih setelah potongan admin, komposisi sesi, dan status pencairan
+ * dari Admin beserta tombol Unduh slip gaji setelah Admin menandai selesai (Opsi 1).
  */
 export function TutorPayrollView({ payroll }: { payroll: TutorPayrollResponse }) {
   const totalSessions = payroll.counted_sessions + payroll.not_counted_sessions;
   const countedPercent = totalSessions > 0 ? Math.round((payroll.counted_sessions / totalSessions) * 100) : 0;
+  const download = useMutation({
+    mutationFn: () => downloadMyPayrollSlip(payroll.period),
+    onSuccess: ({ blob, fileName }) => saveBlob(blob, fileName),
+  });
 
   return (
     <>
@@ -33,7 +43,7 @@ export function TutorPayrollView({ payroll }: { payroll: TutorPayrollResponse })
                 </span>
                 <HelpPopover label="Pendapatan bersih" title="Pendapatan bersih bulan ini" align="end">
                   <p>Total honor bersih setelah potongan admin dari sesi berstatus Valid pada bulan terpilih.</p>
-                  <p>Angka ini adalah ringkasan perhitungan honor, bukan status transfer pembayaran dari Admin.</p>
+                  <p>Status pencairan diperbarui oleh Admin. Slip gaji tersedia setelah Admin menandai pencairan bulan ini selesai.</p>
                 </HelpPopover>
               </dt>
               <dd className="mt-2 sm:mt-3">
@@ -41,6 +51,32 @@ export function TutorPayrollView({ payroll }: { payroll: TutorPayrollResponse })
                   <CountUp {...rupiahCount(payroll.net_amount)} />
                 </span>
                 <span className="mt-1.5 block text-meta text-muted sm:mt-2">Setelah potongan admin</span>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-primary/15 pt-3">
+                  <PayrollPaymentBadge
+                    status={payroll.payment_status}
+                    paidOn={payroll.paid_on}
+                    outstanding={payroll.outstanding_amount}
+                    variant="caption"
+                  />
+                  {payroll.payment_status === 'paid' && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={<Download aria-hidden="true" className="size-4" />}
+                      loading={download.isPending}
+                      onClick={() => download.mutate()}
+                    >
+                      Unduh slip gaji
+                    </Button>
+                  )}
+                </div>
+                {download.isError && (
+                  <div className="mt-3">
+                    <InlineAlert tone="danger" title="Gagal mengunduh slip gaji">
+                      {toApiError(download.error).message}
+                    </InlineAlert>
+                  </div>
+                )}
               </dd>
             </div>
           </dl>

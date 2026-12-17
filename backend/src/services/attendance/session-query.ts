@@ -21,6 +21,8 @@ export const sessionSubjects = (db: DbOrTx) =>
     })
     .from(lessonSessionSubjects)
     .innerJoin(subjects, eq(subjects.id, lessonSessionSubjects.subject_id))
+    // LATERAL terhubung ke sesi terpilih: agregasi hanya atas mapel baris yang lolos filter/limit.
+    .where(sql`${lessonSessionSubjects.lesson_session_id} = ${lessonSessions.id}`)
     .groupBy(lessonSessionSubjects.lesson_session_id)
     .as('session_subjects');
 
@@ -70,7 +72,7 @@ export function selectSessionView(db: DbOrTx) {
     .innerJoin(tutors, eq(tutors.id, lessonSessions.tutor_id))
     .innerJoin(tutorUser, eq(tutorUser.id, tutors.user_id))
     .innerJoin(students, eq(students.id, lessonSessions.student_id))
-    .innerJoin(subjectAgg, eq(subjectAgg.lesson_session_id, lessonSessions.id));
+    .innerJoinLateral(subjectAgg, sql`true`);
 }
 
 export type SessionView = Awaited<ReturnType<ReturnType<typeof selectSessionView>['execute']>>[number];

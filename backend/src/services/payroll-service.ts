@@ -1,6 +1,7 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { Decimal } from 'decimal.js';
 import type {
+  PayrollPaymentStatus,
   PayrollPreviewResponse,
   PayrollSessionLine,
   PayrollTutorSummary,
@@ -10,10 +11,40 @@ import type {
   TutorPayrollResponse,
 } from '@mumtaz/contracts';
 import { approvalStatusOf } from '@mumtaz/contracts';
-import { lessonSessions } from '../db/schema.js';
+import { lessonSessions, payrollPayments } from '../db/schema.js';
 import { money } from '../lib/format.js';
+import { notFound } from '../lib/http-error.js';
 import type { ServiceContext } from './context.js';
 import { sessionsInPeriod, type SessionView } from './attendance/session-query.js';
+
+interface ActivePayrollPayment {
+  tutor_id: string;
+  paid_amount: string;
+  paid_on: string;
+}
+
+function payrollPaymentOf(netAmount: string, active: ActivePayrollPayment | undefined): {
+  payment_status: PayrollPaymentStatus;
+  paid_amount: string;
+  paid_on: string | null;
+  outstanding_amount: string;
+} {
+  if (!active) {
+    return {
+      payment_status: 'unpaid',
+      paid_amount: '0',
+      paid_on: null,
+      outstanding_amount: money(netAmount),
+    };
+  }
+  const outstanding = new Decimal(netAmount).minus(active.paid_amount);
+  return {
+    payment_status: outstanding.isZero() ? 'paid' : 'mismatch',
+    paid_amount: money(active.paid_amount),
+    paid_on: active.paid_on,
+    outstanding_amount: money(outstanding),
+  };
+}
 
 /**
  * Nominal sesi hanya bila dihitung (approved) DAN punya snapshot tarif. Potongan Admin dari snapshot;
@@ -46,7 +77,12 @@ function toSessionLine(row: SessionView): PayrollSessionLine {
   };
 }
 
-function summarizeTutor(tutorId: string, tutorName: string, rows: SessionView[]): PayrollTutorSummary {
+function summarizeTutor(
+  tutorId: string,
+  tutorName: string,
+  rows: SessionView[],
+  activePayment: ActivePayrollPayment | undefined,
+): PayrollTutorSummary {
   let gross = new Decimal(0);
   let fee = new Decimal(0);
   let counted = 0;
@@ -58,6 +94,8 @@ function summarizeTutor(tutorId: string, tutorName: string, rows: SessionView[])
     fee = fee.plus(priced.fee);
   }
   const approved = rows.filter((row) => row.status === 'approved').length;
+  const netAmount = money(gross.minus(fee));
+  const payment = payrollPaymentOf(netAmount, activePayment);
 
   return {
     tutor_id: tutorId,
@@ -66,7 +104,8 @@ function summarizeTutor(tutorId: string, tutorName: string, rows: SessionView[])
     not_counted_sessions: rows.length - counted,
     gross_amount: money(gross),
     admin_fee_amount: money(fee),
-    net_amount: money(gross.minus(fee)),
+    net_amount: netAmount,
+    ...payment,
     approved_sessions_without_rate: approved - counted,
     sessions: rows
       .map(toSessionLine)
@@ -75,22 +114,38 @@ function summarizeTutor(tutorId: string, tutorName: string, rows: SessionView[])
 }
 
 /**
- * Honor (docs/03 §9; revisi PM D-25) — periode berbasis `lesson_date`; hanya sesi dihitung dengan
+ * Honor (docs/03 §9; revisi PM D-25): periode berbasis `lesson_date`; hanya sesi dihitung dengan
  * snapshot tarif yang bernominal; aritmetika `decimal.js`; sesi dihitung tanpa tarif tidak diberi
- * nominal palsu, melainkan warning. Setiap tutor membawa rincian sesi (crosscheck dengan tutor).
- * Ini estimasi, bukan catatan pembayaran.
+ * nominal palsu, melainkan warning. Status pembayaran bulanan berasal dari baris aktif `payroll_payments`.
  */
 export async function getPayrollPreview(
   ctx: ServiceContext,
   period: Period,
   options: { tutorId?: string } = {},
 ): Promise<PayrollPreviewResponse> {
-  const rows = await sessionsInPeriod(
-    ctx.db,
-    period,
-    options.tutorId ? eq(lessonSessions.tutor_id, options.tutorId) : undefined,
-  );
+  const [rows, paymentRows] = await Promise.all([
+    sessionsInPeriod(
+      ctx.db,
+      period,
+      options.tutorId ? eq(lessonSessions.tutor_id, options.tutorId) : undefined,
+    ),
+    ctx.db
+      .select({
+        tutor_id: payrollPayments.tutor_id,
+        paid_amount: payrollPayments.paid_amount,
+        paid_on: payrollPayments.paid_on,
+      })
+      .from(payrollPayments)
+      .where(
+        and(
+          eq(payrollPayments.period, period),
+          isNull(payrollPayments.cancelled_at),
+          ...(options.tutorId ? [eq(payrollPayments.tutor_id, options.tutorId)] : []),
+        ),
+      ),
+  ]);
 
+  const paymentByTutor = new Map(paymentRows.map((row) => [row.tutor_id, row] as const));
   const byTutor = new Map<string, { name: string; rows: SessionView[] }>();
   for (const row of rows) {
     const group = byTutor.get(row.tutor_id) ?? { name: row.tutor_name, rows: [] };
@@ -99,10 +154,10 @@ export async function getPayrollPreview(
   }
 
   const tutors = [...byTutor.entries()]
-    .map(([tutorId, group]) => summarizeTutor(tutorId, group.name, group.rows))
+    .map(([tutorId, group]) => summarizeTutor(tutorId, group.name, group.rows, paymentByTutor.get(tutorId)))
     .sort((a, b) => a.tutor_name.localeCompare(b.tutor_name) || a.tutor_id.localeCompare(b.tutor_id));
 
-  const sum = (key: 'gross_amount' | 'admin_fee_amount' | 'net_amount') =>
+  const sum = (key: 'gross_amount' | 'admin_fee_amount' | 'net_amount' | 'paid_amount' | 'outstanding_amount') =>
     money(tutors.reduce((total, tutor) => total.plus(tutor[key]), new Decimal(0)));
   const warnings = tutors
     .filter((tutor) => tutor.approved_sessions_without_rate > 0)
@@ -115,12 +170,14 @@ export async function getPayrollPreview(
     period,
     tutors,
     totals: { gross_amount: sum('gross_amount'), admin_fee_amount: sum('admin_fee_amount'), net_amount: sum('net_amount') },
+    paid_amount: sum('paid_amount'),
+    outstanding_amount: sum('outstanding_amount'),
     warnings,
   };
 }
 
 /**
- * Honor Saya — tutor login saja dan HANYA pendapatan bersih (revisi PM): tarif kotor dan potongan
+ * Honor Saya: tutor login saja dan HANYA pendapatan bersih (revisi PM); tarif kotor dan potongan
  * Admin tidak pernah dikirim ke Tutor.
  */
 export async function getTutorPayroll(ctx: ServiceContext, tutorId: string, period: Period): Promise<TutorPayrollResponse> {
@@ -131,9 +188,68 @@ export async function getTutorPayroll(ctx: ServiceContext, tutorId: string, peri
     counted_sessions: tutor?.counted_sessions ?? 0,
     not_counted_sessions: tutor?.not_counted_sessions ?? 0,
     net_amount: tutor?.net_amount ?? '0',
+    payment_status: tutor?.payment_status ?? 'unpaid',
+    paid_amount: tutor?.paid_amount ?? '0',
+    paid_on: tutor?.paid_on ?? null,
+    outstanding_amount: tutor?.outstanding_amount ?? '0',
     sessions: (tutor?.sessions ?? []).map(({ gross_amount: _gross, admin_fee: _fee, hourly_rate: _hourly, ...line }) => line),
     warnings: tutor && tutor.approved_sessions_without_rate > 0
       ? [`${tutor.approved_sessions_without_rate} sesi dihitung belum memiliki tarif; hubungi Admin.`]
       : [],
+  };
+}
+
+export interface TutorSlipSession {
+  session_id: string;
+  lesson_date: string;
+  student_name: string;
+  student_grade: string;
+  subject_name: string;
+  duration_minutes: number;
+  validity: SessionValidity | null;
+  counted: boolean;
+  net_amount: string | null;
+}
+
+export interface TutorSlipData {
+  tutor_id: string;
+  tutor_name: string;
+  counted_sessions: number;
+  not_counted_sessions: number;
+  net_amount: string;
+  payment_status: PayrollPaymentStatus;
+  paid_amount: string;
+  paid_on: string | null;
+  outstanding_amount: string;
+  sessions: TutorSlipSession[];
+}
+
+/** Data slip gaji bersama (Opsi A): hanya honor bersih & tanpa field kotor/potongan admin. */
+export async function getTutorSlipData(ctx: ServiceContext, tutorId: string, period: Period): Promise<TutorSlipData> {
+  const preview = await getPayrollPreview(ctx, period, { tutorId });
+  const tutor = preview.tutors[0];
+  if (!tutor) throw notFound('Data honor tutor pada periode ini');
+
+  return {
+    tutor_id: tutor.tutor_id,
+    tutor_name: tutor.tutor_name,
+    counted_sessions: tutor.counted_sessions,
+    not_counted_sessions: tutor.not_counted_sessions,
+    net_amount: tutor.net_amount,
+    payment_status: tutor.payment_status,
+    paid_amount: tutor.paid_amount,
+    paid_on: tutor.paid_on,
+    outstanding_amount: tutor.outstanding_amount,
+    sessions: tutor.sessions.map((line) => ({
+      session_id: line.session_id,
+      lesson_date: line.lesson_date,
+      student_name: line.student_name,
+      student_grade: line.student_grade,
+      subject_name: line.subject_name,
+      duration_minutes: line.duration_minutes,
+      validity: line.validity,
+      counted: line.counted,
+      net_amount: line.net_amount,
+    })),
   };
 }

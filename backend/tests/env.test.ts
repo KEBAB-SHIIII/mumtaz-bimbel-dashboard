@@ -26,6 +26,13 @@ describe('parseEnv', () => {
     expect(env.ANOMALY_LATE_START_AFTER).toBe('21:00');
     expect(env.ANOMALY_EARLY_START_BEFORE).toBe('07:00');
     expect(env.GOOGLE_SHEETS_EXPORT_ENABLED).toBe(false);
+    expect(env.DB_POOL_MAX).toBe(15);
+  });
+
+  it('DB_POOL_MAX dapat diatur dan menolak nilai non-positif', () => {
+    expect(makeTestEnv({ DB_POOL_MAX: '24' }).DB_POOL_MAX).toBe(24);
+    expect(() => makeTestEnv({ DB_POOL_MAX: '0' })).toThrow(/DB_POOL_MAX/);
+    expect(() => makeTestEnv({ DB_POOL_MAX: 'banyak' })).toThrow(/DB_POOL_MAX/);
   });
 
   it('menolak variabel wajib yang hilang tanpa mencetak nilai lain', () => {
@@ -129,6 +136,8 @@ describe('buildSessionConfig', () => {
     expect(dev.cookie.maxAge).toBe(10080 * 60 * 1000);
     expect(dev.tableName).toBe('app_sessions');
     expect(dev.saveUninitialized).toBe(false);
+    // Rolling per-request dimatikan; perpanjangan diatur middleware selektif (< 50% maxAge).
+    expect(dev.rolling).toBe(false);
 
     const prod = buildSessionConfig(
       makeTestEnv({ ...PRODUCTION_OK }),

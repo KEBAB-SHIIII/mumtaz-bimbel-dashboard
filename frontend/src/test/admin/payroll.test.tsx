@@ -1,7 +1,9 @@
-import { screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import { TEST_ONLY_CREDENTIALS } from '@mumtaz/contracts/fixtures';
-import { choosePeriod, loginStaff, renderApp, useFakeBackend } from '../render';
+import { screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TEST_ONLY_CREDENTIALS, TUTOR_IDS } from '@mumtaz/contracts/fixtures';
+import { choosePeriod, loginStaff, openAt, renderApp, useFakeBackend } from '../render';
+
+afterEach(() => vi.restoreAllMocks());
 
 async function openAs(username: string, password: string, menu: string, period: string) {
   renderApp(username === 'admin.demo' ? '/login/admin' : '/login/tutor');
@@ -43,13 +45,69 @@ describe('Honor Tutor (Admin)', () => {
     for (const row of within(table).getAllByRole('row').slice(1)) {
       expect((row as HTMLTableRowElement).cells[1]).toHaveTextContent(/^.+ \((PAUD|TK|[1-6] (SD|SMP|SMA))\)$/);
     }
+    // Tampilan mobile (< md): daftar kartu per sesi dengan nomor urut, siswa, mapel, validitas, dan nominal.
+    const mobileList = within(farhan).getByRole('list', { name: 'Rincian sesi Farhan' });
+    expect(mobileList).toHaveClass('md:hidden');
+    expect(within(mobileList).getAllByRole('listitem')).toHaveLength(5);
+    expect(within(mobileList).getByText('#1')).toBeInTheDocument();
+    expect(within(mobileList).getAllByText('Tarif (kotor)')).toHaveLength(5);
+    expect(within(mobileList).getAllByText('Tidak dihitung')).toHaveLength(2);
   });
 
-  it('tidak ada klaim status pembayaran', async () => {
+  it('tandai dibayarkan -> badge Sudah dibayarkan & filter; batalkan pembayaran -> kembali Belum dibayarkan', async () => {
     useFakeBackend();
-    await openAs('admin.demo', TEST_ONLY_CREDENTIALS.adminPassword, 'Honor Tutor', '2026-10');
+    const user = await openAs('admin.demo', TEST_ONLY_CREDENTIALS.adminPassword, 'Honor Tutor', '2026-10');
+    const farhan = () => {
+      const section = screen.getByRole('heading', { name: 'Farhan' }).closest('section');
+      if (!section) throw new Error('kartu Farhan tidak ada');
+      return section;
+    };
+
     await screen.findByRole('heading', { name: 'Farhan' });
-    expect(screen.queryByText(/sudah dibayar|lunas/i)).not.toBeInTheDocument();
+    expect(within(farhan()).getByText('Belum dibayarkan')).toBeInTheDocument();
+
+    await user.click(within(farhan()).getByRole('button', { name: 'Tandai dibayarkan Farhan' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Tandai gaji sudah dibayarkan' });
+    expect(within(dialog).getByLabelText(/Tanggal bayar/)).toHaveValue(
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date()),
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Tandai dibayarkan' }));
+    await waitFor(() => expect(within(farhan()).getByText(/^Sudah dibayarkan · /)).toBeInTheDocument());
+
+    const netCard = screen.getByText('Total gaji yang harus dibayarkan').closest('div');
+    expect(netCard).toHaveTextContent(/Dibayarkan\s+Rp\s?220\.000/);
+    expect(netCard).toHaveTextContent(/Sisa\s+Rp\s?70\.000/);
+
+    await user.click(screen.getByRole('radio', { name: 'Sudah dibayarkan' }));
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Noreen' })).not.toBeInTheDocument());
+    expect(screen.getByRole('heading', { name: 'Farhan' })).toBeInTheDocument();
+
+    await user.click(within(farhan()).getByRole('button', { name: 'Batalkan pembayaran Farhan' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Batalkan status dibayarkan?' });
+    await user.click(within(confirm).getByRole('button', { name: 'Batalkan pembayaran' }));
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Farhan' })).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole('radio', { name: 'Semua' }));
+    expect(await screen.findByRole('heading', { name: 'Farhan' })).toBeInTheDocument();
+    expect(within(farhan()).getByText('Belum dibayarkan')).toBeInTheDocument();
+  });
+
+  it('Admin dapat mengunduh slip gaji PDF bersih meskipun status masih Belum dibayarkan', async () => {
+    useFakeBackend();
+    const createUrl = vi.fn(() => 'blob:slip-admin');
+    Object.assign(URL, { createObjectURL: createUrl, revokeObjectURL: vi.fn() });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      expect(this.download).toBe('Slip Gaji Farhan - Oktober 2026.pdf');
+    });
+
+    const user = await openAs('admin.demo', TEST_ONLY_CREDENTIALS.adminPassword, 'Honor Tutor', '2026-10');
+    const farhan = (await screen.findByRole('heading', { name: 'Farhan' })).closest('section');
+    if (!farhan) throw new Error('kartu Farhan tidak ada');
+    expect(within(farhan).getByText('Belum dibayarkan')).toBeInTheDocument();
+
+    await user.click(within(farhan).getByRole('button', { name: 'Unduh slip gaji PDF Farhan' }));
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    expect(createUrl).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -62,7 +120,53 @@ describe('Honor Saya (Tutor)', () => {
     const table = await screen.findByRole('table', { name: 'Rincian honor per sesi' });
     expect(within(table).getAllByRole('row').slice(1)).toHaveLength(4);
     expect(within(table).getByRole('columnheader', { name: 'Honor (bersih)' })).toBeInTheDocument();
+    const mobileList = screen.getByRole('list', { name: 'Rincian honor per sesi' });
+    expect(mobileList).toHaveClass('md:hidden');
+    expect(within(mobileList).getAllByRole('listitem')).toHaveLength(4);
+    expect(within(mobileList).getByText('#1')).toBeInTheDocument();
+    expect(within(mobileList).getAllByText('Honor (bersih)')).toHaveLength(4);
+    expect(within(mobileList).getByText(/Rp\s?70\.000/)).toBeInTheDocument();
+    expect(within(mobileList).getAllByText('Tidak dihitung')).toHaveLength(3);
     expect(screen.queryByText(/80\.000|kotor|Potongan/)).not.toBeInTheDocument();
     expect(screen.queryByText('Farhan')).not.toBeInTheDocument();
+  });
+
+  it('Opsi 1: sebelum dibayarkan tombol Unduh slip gaji belum tampil di Dashboard maupun Honor Saya', async () => {
+    useFakeBackend();
+    const user = await openAt('/tutor?period=2026-10', 'noreen', TEST_ONLY_CREDENTIALS.tutorPassword);
+    await screen.findByRole('heading', { name: 'Dashboard', level: 1 });
+    expect(await screen.findByText('Belum dibayarkan')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Unduh slip gaji/i })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: 'Honor Saya' }));
+    await screen.findByRole('heading', { name: 'Honor Saya', level: 1 });
+    await choosePeriod('2026-10');
+    expect(await screen.findByText('Belum dibayarkan')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Unduh slip gaji/i })).not.toBeInTheDocument();
+  });
+
+  it('Opsi 1: setelah Admin menandai dibayarkan, Tutor melihat status dan dapat mengunduh Slip Gaji PDF dari Dashboard & Honor Saya', async () => {
+    const backend = useFakeBackend();
+    backend.markPayrollPaid(TUTOR_IDS.tutorB, '2026-10', '2026-11-02');
+    const createUrl = vi.fn(() => 'blob:slip-tutor');
+    Object.assign(URL, { createObjectURL: createUrl, revokeObjectURL: vi.fn() });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      expect(this.download).toBe('Slip Gaji Noreen - Oktober 2026.pdf');
+    });
+
+    const user = await openAt('/tutor?period=2026-10', 'noreen', TEST_ONLY_CREDENTIALS.tutorPassword);
+    await screen.findByRole('heading', { name: 'Dashboard', level: 1 });
+    expect(await screen.findByText(/^Sudah dibayarkan · 2 Nov 2026$/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Unduh slip gaji/i }));
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: 'Honor Saya' }));
+    await screen.findByRole('heading', { name: 'Honor Saya', level: 1 });
+    await choosePeriod('2026-10');
+    expect(await screen.findByText(/^Sudah dibayarkan · 2 Nov 2026$/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Unduh slip gaji/i }));
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(2));
+    expect(createUrl).toHaveBeenCalledTimes(2);
   });
 });

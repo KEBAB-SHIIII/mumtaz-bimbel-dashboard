@@ -13,6 +13,7 @@ export const queryKeys = {
     dashboardCharts: (period: string) => ['admin', 'dashboard', 'charts', period] as const,
     studentGrowth: (year: number | 'latest') => ['admin', 'dashboard', 'student-growth', year] as const,
     attendance: (filters: object) => ['admin', 'attendance', 'list', filters] as const,
+    attendanceAnomalyCount: (period: string) => ['admin', 'attendance', 'anomaly-count', period] as const,
     attendanceDetail: (id: string) => ['admin', 'attendance', 'detail', id] as const,
     attendanceOptions: ['admin', 'attendance', 'options'] as const,
     billing: (period: string) => ['admin', 'billing', period] as const,

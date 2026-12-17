@@ -27,7 +27,11 @@ export function SessionFormDialog({ session, onClose }: { session: AdminAttendan
   const queryClient = useQueryClient();
   const notify = useNotification();
   const isEdit = session !== null;
-  const options = useQuery({ queryKey: queryKeys.admin.attendanceOptions, queryFn: fetchAdminAttendanceOptions });
+  const options = useQuery({
+    queryKey: queryKeys.admin.attendanceOptions,
+    queryFn: fetchAdminAttendanceOptions,
+    staleTime: 5 * 60_000,
+  });
   const form = useForm<AttendanceFormValues>({ defaultValues: session ? attendanceValuesOf(session) : EMPTY_ATTENDANCE_VALUES });
   const { errors } = form.formState;
 

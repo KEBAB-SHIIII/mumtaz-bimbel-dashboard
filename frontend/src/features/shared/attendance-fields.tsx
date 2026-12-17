@@ -200,6 +200,7 @@ export function AttendanceFields({
   const dated = useQuery({
     queryKey: ['attendance-grade', role, lessonDate],
     enabled: !!studentId && !!role && isoDateSchema.safeParse(lessonDate).success,
+    staleTime: 5 * 60_000,
     queryFn: async () => {
       const { data } = await apiClient.get(`/${role}/attendance-options`, { params: { lesson_date: lessonDate } });
       return attendanceOptionsSchema.parse(data);

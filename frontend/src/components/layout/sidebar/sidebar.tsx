@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { fetchAdminAttendance } from '../../../features/admin/api';
+import { fetchAdminAttendanceAnomalyCount } from '../../../features/admin/api';
 import { profilePathFor } from '../../../features/auth/session';
 import { usePeriodParam } from '../../../hooks/use-period-param';
 import { queryKeys } from '../../../lib/query-keys';
@@ -55,14 +55,12 @@ interface ItemProps {
 /** Server total counts sessions, not findings or only the visible page. */
 function AttendanceAnomalyBadge({ collapsed }: { collapsed: boolean }) {
   const [period] = usePeriodParam();
-  const filters = { period, has_anomaly: 'true' as const, page: 1, page_size: 1 };
   const query = useQuery({
-    queryKey: queryKeys.admin.attendance(filters),
-    queryFn: () => fetchAdminAttendance(filters),
-    refetchInterval: 15_000,
-    staleTime: 10_000,
+    queryKey: queryKeys.admin.attendanceAnomalyCount(period),
+    queryFn: () => fetchAdminAttendanceAnomalyCount(period),
+    refetchInterval: 60_000,
   });
-  const count = query.data?.total ?? 0;
+  const count = query.data?.count ?? 0;
   if (count === 0) return null;
   const label = `${count} sesi dengan temuan anomali · ${formatPeriod(period)}`;
   return <Chip variant="caption" color="yellow" title={label} aria-label={label} className={cn(

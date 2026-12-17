@@ -34,6 +34,7 @@ const parentPaths = [
   '/parent/me/students',
   `/parent/students/${STUDENT_IDS.murid1}/progress?period=2026-10`,
   `/parent/students/${STUDENT_IDS.murid1}/billing?period=2026-10`,
+  `/parent/students/${STUDENT_IDS.murid1}/bills`,
   `/parent/dashboard/summary?student_id=${STUDENT_IDS.murid1}&period=2026-10`,
 ];
 

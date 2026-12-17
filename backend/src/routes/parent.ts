@@ -19,7 +19,7 @@ import type { Logger } from '../lib/logger.js';
 import { parseInput } from '../lib/validation.js';
 import { changeParentAccessCode } from '../services/auth-service.js';
 import type { ServiceContext } from '../services/context.js';
-import { getParentBilling } from '../services/billing/billing-service.js';
+import { getParentBilling, getParentBills } from '../services/billing/billing-service.js';
 import { getParentDashboardSummary } from '../services/dashboard-service.js';
 import {
   generateMonthlyLearningSummary,
@@ -87,6 +87,11 @@ export function parentRouter(ctx: ServiceContext, limiters: AuthRateLimiters, su
     const { student_id } = parseInput(studentParamSchema, req.params);
     const { period } = parseInput(periodQuerySchema, req.query);
     res.json(await getParentProgress(ctx, authOf(req).userId, student_id, period));
+  });
+
+  router.get('/parent/students/:student_id/bills', async (req, res) => {
+    const { student_id } = parseInput(studentParamSchema, req.params);
+    res.json(await getParentBills(ctx, authOf(req).userId, student_id));
   });
 
   router.get('/parent/students/:student_id/billing', async (req, res) => {

@@ -2,7 +2,7 @@ import { RotateCcw } from 'lucide-react';
 import { Button } from '../../../components/ui/actions/button';
 import { SearchSelect } from '../../../components/ui/forms/field';
 import { useSearchState } from '../../../hooks/use-search-state';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { PageHeader } from '../../../components/ui/surfaces/layout-primitives';
 import { PeriodSelector } from '../../../components/ui/forms/period-selector';
 import { QueryView } from '../../../components/ui/feedback/query-view';
@@ -31,14 +31,18 @@ function PayrollMetricsSkeleton() {
 
 export function AdminPayrollPage() {
   const [period, setPeriod] = usePeriodParam();
-  const { values, update } = useSearchState(['tutor_id'] as const);
-  const payroll = useQuery({ queryKey: queryKeys.admin.payroll(period), queryFn: () => fetchPayrollPreview(period) });
+  const { values, update } = useSearchState(['tutor_id', 'status'] as const);
+  const payroll = useQuery({
+    queryKey: queryKeys.admin.payroll(period),
+    queryFn: () => fetchPayrollPreview(period),
+    placeholderData: keepPreviousData,
+  });
 
   return (
     <>
       <PageHeader
         title="Honor Tutor"
-        description={`Honor ${formatPeriod(period)} untuk crosscheck absensi dengan tutor. Pendapatan bersih tutor = tarif les − potongan admin per sesi.`}
+        description={`Honor ${formatPeriod(period)} untuk crosscheck absensi dan pembayaran gaji tutor. Pendapatan bersih tutor = tarif les dikurangi potongan admin per sesi.`}
       />
 
       <div
@@ -95,6 +99,10 @@ export function AdminPayrollPage() {
           <AdminPayrollView
             payroll={data}
             tutorId={values.tutor_id}
+            status={values.status}
+            onStatusChange={(next) => update({ status: next === 'all' ? '' : next })}
+            onResetFilters={() => update({ tutor_id: '', status: '' })}
+            isFetching={payroll.isFetching}
           />
         )}
       </QueryView>

@@ -533,4 +533,33 @@ describe('Filtrasi sesi dengan temuan anomali', () => {
     const empty = (await admin.get('/admin/attendance?period=2000-01&has_anomaly=true').expect(200)).body;
     expect(empty.total).toBe(0);
   });
+
+  it('GET /admin/attendance/anomaly-count menghitung sesi beranomali aktif sesuai filter has_anomaly', async () => {
+    const fresh = await createTestApp();
+    try {
+      const [freshAdmin, freshTutor] = await Promise.all([as.admin(fresh.app), as.tutorA(fresh.app)]);
+      const listTotal = async (period: string) =>
+        (await freshAdmin.get(`/admin/attendance?period=${period}&has_anomaly=true&page_size=1`).expect(200)).body.total;
+
+      const october = await listTotal('2026-10');
+      expect(october).toBeGreaterThan(0);
+      const countRes = await freshAdmin.get('/admin/attendance/anomaly-count?period=2026-10').expect(200);
+      expect(countRes.body).toEqual({ count: october });
+      expect((await freshAdmin.get('/admin/attendance/anomaly-count?period=2000-01').expect(200)).body).toEqual({ count: 0 });
+
+      // Temuan superseded tidak dihitung, sama seperti filter has_anomaly.
+      const flagId = FINDING_IDS.duplicateS09;
+      await fresh.database.db.update(anomalyFlags).set({ review_status: 'superseded' }).where(eq(anomalyFlags.id, flagId));
+      const after = await listTotal('2026-10');
+      expect(after).toBe(october - 1);
+      expect((await freshAdmin.get('/admin/attendance/anomaly-count?period=2026-10').expect(200)).body).toEqual({ count: after });
+
+      // Validasi periode & RBAC.
+      expect((await freshAdmin.get('/admin/attendance/anomaly-count').expect(422)).body.error.code).toBe('VALIDATION_FAILED');
+      expect((await freshAdmin.get('/admin/attendance/anomaly-count?period=2026-13').expect(422)).body.error.code).toBe('VALIDATION_FAILED');
+      expect((await freshTutor.get('/admin/attendance/anomaly-count?period=2026-10')).status).toBe(403);
+    } finally {
+      await fresh.close();
+    }
+  });
 });

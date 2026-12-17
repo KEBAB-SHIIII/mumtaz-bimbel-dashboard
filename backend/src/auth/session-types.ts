@@ -9,6 +9,8 @@ declare module 'express-session' {
     role?: Role;
     /** Harus sama dengan `users.credential_version`; jika tidak, session dicabut. */
     credentialVersion?: number;
+    /** Penanda internal kapan session terakhir diperpanjang (rolling selektif). */
+    sessionRolledAt?: number;
   }
 }
 

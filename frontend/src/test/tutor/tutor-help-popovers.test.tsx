@@ -107,7 +107,7 @@ describe('Helper Popover Portal Tutor', () => {
 
     const netBtn = await screen.findByRole('button', { name: 'Bantuan: Pendapatan bersih' });
     await user.click(netBtn);
-    expect(await screen.findByText(/bukan status transfer pembayaran/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Status pencairan diperbarui oleh Admin/i)).toBeInTheDocument();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(netBtn).toHaveAttribute('aria-expanded', 'false'));
 

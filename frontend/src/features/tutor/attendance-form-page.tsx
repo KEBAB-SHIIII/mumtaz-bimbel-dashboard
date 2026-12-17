@@ -92,7 +92,11 @@ export function AttendanceFormPage() {
   const [submissionId, setSubmissionId] = useState(() => crypto.randomUUID());
   const notify = useNotification();
   const navigate = useNavigate();
-  const options = useQuery({ queryKey: queryKeys.tutor.attendanceOptions, queryFn: fetchAttendanceOptions });
+  const options = useQuery({
+    queryKey: queryKeys.tutor.attendanceOptions,
+    queryFn: fetchAttendanceOptions,
+    staleTime: 5 * 60_000,
+  });
   const form = useForm<AttendanceFormValues>({ defaultValues: EMPTY_ATTENDANCE_VALUES });
 
   const mutation = useMutation({

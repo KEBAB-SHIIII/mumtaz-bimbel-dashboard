@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { moneyStringSchema, uuidSchema } from './common.js';
+import { isoDateSchema, moneyStringSchema, uuidSchema } from './common.js';
 import { registrationSourceSchema } from './master-data.js';
+import { payrollPaymentStatusSchema } from './payroll.js';
 import { periodSchema } from './period.js';
 
 export const sessionStatusCountsSchema = z.object({
@@ -13,6 +14,8 @@ export type SessionStatusCounts = z.infer<typeof sessionStatusCountsSchema>;
 
 const honorEstimateSchema = z.object({
   estimated_amount: moneyStringSchema,
+  payment_status: payrollPaymentStatusSchema,
+  paid_on: isoDateSchema.nullable(),
 });
 
 /**

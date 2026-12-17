@@ -9,6 +9,26 @@ import { createFakeAdapter } from './fake-api/fake-adapter';
 import { createFakeBackend, type FakeBackend } from './fake-api/fake-backend';
 import { apiClient, setCsrfToken } from '../lib/api-client';
 
+// Modul rute lazy dimuat lebih awal di helper test: di Vitest/jsdom, transform on-demand chunk
+// berat (mis. grafik Admin + recharts) bisa memakan batas waktu test saat suite berjalan paralel.
+import '../features/admin/attendance/attendance-page';
+import '../features/admin/dashboard/admin-dashboard-page';
+import '../features/admin/master-data/master-data-shared';
+import '../features/admin/master-data/parents-page';
+import '../features/admin/master-data/students-page';
+import '../features/admin/master-data/subjects-page';
+import '../features/admin/master-data/tutors-page';
+import '../features/admin/payroll/payroll-page';
+import '../features/admin/billing/billing-page';
+import '../features/parent/parent-billing-page';
+import '../features/parent/parent-pages';
+import '../features/parent/parent-profile-page';
+import '../features/tutor/attendance-form-page';
+import '../features/tutor/tutor-dashboard-page';
+import '../features/tutor/tutor-history-page';
+import '../features/tutor/tutor-payroll-page';
+import '../features/tutor/tutor-profile-page';
+
 /** Pasang fake API adapter (data sintetis) pada client Axios bersama. */
 export function useFakeBackend(backend: FakeBackend = createFakeBackend({ now: () => new Date('2026-11-15T03:00:00Z') })) {
   setCsrfToken(null);

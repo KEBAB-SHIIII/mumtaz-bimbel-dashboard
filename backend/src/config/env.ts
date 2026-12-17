@@ -56,6 +56,7 @@ export const envSchema = z
       postgresUrl.optional(),
     ),
 
+    DB_POOL_MAX: positiveInt(15),
     SESSION_SECRET: z.string().min(1),
     PARENT_ACCESS_CODE_PEPPER: z.string().min(1),
     BOOTSTRAP_ADMIN_USERNAME: optionalString,

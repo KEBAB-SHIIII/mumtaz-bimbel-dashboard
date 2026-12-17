@@ -49,7 +49,7 @@ function selectSnapshots(db: Database) {
   return db
     .select(snapshotColumns(subjectAgg))
     .from(lessonSessions)
-    .innerJoin(subjectAgg, eq(subjectAgg.lesson_session_id, lessonSessions.id));
+    .innerJoinLateral(subjectAgg, sql`true`);
 }
 
 type SnapshotRow = Awaited<ReturnType<ReturnType<typeof selectSnapshots>['execute']>>[number];
@@ -84,15 +84,21 @@ function shiftDate(isoDate: string, days: number): string {
 }
 
 async function loadTarget(db: Database, sessionId: string) {
+  const subjectAgg = sessionSubjects(db);
   const [row] = await db
-    .select({ anomaly_analysis_status: lessonSessions.anomaly_analysis_status, grade: gradeAtDate(sql`${lessonSessions.lesson_date}`) })
+    .select({
+      anomaly_analysis_status: lessonSessions.anomaly_analysis_status,
+      grade: gradeAtDate(sql`${lessonSessions.lesson_date}`),
+      ...snapshotColumns(subjectAgg),
+    })
     .from(lessonSessions)
     .innerJoin(students, eq(students.id, lessonSessions.student_id))
+    .innerJoinLateral(subjectAgg, sql`true`)
     .where(eq(lessonSessions.id, sessionId))
     .limit(1);
   if (!row) return undefined;
-  const [snapshot] = await selectSnapshots(db).where(eq(lessonSessions.id, sessionId)).limit(1);
-  return snapshot ? { ...row, snapshot } : undefined;
+  const { anomaly_analysis_status, grade, ...snapshot } = row;
+  return { anomaly_analysis_status, grade, snapshot };
 }
 
 /**
@@ -108,6 +114,7 @@ async function loadComparisonPool(db: Database, target: AnomalySessionSnapshot):
         ne(lessonSessions.id, target.id),
         gte(lessonSessions.lesson_date, shiftDate(target.lesson_date, -COMPARISON_WINDOW_DAYS)),
         lte(lessonSessions.lesson_date, shiftDate(target.lesson_date, COMPARISON_WINDOW_DAYS)),
+        lte(lessonSessions.submitted_at, new Date(target.submitted_at)),
         or(eq(lessonSessions.tutor_id, target.tutor_id), eq(lessonSessions.student_id, target.student_id)),
       ),
     )
@@ -182,8 +189,16 @@ export async function analyzeSession(deps: AnomalyServiceDeps, sessionId: string
         .update(lessonSessions)
         .set({ anomaly_analysis_status: status })
         .where(sameSubmission)
-        .returning({ id: lessonSessions.id });
+        .returning({
+          id: lessonSessions.id,
+          grade_snapshot: lessonSessions.grade_snapshot,
+          hourly_rate_snapshot: lessonSessions.hourly_rate_snapshot,
+          rate_amount_snapshot: lessonSessions.rate_amount_snapshot,
+          admin_fee_snapshot: lessonSessions.admin_fee_snapshot,
+        });
       if (updated.length === 0) return 'stale' as const;
+      const pricing = updated[0];
+      if (!pricing) return 'stale' as const;
       const flags = (result.findings ?? []).filter((finding) => finding.is_anomaly);
       if (flags.length > 0) {
         await tx.insert(anomalyFlags).values(
@@ -200,12 +215,10 @@ export async function analyzeSession(deps: AnomalyServiceDeps, sessionId: string
         );
       }
       if (result.validity) {
-        const [pricing] = await tx.select().from(lessonSessions).where(eq(lessonSessions.id, sessionId));
-        if (!pricing) return 'stale' as const;
         await tx
           .update(lessonSessions)
           .set({
-            ...validityUpdate({ ...pricing, grade: pricing?.grade_snapshot ?? loaded.grade, duration_minutes: target.duration_minutes }, result.validity),
+            ...validityUpdate({ ...pricing, grade: pricing.grade_snapshot ?? loaded.grade, duration_minutes: target.duration_minutes }, result.validity),
             validity_reason: result.reason ?? null,
             reviewed_by_user_id: null,
             reviewed_at: new Date(),

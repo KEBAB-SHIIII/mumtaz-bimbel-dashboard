@@ -21,6 +21,9 @@ import {
   updateSubjectRequestSchema,
   SHEET_EXPORT_HEADERS,
   adminCreateAttendanceRequestSchema,
+  billingLineSchema,
+  cancelFamilyPaymentQuerySchema,
+  cancelPayrollPaymentQuerySchema,
   changeParentAccessCodeRequestSchema,
   changePasswordRequestSchema,
   createParentRequestSchema,
@@ -29,12 +32,30 @@ import {
   evaluatePasswordRules,
   formatSheetDate,
   formatSheetDuration,
+  invoiceQuerySchema,
+  invoiceScopeSchema,
   isDateInPeriod,
   isFutureLessonDate,
   isManagedSheetTitle,
   isoDateSchema,
   approvalStatusOf,
   durationBetween,
+  markFamilyPaidRequestSchema,
+  markPayrollPaidRequestSchema,
+  parentBillingLineSchema,
+  parentBillingResponseSchema,
+  parentBillSchema,
+  paymentStatusSchema,
+  payrollPaymentStatusSchema,
+  payrollPreviewResponseSchema,
+  payrollSlipQuerySchema,
+  payrollTutorSummarySchema,
+  sessionPaymentSchema,
+  sessionPaymentStatusSchema,
+  studentPaymentSchema,
+  tutorDashboardSummarySchema,
+  tutorPayrollResponseSchema,
+  tutorPayrollSessionLineSchema,
   trailingPeriods,
   reviseAttendanceRequestSchema,
   sessionStatusFor,
@@ -458,5 +479,253 @@ describe('format tampilan bersama', () => {
     expect(formatPeriodLabel('2026-10')).toBe('Oktober 2026');
     expect(formatTimeRange('16:00', '17:30')).toBe('16.00–17.30 WIB');
     expect(timeToMinutes('14:30')).toBe(870);
+  });
+});
+
+describe('penagihan & pembayaran per sesi', () => {
+  const sessionId1 = '11111111-1111-4111-8111-111111111111';
+  const sessionId2 = '22222222-2222-4222-8222-222222222222';
+
+  it('status sesi & status agregat mendukung unpaid, partial, paid, mismatch', () => {
+    expect(sessionPaymentStatusSchema.options).toEqual(['unpaid', 'paid', 'mismatch']);
+    expect(paymentStatusSchema.options).toEqual(['unpaid', 'partial', 'paid', 'mismatch']);
+    expect(
+      sessionPaymentSchema.safeParse({
+        status: 'paid',
+        paid_amount: '90000',
+        paid_on: '2026-10-15',
+        outstanding_amount: '0',
+      }).success,
+    ).toBe(true);
+    expect(
+      studentPaymentSchema.safeParse({
+        status: 'partial',
+        paid_sessions: 1,
+        paid_amount: '90000',
+        paid_on: '2026-10-15',
+        outstanding_amount: '90000',
+      }).success,
+    ).toBe(true);
+  });
+
+  it('markFamilyPaidRequestSchema mewajibkan session_ids unik tidak kosong dan expected_amount', () => {
+    expect(
+      markFamilyPaidRequestSchema.safeParse({
+        period: '2026-10',
+        paid_on: '2026-10-15',
+        session_ids: [sessionId1, sessionId2],
+        expected_amount: '180000',
+      }).success,
+    ).toBe(true);
+
+    expect(
+      markFamilyPaidRequestSchema.safeParse({
+        period: '2026-10',
+        paid_on: '2026-10-15',
+        session_ids: [],
+        expected_amount: '0',
+      }).success,
+    ).toBe(false);
+
+    expect(
+      markFamilyPaidRequestSchema.safeParse({
+        period: '2026-10',
+        paid_on: '2026-10-15',
+        session_ids: [sessionId1, sessionId1],
+        expected_amount: '180000',
+      }).success,
+    ).toBe(false);
+
+    expect(
+      markFamilyPaidRequestSchema.safeParse({
+        period: '2026-10',
+        paid_on: '2026-10-15',
+        expected_total_amount: '180000',
+      }).success,
+    ).toBe(false);
+  });
+
+  it('cancelFamilyPaymentQuerySchema menerima session_id opsional dan invoiceQuerySchema default unpaid', () => {
+    expect(cancelFamilyPaymentQuerySchema.safeParse({ period: '2026-10' }).success).toBe(true);
+    expect(cancelFamilyPaymentQuerySchema.safeParse({ period: '2026-10', session_id: sessionId1 }).success).toBe(true);
+    expect(cancelFamilyPaymentQuerySchema.safeParse({ period: '2026-10', session_id: 'bukan-uuid' }).success).toBe(false);
+
+    expect(invoiceScopeSchema.options).toEqual(['unpaid', 'all']);
+    expect(invoiceQuerySchema.parse({ period: '2026-10' })).toEqual({ period: '2026-10', scope: 'unpaid' });
+    expect(invoiceQuerySchema.parse({ period: '2026-10', scope: 'all' })).toEqual({ period: '2026-10', scope: 'all' });
+    expect(invoiceQuerySchema.safeParse({ period: '2026-10', scope: 'partial' }).success).toBe(false);
+  });
+
+  it('baris tagihan admin & orang tua membawa status pembayaran per sesi tanpa membocorkan field internal', () => {
+    const payment = {
+      status: 'unpaid' as const,
+      paid_amount: null,
+      paid_on: null,
+      outstanding_amount: '90000',
+    };
+    const baseLine = {
+      session_id: sessionId1,
+      lesson_date: '2026-10-01',
+      start_time: '16:00',
+      end_time: '17:30',
+      tutor_name: 'Farhan',
+      subject_name: 'Matematika',
+      duration_minutes: 90,
+      grade: '3 SD',
+      hourly_rate: '60000',
+      amount: '90000',
+      payment,
+    };
+    expect(billingLineSchema.safeParse(baseLine).success).toBe(true);
+    expect(parentBillingLineSchema.safeParse(baseLine).success).toBe(true);
+    expect(parentBillingLineSchema.safeParse({ ...baseLine, admin_fee: '15000' }).success).toBe(false);
+
+    expect(
+      parentBillingResponseSchema.safeParse({
+        period: '2026-10',
+        student_id: UNKNOWN_ID,
+        sessions: 1,
+        total_amount: '90000',
+        pending_sessions: 0,
+        payment_status: 'unpaid',
+        paid_sessions: 0,
+        paid_amount: '0',
+        paid_on: null,
+        outstanding_amount: '90000',
+        lines: [baseLine],
+      }).success,
+    ).toBe(true);
+
+    expect(
+      parentBillSchema.safeParse({
+        period: '2026-10',
+        sessions: 1,
+        total_amount: '90000',
+        pending_sessions: 0,
+        payment_status: 'partial',
+        paid_sessions: 0,
+        paid_amount: '0',
+        paid_on: null,
+        outstanding_amount: '90000',
+      }).success,
+    ).toBe(true);
+  });
+});
+
+describe('skema pembayaran honor tutor bulanan dan slip gaji (Opsi A)', () => {
+  const tutorId = '00000000-0000-4000-8002-000000000001';
+  const sessionId = '00000000-0000-4000-8005-000000000001';
+
+  it('payrollPaymentStatusSchema mendukung unpaid, paid, dan mismatch', () => {
+    expect(payrollPaymentStatusSchema.options).toEqual(['unpaid', 'paid', 'mismatch']);
+    expect(payrollPaymentStatusSchema.safeParse('partial').success).toBe(false);
+  });
+
+  it('markPayrollPaidRequestSchema dan query slip/pembatalan memvalidasi input Admin', () => {
+    expect(
+      markPayrollPaidRequestSchema.safeParse({
+        period: '2026-10',
+        paid_on: '2026-11-02',
+        expected_net_amount: '220000',
+      }).success,
+    ).toBe(true);
+
+    expect(
+      markPayrollPaidRequestSchema.safeParse({
+        period: '2026-13',
+        paid_on: '2026-11-02',
+        expected_net_amount: '220000',
+      }).success,
+    ).toBe(false);
+
+    expect(
+      markPayrollPaidRequestSchema.safeParse({
+        period: '2026-10',
+        paid_on: '2026-11-02',
+        expected_net_amount: '-1000',
+      }).success,
+    ).toBe(false);
+
+    expect(cancelPayrollPaymentQuerySchema.safeParse({ period: '2026-10' }).success).toBe(true);
+    expect(payrollSlipQuerySchema.safeParse({ period: '2026-10' }).success).toBe(true);
+    expect(payrollSlipQuerySchema.safeParse({ period: '2026-10-01' }).success).toBe(false);
+  });
+
+  it('payrollPreviewResponseSchema, tutorPayrollResponseSchema, dan tutorDashboardSummarySchema menyertakan status pembayaran tanpa membocorkan field kotor', () => {
+    const tutorSession = {
+      session_id: sessionId,
+      lesson_date: '2026-10-01',
+      student_name: 'Aisyah',
+      student_grade: '3 SD',
+      subject_name: 'Matematika',
+      duration_minutes: 90,
+      status: 'approved' as const,
+      validity: 'valid' as const,
+      approval_status: null,
+      counted: true,
+      net_amount: '75000',
+    };
+
+    expect(tutorPayrollSessionLineSchema.safeParse(tutorSession).success).toBe(true);
+    expect(tutorPayrollSessionLineSchema.safeParse({ ...tutorSession, gross_amount: '90000' }).success).toBe(false);
+    expect(tutorPayrollSessionLineSchema.safeParse({ ...tutorSession, admin_fee: '15000' }).success).toBe(false);
+
+    const tutorSummary = {
+      tutor_id: tutorId,
+      tutor_name: 'Farhan',
+      counted_sessions: 1,
+      not_counted_sessions: 0,
+      gross_amount: '90000',
+      admin_fee_amount: '15000',
+      net_amount: '75000',
+      payment_status: 'paid' as const,
+      paid_amount: '75000',
+      paid_on: '2026-11-02',
+      outstanding_amount: '0',
+      approved_sessions_without_rate: 0,
+      sessions: [
+        {
+          ...tutorSession,
+          hourly_rate: '60000',
+          gross_amount: '90000',
+          admin_fee: '15000',
+        },
+      ],
+    };
+
+    expect(payrollTutorSummarySchema.safeParse(tutorSummary).success).toBe(true);
+    expect(
+      payrollPreviewResponseSchema.safeParse({
+        period: '2026-10',
+        tutors: [tutorSummary],
+        totals: { gross_amount: '90000', admin_fee_amount: '15000', net_amount: '75000' },
+        paid_amount: '75000',
+        outstanding_amount: '0',
+        warnings: [],
+      }).success,
+    ).toBe(true);
+
+    expect(
+      tutorPayrollResponseSchema.safeParse({
+        period: '2026-10',
+        counted_sessions: 1,
+        not_counted_sessions: 0,
+        net_amount: '75000',
+        payment_status: 'paid',
+        paid_amount: '75000',
+        paid_on: '2026-11-02',
+        outstanding_amount: '0',
+        sessions: [tutorSession],
+        warnings: [],
+      }).success,
+    ).toBe(true);
+
+    expect(
+      tutorDashboardSummarySchema.safeParse({
+        period: '2026-10',
+        status_counts: { pending: 0, approved: 1, revision_requested: 0, rejected: 0 },
+        honor: { estimated_amount: '75000', payment_status: 'paid', paid_on: '2026-11-02' },
+      }).success,
+    ).toBe(true);
   });
 });

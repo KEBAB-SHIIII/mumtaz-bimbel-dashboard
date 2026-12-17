@@ -29,6 +29,8 @@ export default defineConfig({
             { name: 'vendor-data', test: /node_modules[\\/](@tanstack|axios|zod)[\\/]/ },
             { name: 'vendor-ui', test: /node_modules[\\/](@headlessui|@floating-ui|@react-aria|lucide-react)[\\/]/ },
             { name: 'vendor-form', test: /node_modules[\\/](react-hook-form|@hookform)[\\/]/ },
+            { name: 'vendor-charts', test: /node_modules[\\/](recharts|victory-vendor|@reduxjs|react-redux|redux|reselect|decimal\.js-light|immer)[\\/]/ },
+            { name: 'vendor-avatar', test: /node_modules[\\/]@dicebear[\\/]/ },
           ],
         },
       },
@@ -39,7 +41,8 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
     css: false,
-    // Alur UI multi-langkah (login → halaman lazy → form) di jsdom paralel butuh lebih dari default 5 detik.
-    testTimeout: 15_000,
+    // Alur UI multi-langkah (login → halaman lazy → form) di jsdom paralel butuh lebih dari default 5 detik;
+    // suite penuh di mesin Windows bisa membuat test terberat mendekati 15 detik.
+    testTimeout: 30_000,
   },
 });
