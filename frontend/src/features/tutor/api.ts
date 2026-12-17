@@ -11,6 +11,7 @@ import {
   type SubmitAttendanceRequest,
 } from '@mumtaz/contracts';
 import { apiClient } from '../../lib/api-client';
+import { fileNameFromDisposition } from '../../lib/download';
 
 // Identitas tutor tidak pernah dikirim: backend mengambilnya dari session.
 
@@ -53,4 +54,14 @@ export async function reviseAttendance(id: string, input: ReviseAttendanceReques
 export async function fetchTutorPayroll(period: string) {
   const { data } = await apiClient.get<unknown>('/tutor/me/payroll', { params: { period } });
   return tutorPayrollResponseSchema.parse(data);
+}
+
+/** Unduh slip gaji PDF bersih milik tutor login (tersedia setelah Admin menandai sudah dibayarkan). */
+export async function downloadMyPayrollSlip(period: string): Promise<{ blob: Blob; fileName: string }> {
+  const response = await apiClient.get<Blob>('/tutor/me/payroll/slip.pdf', {
+    params: { period },
+    responseType: 'blob',
+  });
+  const fileName = fileNameFromDisposition(response.headers['content-disposition'], `slip-gaji-${period}.pdf`);
+  return { blob: response.data, fileName };
 }

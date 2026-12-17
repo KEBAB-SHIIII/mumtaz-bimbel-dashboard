@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowRight,
@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock,
+  Download,
   History,
   NotebookPen,
   Wallet,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router';
 import type { TutorDashboardSummary } from '@mumtaz/contracts';
+import { Button } from '../../components/ui/actions/button';
 import { StatusBadge } from '../../components/ui/data-display/status-badge';
 import { QueryView } from '../../components/ui/feedback/query-view';
 import { RecentSessionsSkeleton, Skeleton, SkeletonRegion } from '../../components/ui/feedback/skeleton';
@@ -25,12 +27,15 @@ import { HelpPopover } from '../../components/ui/overlay/help-popover';
 import { Card, PageHeader } from '../../components/ui/surfaces/layout-primitives';
 import { usePeriodParam } from '../../hooks/use-period-param';
 import { useRealtimeDate } from '../../hooks/use-realtime-date';
+import { toApiError } from '../../lib/api-error';
 import { cn } from '../../lib/cn';
+import { saveBlob } from '../../lib/download';
 import { formatDuration, formatLessonDate, formatPeriod, formatRelativeLessonDate, formatRupiah } from '../../lib/format';
 import { queryKeys } from '../../lib/query-keys';
 import { useCurrentUser } from '../auth/session';
+import { PayrollPaymentBadge } from '../shared/payment-badge';
 import { SectionIconBadge, SubjectBadge } from '../shared/subject-icon';
-import { fetchTutorAttendance, fetchTutorDashboard } from './api';
+import { downloadMyPayrollSlip, fetchTutorAttendance, fetchTutorDashboard } from './api';
 import { TutorSessionDialog, useTutorSessionPanel } from './tutor-session-dialog';
 
 const LINK_CLASS = 'inline-flex items-center gap-1 rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11';
@@ -195,6 +200,10 @@ export function TutorDashboardPage() {
   const recent = useQuery({ queryKey: queryKeys.tutor.attendance(recentFilters), queryFn: () => fetchTutorAttendance(recentFilters) });
   const recentItems = recent.data?.items ?? [];
   const panel = useTutorSessionPanel(recentItems, period);
+  const downloadSlip = useMutation({
+    mutationFn: () => downloadMyPayrollSlip(period),
+    onSuccess: ({ blob, fileName }) => saveBlob(blob, fileName),
+  });
 
   return (
     <>
@@ -206,7 +215,16 @@ export function TutorDashboardPage() {
         </div>
         <div className="flex items-center gap-2 sm:gap-2.5">
           <div className="min-w-0 flex-1 sm:flex-none">
-            <PeriodSelector value={period} onChange={setPeriod} hideLabel fullWidthOnMobile compactOnMobile />
+            <PeriodSelector
+              value={period}
+              onChange={(next) => {
+                downloadSlip.reset();
+                setPeriod(next);
+              }}
+              hideLabel
+              fullWidthOnMobile
+              compactOnMobile
+            />
           </div>
           <FillAttendanceCta />
         </div>
@@ -261,6 +279,31 @@ export function TutorDashboardPage() {
                         />
                       </span>
                       <span className="mt-1.5 block text-meta text-muted sm:mt-2">Estimasi honor sesi valid bulan ini</span>
+                      <div className="relative z-10 mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-primary/15 pt-3">
+                        <PayrollPaymentBadge
+                          status={data.honor.payment_status}
+                          paidOn={data.honor.paid_on}
+                          variant="caption"
+                        />
+                        {data.honor.payment_status === 'paid' && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            icon={<Download aria-hidden="true" className="size-4" />}
+                            loading={downloadSlip.isPending}
+                            onClick={() => downloadSlip.mutate()}
+                          >
+                            Unduh slip gaji
+                          </Button>
+                        )}
+                      </div>
+                      {downloadSlip.isError && (
+                        <div className="relative z-10 mt-3">
+                          <InlineAlert tone="danger" title="Gagal mengunduh slip gaji">
+                            {toApiError(downloadSlip.error).message}
+                          </InlineAlert>
+                        </div>
+                      )}
                     </dd>
                   </div>
 
