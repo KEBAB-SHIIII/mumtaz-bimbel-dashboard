@@ -64,7 +64,8 @@ export function PeriodSelector({
       const response = await apiClient.get<{ periods: string[] }>(`/${user.role}/periods`);
       return response.data.periods.filter((period) => periodSchema.safeParse(period).success).sort().reverse();
     },
-    refetchInterval: 30_000,
+    // Daftar periode jarang berubah; disegarkan lewat invalidasi mutasi absensi, bukan polling.
+    staleTime: 5 * 60_000,
   });
 
   const { availableSet, years } = useMemo(() => buildPeriodIndex(options), [options]);

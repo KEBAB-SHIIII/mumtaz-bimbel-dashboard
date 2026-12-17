@@ -19,6 +19,7 @@ import {
   type AnomalyReviewStatus,
   type FindingType,
   type Paginated,
+  type Period,
   type ReviseAttendanceRequest,
   type SessionStatus,
   type SessionValidity,
@@ -154,12 +155,14 @@ async function assertPayloadValid(ctx: ServiceContext, db: DbOrTx, input: Editab
     details.push({ field: 'end_time', message: `Durasi maksimal ${ctx.attendance.maxDurationMinutes} menit` });
   }
 
-  const [student] = await db.select({ is_active: students.is_active }).from(students).where(eq(students.id, input.student_id)).limit(1);
+  const [[student], activeSubjects] = await Promise.all([
+    db.select({ is_active: students.is_active }).from(students).where(eq(students.id, input.student_id)).limit(1),
+    db
+      .select({ id: subjects.id })
+      .from(subjects)
+      .where(and(inArray(subjects.id, input.subject_ids), eq(subjects.is_active, true))),
+  ]);
   if (!student?.is_active) details.push({ field: 'student_id', message: 'Murid tidak ditemukan atau tidak aktif' });
-  const activeSubjects = await db
-    .select({ id: subjects.id })
-    .from(subjects)
-    .where(and(inArray(subjects.id, input.subject_ids), eq(subjects.is_active, true)));
   if (activeSubjects.length !== input.subject_ids.length) {
     details.push({ field: 'subject_ids', message: 'Mata pelajaran tidak ditemukan atau tidak aktif' });
   }
@@ -482,6 +485,24 @@ function subjectNameMatches(pattern: string): SQL {
   return sql`exists (select 1 from ${lessonSessionSubjects} inner join ${subjects} on ${subjects.id} = ${lessonSessionSubjects.subject_id} where ${lessonSessionSubjects.lesson_session_id} = ${lessonSessions.id} and ${subjects.name} ilike ${pattern})`;
 }
 
+/**
+ * Jumlah sesi pada periode yang memiliki temuan anomali aktif (non-superseded) — semantik sama
+ * dengan filter `has_anomaly=true` pada daftar absensi, tanpa join/select berat. Dipakai badge sidebar.
+ */
+export async function countAdminAttendanceAnomalies(
+  ctx: ServiceContext,
+  period: Period,
+): Promise<{ count: number }> {
+  const [row] = await ctx.db
+    .select({ value: count() })
+    .from(lessonSessions)
+    .where(and(
+      lessonDateInPeriod(period),
+      sql`exists (select 1 from ${anomalyFlags} where ${anomalyFlags.lesson_session_id} = ${lessonSessions.id} and ${anomalyFlags.review_status} <> 'superseded')`,
+    ));
+  return { count: Number(row?.value ?? 0) };
+}
+
 export async function listAdminAttendance(
   ctx: ServiceContext,
   query: AdminAttendanceListQuery,
@@ -544,8 +565,7 @@ function selectCount(db: DbOrTx) {
     .innerJoin(students, eq(students.id, lessonSessions.student_id));
 }
 
-async function toAdminDetail(db: DbOrTx, row: SessionView): Promise<AdminAttendanceDetail> {
-  const flags = await findingsFor(db, [row.id]);
+function adminDetailFrom(row: SessionView, flags: FlagRow[]): AdminAttendanceDetail {
   return {
     ...coreFields(row),
     hourly_rate: row.hourly_rate_snapshot,
@@ -567,6 +587,10 @@ async function toAdminDetail(db: DbOrTx, row: SessionView): Promise<AdminAttenda
       admin_note: row.admin_note,
     },
   };
+}
+
+async function toAdminDetail(db: DbOrTx, row: SessionView): Promise<AdminAttendanceDetail> {
+  return adminDetailFrom(row, await findingsFor(db, [row.id]));
 }
 
 async function adminDetailById(db: DbOrTx, id: string): Promise<AdminAttendanceDetail> {
@@ -592,10 +616,22 @@ export async function adminCreateAttendance(
   ctx: ServiceContext,
   input: AdminCreateAttendanceRequest,
 ): Promise<AdminAttendanceDetail> {
-  await assertTutorExists(ctx.db, input.tutor_id);
-  const duration = await assertPayloadValid(ctx, ctx.db, input);
-  const id = await insertSession(ctx, { client_submission_id: randomUUID(), tutor_id: input.tutor_id, input, duration });
-  return adminDetailById(ctx.db, id);
+  const [tutorCheck, payloadCheck] = await Promise.allSettled([
+    assertTutorExists(ctx.db, input.tutor_id),
+    assertPayloadValid(ctx, ctx.db, input),
+  ]);
+  if (tutorCheck.status === 'rejected') throw tutorCheck.reason;
+  if (payloadCheck.status === 'rejected') throw payloadCheck.reason;
+  const id = await insertSession(ctx, {
+    client_submission_id: randomUUID(),
+    tutor_id: input.tutor_id,
+    input,
+    duration: payloadCheck.value,
+  });
+  const row = await sessionViewById(ctx.db, id);
+  if (!row) throw notFound('Sesi');
+  // Sesi baru belum punya temuan anomali: tidak perlu query `findingsFor` terpisah.
+  return adminDetailFrom(row, []);
 }
 
 /**

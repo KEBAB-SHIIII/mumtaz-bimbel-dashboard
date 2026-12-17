@@ -63,7 +63,11 @@ export function TutorHistoryPage() {
     queryFn: () => fetchTutorAttendance(filters),
     placeholderData: keepPreviousData,
   });
-  const options = useQuery({ queryKey: queryKeys.tutor.attendanceOptions, queryFn: fetchAttendanceOptions });
+  const options = useQuery({
+    queryKey: queryKeys.tutor.attendanceOptions,
+    queryFn: fetchAttendanceOptions,
+    staleTime: 5 * 60_000,
+  });
   const studentOptions = (options.data?.students ?? []).map((student) => [student.id, student.full_name] as const);
   const items = list.data?.items ?? [];
   const scopeKey = `${period}|${status ?? ''}|${values.student_id}|${page}`;

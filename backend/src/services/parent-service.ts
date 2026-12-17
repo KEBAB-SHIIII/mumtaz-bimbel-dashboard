@@ -52,12 +52,14 @@ export async function getParentProgress(
   studentId: string,
   period: Period,
 ): Promise<ParentProgressResponse> {
-  const student = await assertParentLinked(ctx, parentUserId, studentId);
-  const rows = await sessionsInPeriod(
-    ctx.db,
-    period,
-    and(eq(students.id, studentId), eq(lessonSessions.status, 'approved')),
-  ).orderBy(desc(lessonSessions.lesson_date), asc(lessonSessions.id));
+  const [student, rows] = await Promise.all([
+    assertParentLinked(ctx, parentUserId, studentId),
+    sessionsInPeriod(
+      ctx.db,
+      period,
+      and(eq(students.id, studentId), eq(lessonSessions.status, 'approved')),
+    ).orderBy(desc(lessonSessions.lesson_date), asc(lessonSessions.id)),
+  ]);
 
   return {
     student,

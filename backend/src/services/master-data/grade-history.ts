@@ -23,17 +23,19 @@ export async function lessonBasis(db: DbOrTx, studentId: string, date: string) {
 }
 
 export async function getGradeHistory(ctx: ServiceContext, studentId: string) {
-  const [student] = await ctx.db.select().from(students).where(eq(students.id, studentId));
+  const [[student], entries, audit] = await Promise.all([
+    ctx.db.select().from(students).where(eq(students.id, studentId)),
+    ctx.db.select({
+      id: studentGradeHistory.id, grade: studentGradeHistory.grade, effective_from: studentGradeHistory.effective_from,
+      reason: studentGradeHistory.reason, changed_by_name: users.full_name, updated_at: studentGradeHistory.updated_at,
+    }).from(studentGradeHistory).leftJoin(users, eq(users.id, studentGradeHistory.changed_by))
+      .where(eq(studentGradeHistory.student_id, studentId)).orderBy(asc(studentGradeHistory.effective_from)),
+    ctx.db.select({ id: studentGradeAudit.id, reason: studentGradeAudit.reason,
+      changed_by_name: users.full_name, created_at: studentGradeAudit.created_at,
+    }).from(studentGradeAudit).innerJoin(users, eq(users.id, studentGradeAudit.changed_by))
+      .where(eq(studentGradeAudit.student_id, studentId)).orderBy(asc(studentGradeAudit.created_at)),
+  ]);
   if (!student) throw notFound('Siswa');
-  const entries = await ctx.db.select({
-    id: studentGradeHistory.id, grade: studentGradeHistory.grade, effective_from: studentGradeHistory.effective_from,
-    reason: studentGradeHistory.reason, changed_by_name: users.full_name, updated_at: studentGradeHistory.updated_at,
-  }).from(studentGradeHistory).leftJoin(users, eq(users.id, studentGradeHistory.changed_by))
-    .where(eq(studentGradeHistory.student_id, studentId)).orderBy(asc(studentGradeHistory.effective_from));
-  const audit = await ctx.db.select({ id: studentGradeAudit.id, reason: studentGradeAudit.reason,
-    changed_by_name: users.full_name, created_at: studentGradeAudit.created_at,
-  }).from(studentGradeAudit).innerJoin(users, eq(users.id, studentGradeAudit.changed_by))
-    .where(eq(studentGradeAudit.student_id, studentId)).orderBy(asc(studentGradeAudit.created_at));
   return { entries: entries.map(r => ({ ...r, updated_at: r.updated_at.toISOString() })), audit: audit.map(r => ({ ...r, created_at: r.created_at.toISOString() })) };
 }
 
@@ -75,10 +77,22 @@ export async function changeGrade(ctx: ServiceContext, studentId: string, input:
     const values = { grade:input.grade, effective_from:input.effective_from, reason:input.reason, changed_by:apply.userId, updated_at:ctx.now() };
     if (previous) await tx.update(studentGradeHistory).set(values).where(eq(studentGradeHistory.id,previous.id));
     else await tx.insert(studentGradeHistory).values({...values, student_id:studentId});
-    for (const change of changes) {
-      await tx.update(lessonSessions).set({ grade_snapshot:change.new_grade, grade_source:'history', hourly_rate_snapshot:hourlyFor(change.new_grade),
-        rate_amount_snapshot:change.new_amount, updated_at:ctx.now(),
-      }).where(eq(lessonSessions.id,change.id));
+    if (changes.length > 0) {
+      const now = ctx.now();
+      const tuples = sql.join(
+        changes.map((change) => sql`(${change.id}::uuid, ${change.new_grade}::varchar, ${hourlyFor(change.new_grade)}::numeric, ${change.new_amount}::numeric)`),
+        sql`, `,
+      );
+      await tx.execute(sql`
+        update ${lessonSessions} as ls
+        set grade_snapshot = v.grade_snapshot,
+            grade_source = 'history',
+            hourly_rate_snapshot = v.hourly_rate_snapshot,
+            rate_amount_snapshot = v.rate_amount_snapshot,
+            updated_at = ${now}
+        from (values ${tuples}) as v(id, grade_snapshot, hourly_rate_snapshot, rate_amount_snapshot)
+        where ls.id = v.id
+      `);
     }
     await tx.insert(studentGradeAudit).values({student_id:studentId,changed_by:apply.userId,reason:input.reason,
       details:{previous:previous ?? null,change:input,affected_sessions:changes,billing_delta:preview.billing_delta,tutor_net_delta:preview.tutor_net_delta},created_at:ctx.now()});

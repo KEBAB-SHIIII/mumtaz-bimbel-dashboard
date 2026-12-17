@@ -20,12 +20,13 @@ export class AnomalyWorker implements AnomalyQueue {
   private readonly rerun = new Set<string>();
   private active = 0;
   private stopped = false;
+  private pumpScheduled = false;
   private idleWaiters: (() => void)[] = [];
 
   constructor(
     private readonly analyze: (sessionId: string) => Promise<AnalysisOutcome>,
     private readonly logger: Logger,
-    private readonly concurrency = 1,
+    private readonly concurrency = 3,
   ) {}
 
   enqueue(sessionId: string): void {
@@ -37,7 +38,19 @@ export class AnomalyWorker implements AnomalyQueue {
     if (this.queued.has(sessionId)) return;
     this.queued.add(sessionId);
     this.queue.push(sessionId);
-    this.pump();
+    // Job pertama langsung berjalan; tambahan dalam tick yang sama menunggu microtask agar
+    // enqueue ganda pada antrean tetap terdeduplikasi sebelum job mulai dieksekusi.
+    if (this.active === 0) this.pump();
+    else this.schedulePump();
+  }
+
+  private schedulePump(): void {
+    if (this.pumpScheduled || this.stopped) return;
+    this.pumpScheduled = true;
+    queueMicrotask(() => {
+      this.pumpScheduled = false;
+      this.pump();
+    });
   }
 
   /** Lanjutkan sesi yang masih `pending` (dipanggil saat startup). */

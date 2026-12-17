@@ -59,6 +59,7 @@ export const users = pgTable(
     uniqueIndex('users_parent_access_code_hash_key')
       .on(t.parent_access_code_hash)
       .where(sql`${t.parent_access_code_hash} IS NOT NULL`),
+    index('users_role_full_name_idx').on(t.role, t.full_name, t.id),
     check('users_role_check', sql`${t.role} IN ('admin', 'tutor', 'parent')`),
     // Credential harus sesuai jenis akun (docs/14 §4).
     check(
@@ -97,6 +98,7 @@ export const students = pgTable(
   },
   (t) => [
     index('students_full_name_idx').on(t.full_name),
+    index('students_active_full_name_idx').on(t.is_active, t.full_name, t.id),
     check(
       'students_registration_source_check',
       sql`${t.registration_source} IS NULL OR ${t.registration_source} IN ('whatsapp', 'instagram', 'tiktok', 'referral', 'other')`,
@@ -115,14 +117,18 @@ export const studentGradeHistory = pgTable('student_grade_history', {
   ...timestamps,
 }, (t) => [uniqueIndex('student_grade_effective_key').on(t.student_id, t.effective_from)]);
 
-export const studentGradeAudit = pgTable('student_grade_audit', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  student_id: uuid('student_id').notNull().references(() => students.id, { onDelete: 'restrict' }),
-  changed_by: uuid('changed_by').notNull().references(() => users.id, { onDelete: 'restrict' }),
-  reason: text('reason').notNull(),
-  details: json('details').notNull(),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-});
+export const studentGradeAudit = pgTable(
+  'student_grade_audit',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    student_id: uuid('student_id').notNull().references(() => students.id, { onDelete: 'restrict' }),
+    changed_by: uuid('changed_by').notNull().references(() => users.id, { onDelete: 'restrict' }),
+    reason: text('reason').notNull(),
+    details: json('details').notNull(),
+    created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('student_grade_audit_student_created_idx').on(t.student_id, t.created_at)],
+);
 
 export const parentStudents = pgTable(
   'parent_students',
@@ -203,6 +209,14 @@ export const lessonSessions = pgTable(
     index('lesson_sessions_status_idx').on(t.status),
     index('lesson_sessions_tutor_date_idx').on(t.tutor_id, t.lesson_date),
     index('lesson_sessions_student_date_idx').on(t.student_id, t.lesson_date),
+    index('lesson_sessions_status_date_idx').on(t.status, t.lesson_date),
+    index('lesson_sessions_date_submitted_id_idx').on(t.lesson_date.desc(), t.submitted_at.desc(), t.id),
+    index('lesson_sessions_tutor_date_submitted_idx').on(
+      t.tutor_id,
+      t.lesson_date.desc(),
+      t.submitted_at.desc(),
+      t.id,
+    ),
     index('lesson_sessions_anomaly_pending_idx')
       .on(t.anomaly_analysis_status)
       .where(sql`${t.anomaly_analysis_status} = 'pending'`),
@@ -276,6 +290,9 @@ export const anomalyFlags = pgTable(
   },
   (t) => [
     index('anomaly_flags_lesson_session_id_idx').on(t.lesson_session_id),
+    index('anomaly_flags_related_session_idx')
+      .on(t.related_lesson_session_id)
+      .where(sql`${t.related_lesson_session_id} IS NOT NULL`),
     index('anomaly_flags_review_status_idx').on(t.review_status),
     check(
       'anomaly_flags_finding_type_check',

@@ -1,4 +1,4 @@
-import { and, asc, count, countDistinct, desc, eq, gte, lt, sql } from 'drizzle-orm';
+import { and, asc, count, countDistinct, desc, eq, gte, isNull, lt, sql } from 'drizzle-orm';
 import { Decimal } from 'decimal.js';
 import { GRADE_TIERS, REGISTRATION_SOURCE_OPTIONS, todayInBusinessTimeZone, trailingPeriods } from '@mumtaz/contracts';
 import type {
@@ -12,23 +12,13 @@ import type {
   SessionStatusCounts,
   TutorDashboardSummary,
 } from '@mumtaz/contracts';
-import { lessonSessions, students, tutors, users } from '../db/schema.js';
+import { lessonSessions, payrollPayments, students, tutors, users } from '../db/schema.js';
 import { money } from '../lib/format.js';
 import { gradeTier } from './billing/tariff.js';
 import { gradeAtDate } from './master-data/grade-history.js';
 import type { ServiceContext } from './context.js';
-import { lessonDateInPeriod, sessionsInPeriod, type SessionView } from './attendance/session-query.js';
+import { lessonDateInPeriod, sessionsInPeriod } from './attendance/session-query.js';
 import { assertParentLinked } from './parent-service.js';
-import { getTutorPayroll } from './payroll-service.js';
-
-function statusCounts(rows: SessionView[]): SessionStatusCounts {
-  const counts: SessionStatusCounts = { pending: 0, approved: 0, revision_requested: 0, rejected: 0 };
-  for (const row of rows) {
-    const status = row.status as keyof SessionStatusCounts;
-    counts[status] += 1;
-  }
-  return counts;
-}
 
 /**
  * Grafik dashboard dari sesi yang dihitung (`approved`): peringkat tutor & komposisi jenjang untuk
@@ -158,26 +148,30 @@ export async function getAdminRevenue(ctx: ServiceContext, requestedYear?: numbe
 }
 
 export async function getAdminDashboardSummary(ctx: ServiceContext, period: Period): Promise<AdminDashboardSummary> {
-  const [rows, [activeTutors]] = await Promise.all([
-    sessionsInPeriod(ctx.db, period),
+  const [summaryRows, [activeTutors]] = await Promise.all([
+    ctx.db
+      .select({
+        total_sessions: count(),
+        students_with_sessions: countDistinct(lessonSessions.student_id),
+        gross_revenue: sql<string>`coalesce(sum(${lessonSessions.rate_amount_snapshot}) filter (where ${lessonSessions.status} = 'approved'), 0)`,
+      })
+      .from(lessonSessions)
+      .where(lessonDateInPeriod(period)),
     ctx.db
       .select({ value: count() })
       .from(tutors)
       .innerJoin(users, eq(users.id, tutors.user_id))
       .where(and(eq(tutors.is_active, true), eq(users.is_active, true))),
   ]);
-
-  // Omzet kotor = Σ tarif les terkunci (snapshot) sesi yang dihitung = total tagihan orang tua.
-  const gross = rows
-    .filter((row) => row.status === 'approved' && row.rate_amount_snapshot !== null)
-    .reduce((sum, row) => sum.plus(row.rate_amount_snapshot ?? 0), new Decimal(0));
+  const summary = summaryRows[0];
 
   return {
     period,
     active_tutors: activeTutors?.value ?? 0,
-    students_with_sessions: new Set(rows.map((row) => row.student_id)).size,
-    total_sessions: rows.length,
-    gross_revenue: money(gross),
+    students_with_sessions: summary?.students_with_sessions ?? 0,
+    total_sessions: summary?.total_sessions ?? 0,
+    // Omzet kotor = Σ tarif les terkunci (snapshot) sesi yang dihitung = total tagihan orang tua.
+    gross_revenue: money(summary?.gross_revenue ?? '0'),
   };
 }
 
@@ -186,18 +180,53 @@ export async function getTutorDashboardSummary(
   tutorId: string,
   period: Period,
 ): Promise<TutorDashboardSummary> {
-  const [rows, payroll] = await Promise.all([
-    sessionsInPeriod(ctx.db, period, eq(lessonSessions.tutor_id, tutorId)),
-    getTutorPayroll(ctx, tutorId, period),
+  const [statusRows, paymentRows] = await Promise.all([
+    ctx.db
+      .select({
+        status: lessonSessions.status,
+        sessions: count(),
+        net_amount: sql<string>`coalesce(sum(${lessonSessions.rate_amount_snapshot} - coalesce(${lessonSessions.admin_fee_snapshot}, 0)) filter (where ${lessonSessions.status} = 'approved' and ${lessonSessions.rate_amount_snapshot} is not null), 0)`,
+      })
+      .from(lessonSessions)
+      .where(and(eq(lessonSessions.tutor_id, tutorId), lessonDateInPeriod(period)))
+      .groupBy(lessonSessions.status),
+    ctx.db
+      .select({ paid_amount: payrollPayments.paid_amount, paid_on: payrollPayments.paid_on })
+      .from(payrollPayments)
+      .where(
+        and(
+          eq(payrollPayments.tutor_id, tutorId),
+          eq(payrollPayments.period, period),
+          isNull(payrollPayments.cancelled_at),
+        ),
+      ),
   ]);
+
+  const status_counts: SessionStatusCounts = { pending: 0, approved: 0, revision_requested: 0, rejected: 0 };
+  let net = new Decimal(0);
+  for (const row of statusRows) {
+    if (row.status in status_counts) {
+      status_counts[row.status as keyof SessionStatusCounts] = Number(row.sessions);
+    }
+    net = net.plus(row.net_amount);
+  }
+  const estimated = money(net);
+  // Tanpa satu pun sesi pada periode, `getTutorPayroll` lama tidak menemukan tutor → selalu `unpaid`.
+  const activePayment = statusRows.length > 0 ? paymentRows[paymentRows.length - 1] : undefined;
+  const payment_status = !activePayment
+    ? 'unpaid'
+    : new Decimal(estimated).minus(activePayment.paid_amount).isZero()
+      ? 'paid'
+      : 'mismatch';
+
   return {
     period,
-    status_counts: statusCounts(rows),
+    status_counts,
     // Tutor hanya melihat pendapatan bersihnya (setelah potongan Admin).
     honor: {
-      estimated_amount: payroll.net_amount,
-      payment_status: payroll.payment_status,
-      paid_on: payroll.paid_on,
+      estimated_amount: estimated,
+      payment_status,
+      paid_on: activePayment?.paid_on ?? null,
     },
   };
 }
@@ -209,12 +238,14 @@ export async function getParentDashboardSummary(
   studentId: string,
   period: Period,
 ): Promise<ParentDashboardSummary> {
-  await assertParentLinked(ctx, parentUserId, studentId);
-  const rows = await sessionsInPeriod(
-    ctx.db,
-    period,
-    and(eq(lessonSessions.student_id, studentId), eq(lessonSessions.status, 'approved')),
-  );
+  const [, rows] = await Promise.all([
+    assertParentLinked(ctx, parentUserId, studentId),
+    sessionsInPeriod(
+      ctx.db,
+      period,
+      and(eq(lessonSessions.student_id, studentId), eq(lessonSessions.status, 'approved')),
+    ),
+  ]);
   const perSubject = new Map<string, number>();
   for (const row of rows) for (const name of new Set(row.subject_names)) perSubject.set(name, (perSubject.get(name) ?? 0) + 1);
   return {

@@ -166,9 +166,10 @@ export async function getParentLearningSummaries(
   studentId: string,
   period: Period,
 ): Promise<ParentLearningSummariesResponse> {
-  await assertParentLinked(ctx, parentUserId, studentId);
-
-  const approvedSessions = await listApprovedStudentSessionsInPeriod(ctx, studentId, period);
+  const [, approvedSessions] = await Promise.all([
+    assertParentLinked(ctx, parentUserId, studentId),
+    listApprovedStudentSessionsInPeriod(ctx, studentId, period),
+  ]);
   const lastSession = approvedSessions[approvedSessions.length - 1];
   if (!lastSession) {
     return {
@@ -257,9 +258,21 @@ export async function generateMonthlyLearningSummary(
   studentId: string,
   period: Period,
 ): Promise<GenerateMonthlySummaryResponse> {
-  await assertParentLinked(deps.ctx, parentUserId, studentId);
-
-  const approvedSessions = await listApprovedStudentSessionsInPeriod(deps.ctx, studentId, period);
+  const [, approvedSessions, cachedRows] = await Promise.all([
+    assertParentLinked(deps.ctx, parentUserId, studentId),
+    listApprovedStudentSessionsInPeriod(deps.ctx, studentId, period),
+    deps.ctx.db
+      .select()
+      .from(learningSummaries)
+      .where(
+        and(
+          eq(learningSummaries.scope, 'monthly'),
+          eq(learningSummaries.student_id, studentId),
+          eq(learningSummaries.period, period),
+        ),
+      )
+      .limit(1),
+  ]);
   const lastSession = approvedSessions[approvedSessions.length - 1];
   if (!lastSession) {
     throw new HttpError(
@@ -276,18 +289,7 @@ export async function generateMonthlyLearningSummary(
     sessions: approvedSessions.map(toFingerprintSession),
   });
 
-  const [cachedRow] = await deps.ctx.db
-    .select()
-    .from(learningSummaries)
-    .where(
-      and(
-        eq(learningSummaries.scope, 'monthly'),
-        eq(learningSummaries.student_id, studentId),
-        eq(learningSummaries.period, period),
-      ),
-    )
-    .limit(1);
-
+  const cachedRow = cachedRows[0];
   if (cachedRow && cachedRow.source_fingerprint === currentFingerprint) {
     return {
       summary: toSummaryView(cachedRow, false),
@@ -361,17 +363,29 @@ export async function generateSessionLearningSummary(
   studentId: string,
   sessionId: string,
 ): Promise<GenerateSessionSummaryResponse> {
-  await assertParentLinked(deps.ctx, parentUserId, studentId);
-
-  const [session] = await selectSessionView(deps.ctx.db)
-    .where(
-      and(
-        eq(lessonSessions.id, sessionId),
-        eq(lessonSessions.student_id, studentId),
-        eq(lessonSessions.status, 'approved'),
-      ),
-    )
-    .limit(1);
+  const [, sessionRows, cachedRows] = await Promise.all([
+    assertParentLinked(deps.ctx, parentUserId, studentId),
+    selectSessionView(deps.ctx.db)
+      .where(
+        and(
+          eq(lessonSessions.id, sessionId),
+          eq(lessonSessions.student_id, studentId),
+          eq(lessonSessions.status, 'approved'),
+        ),
+      )
+      .limit(1),
+    deps.ctx.db
+      .select()
+      .from(learningSummaries)
+      .where(
+        and(
+          eq(learningSummaries.scope, 'session'),
+          eq(learningSummaries.lesson_session_id, sessionId),
+        ),
+      )
+      .limit(1),
+  ]);
+  const session = sessionRows[0];
 
   if (!session) {
     throw notFound('Sesi belajar');
@@ -385,16 +399,7 @@ export async function generateSessionLearningSummary(
     sessions: [toFingerprintSession(session)],
   });
 
-  const [cachedRow] = await deps.ctx.db
-    .select()
-    .from(learningSummaries)
-    .where(
-      and(
-        eq(learningSummaries.scope, 'session'),
-        eq(learningSummaries.lesson_session_id, session.id),
-      ),
-    )
-    .limit(1);
+  const cachedRow = cachedRows[0];
 
   if (
     cachedRow &&

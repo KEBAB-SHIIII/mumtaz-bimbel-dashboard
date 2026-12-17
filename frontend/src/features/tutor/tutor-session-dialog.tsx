@@ -321,7 +321,11 @@ function RevisionForm({
   const user = useCurrentUser();
   const queryClient = useQueryClient();
   const notify = useNotification();
-  const options = useQuery({ queryKey: queryKeys.tutor.attendanceOptions, queryFn: fetchAttendanceOptions });
+  const options = useQuery({
+    queryKey: queryKeys.tutor.attendanceOptions,
+    queryFn: fetchAttendanceOptions,
+    staleTime: 5 * 60_000,
+  });
   const form = useForm<AttendanceFormValues>({ defaultValues: attendanceValuesOf(session) });
   const { isDirty } = form.formState;
 

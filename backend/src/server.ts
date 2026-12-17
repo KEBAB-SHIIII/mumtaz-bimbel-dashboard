@@ -17,7 +17,7 @@ const SHUTDOWN_TIMEOUT_MS = 10_000;
 function main() {
   const env = parseEnv(process.env);
   const logger = createLogger();
-  const database = createDatabase(env.DATABASE_URL);
+  const database = createDatabase(env.DATABASE_URL, env.DB_POOL_MAX);
   const sessionStore = createSessionStore(database.sessionPool, {
     pruneIntervalSeconds: 15 * 60,
     onError: (message) => logger.error('session_store_error', { error_message: message }),

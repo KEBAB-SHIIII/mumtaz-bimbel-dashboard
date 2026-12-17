@@ -1,3 +1,4 @@
+import compression from 'compression';
 import cors from 'cors';
 import express from 'express';
 import session from 'express-session';
@@ -7,7 +8,7 @@ import { loadAuth } from './auth/middleware.js';
 import { createAuthRateLimiters } from './auth/rate-limit.js';
 import './auth/session-types.js';
 import type { Env } from './config/env.js';
-import { buildSessionConfig } from './config/session.js';
+import { buildSessionConfig, selectiveSessionRolling } from './config/session.js';
 import type { Database } from './db/client.js';
 import type { Logger } from './lib/logger.js';
 import { frontendStatic, hasFrontendBuild } from './http/frontend-static.js';
@@ -40,6 +41,15 @@ export interface AppDependencies {
 
 const NO_ANOMALY_QUEUE: AnomalyQueue = { enqueue: () => undefined };
 
+/** Lewati kompresi untuk PDF (biner sudah padat) & event-stream (butuh flush langsung). */
+function shouldCompressResponse(req: express.Request, res: express.Response): boolean {
+  const contentType = String(res.getHeader('Content-Type') ?? '').toLowerCase();
+  if (contentType.startsWith('application/pdf') || contentType.startsWith('text/event-stream')) {
+    return false;
+  }
+  return compression.filter(req, res);
+}
+
 /**
  * Komposisi Express app. Semua dependensi eksternal di-inject sehingga app dapat
  * diuji offline (PGlite + session store yang sama dengan production).
@@ -71,6 +81,12 @@ export function createApp({
   app.set('trust proxy', env.TRUST_PROXY);
 
   app.use(requestLogger(logger));
+  app.use(
+    compression({
+      threshold: 1024,
+      filter: shouldCompressResponse,
+    }),
+  );
   app.use(helmet());
   app.use(
     cors({
@@ -93,6 +109,7 @@ export function createApp({
       proxy: env.TRUST_PROXY > 0,
     }),
   );
+  api.use(selectiveSessionRolling(sessionConfig.cookie.maxAge));
   api.use(csrfProtection(env.FRONTEND_ORIGIN));
   api.use(loadAuth(ctx));
   api.use(authRouter(ctx, limiters, sessionConfig));

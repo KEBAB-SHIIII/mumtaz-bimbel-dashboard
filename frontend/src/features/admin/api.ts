@@ -1,5 +1,5 @@
 import { gradeHistoryResponseSchema, gradeChangePreviewSchema, type GradeChangeRequest } from '@mumtaz/contracts';
-import type { z } from 'zod';
+import { z, type z as ZodNamespace } from 'zod';
 import {
   adminAttendanceDetailSchema,
   adminAttendanceListItemSchema,
@@ -42,7 +42,7 @@ function compact(params: QueryParams): QueryParams {
   return Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined && value !== ''));
 }
 
-async function get<S extends z.ZodType>(schema: S, url: string, params?: QueryParams): Promise<z.output<S>> {
+async function get<S extends ZodNamespace.ZodType>(schema: S, url: string, params?: QueryParams): Promise<z.output<S>> {
   const { data } = await apiClient.get<unknown>(url, params ? { params: compact(params) } : undefined);
   return schema.parse(data);
 }
@@ -127,6 +127,11 @@ export type AttendanceFilters = Partial<Omit<AdminAttendanceListQuery, 'period'>
 
 export const fetchAdminAttendance = (filters: AttendanceFilters) =>
   get(paginatedSchema(adminAttendanceListItemSchema), '/admin/attendance', filters);
+
+/** Jumlah sesi beranomali aktif pada periode (endpoint hitung ringan untuk badge sidebar). */
+const adminAttendanceAnomalyCountSchema = z.object({ count: z.number().int().nonnegative() });
+export const fetchAdminAttendanceAnomalyCount = (period: string) =>
+  get(adminAttendanceAnomalyCountSchema, '/admin/attendance/anomaly-count', { period });
 
 export const fetchAdminAttendanceDetail = (id: string) =>
   get(adminAttendanceDetailSchema, `/admin/attendance/${encodeURIComponent(id)}`);

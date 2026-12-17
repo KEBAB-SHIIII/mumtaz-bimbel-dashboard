@@ -729,6 +729,16 @@ export function createFakeBackend(options: { now?: () => Date; passwordRequired?
     ],
     [
       'get',
+      /^\/admin\/attendance\/anomaly-count$/,
+      (req) => {
+        requireRole('admin');
+        const rows = inPeriod(req.params.period ?? '');
+        const count = rows.filter((s) => flags.some((f) => f.lesson_session_id === s.id && f.review_status !== 'superseded')).length;
+        return ok({ count });
+      },
+    ],
+    [
+      'get',
       /^\/admin\/attendance\/([^/]+)$/,
       (_req, [id]) => {
         requireRole('admin');

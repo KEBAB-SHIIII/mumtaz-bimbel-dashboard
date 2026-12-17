@@ -27,8 +27,9 @@ if (typeof localStorage === 'undefined' || typeof localStorage.clear !== 'functi
   Object.defineProperty(globalThis, 'localStorage', { value: memoryStorage, configurable: true });
 }
 
-// Halaman di-lazy-load (chunk terpisah); saat banyak test berjalan paralel, memuatnya bisa > 1 detik.
-configure({ asyncUtilTimeout: 3_000 });
+// Halaman di-lazy-load (chunk terpisah); saat banyak test berjalan paralel, kompilasi modul pertama
+// (khususnya chunk grafik Admin yang menarik recharts) bisa > 3 detik di Windows.
+configure({ asyncUtilTimeout: 10_000 });
 
 const originalAdapter = apiClient.defaults.adapter;
 

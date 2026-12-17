@@ -51,12 +51,22 @@ export interface StudentBilling {
  * tarif les snapshot (kotor) per sesi. Sesi dihitung tanpa tarif tidak diberi nominal palsu; muncul sebagai
  * peringatan. Dipakai Penagihan Admin (dikelompokkan per keluarga) dan Tagihan Orang Tua (satu anak).
  */
-export async function billStudents(ctx: ServiceContext, period: BillingQuery['period'], studentId?: string): Promise<StudentBilling> {
+export async function billStudents(
+  ctx: ServiceContext,
+  period: BillingQuery['period'],
+  studentId?: string,
+  studentIds?: readonly string[],
+): Promise<StudentBilling> {
+  if (studentIds && studentIds.length === 0) return { students: [], warnings: [] };
   const rows = (
     await sessionsInPeriod(
       ctx.db,
       period,
-      and(eq(lessonSessions.status, 'approved'), studentId ? eq(lessonSessions.student_id, studentId) : undefined),
+      and(
+        eq(lessonSessions.status, 'approved'),
+        studentId ? eq(lessonSessions.student_id, studentId) : undefined,
+        studentIds ? inArray(lessonSessions.student_id, [...studentIds]) : undefined,
+      ),
     )
   ).sort(byLessonTime);
 
@@ -193,9 +203,52 @@ export async function getBilling(ctx: ServiceContext, query: BillingQuery): Prom
   };
 }
 
+/**
+ * Kandidat murid dalam komponen keluarga `familyId` (orang tua aktif atau murid tanpa orang tua),
+ * dihitung dari relasi `parent_students` yang kecil tanpa memindai sesi seluruh bimbel.
+ */
+async function familyStudentIds(ctx: ServiceContext, familyId: string): Promise<string[]> {
+  const links = await ctx.db
+    .select({ student_id: parentStudents.student_id, parent_id: parentStudents.parent_user_id })
+    .from(parentStudents)
+    .innerJoin(users, eq(users.id, parentStudents.parent_user_id))
+    .where(eq(users.is_active, true));
+
+  const parentIds = new Set(links.map((link) => link.parent_id));
+  if (!parentIds.has(familyId) && !links.some((link) => link.student_id === familyId)) {
+    // Murid tanpa orang tua aktif (atau id yang tidak ada di relasi): kandidat tunggal.
+    return [familyId];
+  }
+
+  const root = new Map<string, string>();
+  const find = (node: string): string => {
+    const parent = root.get(node) ?? node;
+    if (parent === node) return node;
+    const top = find(parent);
+    root.set(node, top);
+    return top;
+  };
+  const union = (a: string, b: string) => {
+    const [ra, rb] = [find(a), find(b)];
+    if (ra !== rb) root.set(ra, rb);
+  };
+  for (const link of links) union(`s:${link.student_id}`, `p:${link.parent_id}`);
+
+  const start = parentIds.has(familyId) ? `p:${familyId}` : `s:${familyId}`;
+  const componentRoot = find(start);
+  const members = new Set<string>();
+  for (const link of links) {
+    if (find(`s:${link.student_id}`) === componentRoot) members.add(link.student_id);
+  }
+  if (start.startsWith('s:')) members.add(familyId);
+  return [...members];
+}
+
 /** Tagihan satu keluarga untuk invoice gabungan; 404 bila keluarga tidak bertagihan pada periode. */
 export async function getFamilyBilling(ctx: ServiceContext, familyId: string, period: BillingQuery['period']): Promise<BillingFamily> {
-  const { families } = await getBilling(ctx, { period });
+  const memberIds = await familyStudentIds(ctx, familyId);
+  const { students } = await billStudents(ctx, period, undefined, memberIds);
+  const families = await groupByFamily(ctx, students);
   const family = families.find((item) => item.family_id === familyId);
   if (!family) throw notFound('Tagihan keluarga pada periode ini');
   return family;

@@ -45,7 +45,11 @@ import { sessionCardStyle, subjectStyle } from './subject-style';
 
 /** Anak terpilih dari URL; default anak pertama yang terhubung. */
 function useSelectedStudent() {
-  const students = useQuery({ queryKey: queryKeys.parent.students, queryFn: fetchParentStudents });
+  const students = useQuery({
+    queryKey: queryKeys.parent.students,
+    queryFn: fetchParentStudents,
+    staleTime: 5 * 60_000,
+  });
   const { values, update } = useSearchState(['student_id'] as const);
   const items = students.data ?? [];
   const selected = items.find((s) => s.id === values.student_id) ?? items[0];

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { CalendarCheck, ChevronRight, GraduationCap, UsersRound, Wallet, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router';
 import { QueryView } from '../../../components/ui/feedback/query-view';
-import { DashboardChartsSkeleton, Skeleton, SkeletonRegion } from '../../../components/ui/feedback/skeleton';
+import { Skeleton, SkeletonRegion } from '../../../components/ui/feedback/skeleton';
 import { PeriodSelector } from '../../../components/ui/forms/period-selector';
 import { CountUp } from '../../../components/ui/motion/count-up';
 import { PageHeader } from '../../../components/ui/surfaces/layout-primitives';
@@ -115,98 +115,92 @@ export function AdminDashboardPage() {
 
       <QueryView
         query={summary}
-        skeleton={
-          <>
-            <AdminMetricsSkeleton />
-            <DashboardChartsSkeleton />
-          </>
-        }
+        skeleton={<AdminMetricsSkeleton />}
       >
         {(data) => (
-          <>
-            <div className="@container flex flex-col gap-2.5 sm:gap-4">
-              {/* Baris Utama: 2 metrik fokus Owner (Omzet kotor beraksen sage tipis & Total sesi bulan ini) */}
-              <dl className="grid grid-cols-1 gap-2.5 @xl:grid-cols-2 sm:gap-4">
-                <div className="group relative flex flex-col justify-between rounded-xl border border-primary/20 bg-primary-subtle/25 p-4 shadow-xs transition-[border-color,box-shadow] duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus-ring hover:border-primary/35 hover:shadow-sm sm:p-5 motion-reduce:transition-none">
-                  <dt className="flex items-center justify-between gap-3 text-sm font-medium text-muted">
-                    <span className="flex items-center gap-2">
-                      <Wallet aria-hidden className="size-4 shrink-0 text-primary" />
-                      <Link
-                        to={`/admin/penagihan?period=${period}`}
-                        className="text-text/90 after:absolute after:inset-0 after:rounded-[inherit] focus-visible:outline-none"
-                      >
-                        Total omzet kotor
-                      </Link>
-                    </span>
-                    <ChevronRight
-                      aria-hidden
-                      className="size-4 shrink-0 text-primary/70 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
+          <div className="@container flex flex-col gap-2.5 sm:gap-4">
+            {/* Baris Utama: 2 metrik fokus Owner (Omzet kotor beraksen sage tipis & Total sesi bulan ini) */}
+            <dl className="grid grid-cols-1 gap-2.5 @xl:grid-cols-2 sm:gap-4">
+              <div className="group relative flex flex-col justify-between rounded-xl border border-primary/20 bg-primary-subtle/25 p-4 shadow-xs transition-[border-color,box-shadow] duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus-ring hover:border-primary/35 hover:shadow-sm sm:p-5 motion-reduce:transition-none">
+                <dt className="flex items-center justify-between gap-3 text-sm font-medium text-muted">
+                  <span className="flex items-center gap-2">
+                    <Wallet aria-hidden className="size-4 shrink-0 text-primary" />
+                    <Link
+                      to={`/admin/penagihan?period=${period}`}
+                      className="text-text/90 after:absolute after:inset-0 after:rounded-[inherit] focus-visible:outline-none"
+                    >
+                      Total omzet kotor
+                    </Link>
+                  </span>
+                  <ChevronRight
+                    aria-hidden
+                    className="size-4 shrink-0 text-primary/70 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
+                  />
+                </dt>
+                <dd className="mt-2 sm:mt-3">
+                  <span className="block text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] text-text tabular-nums sm:text-[1.75rem]">
+                    <CountUp
+                      value={Number(data.gross_revenue)}
+                      format={(value) => formatRupiah(String(value))}
                     />
-                  </dt>
-                  <dd className="mt-2 sm:mt-3">
-                    <span className="block text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] text-text tabular-nums sm:text-[1.75rem]">
-                      <CountUp
-                        value={Number(data.gross_revenue)}
-                        format={(value) => formatRupiah(String(value))}
-                      />
-                    </span>
-                    <span className="mt-1.5 block text-meta text-muted sm:mt-2">
-                      Sebelum gaji tutor &amp; potongan
-                    </span>
-                  </dd>
-                </div>
+                  </span>
+                  <span className="mt-1.5 block text-meta text-muted sm:mt-2">
+                    Sebelum gaji tutor &amp; potongan
+                  </span>
+                </dd>
+              </div>
 
-                <div className="group relative flex flex-col justify-between rounded-xl border border-border bg-surface p-4 shadow-xs transition-[border-color,box-shadow] duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus-ring hover:border-border-strong hover:shadow-sm sm:p-5 motion-reduce:transition-none">
-                  <dt className="flex items-center justify-between gap-3 text-sm font-medium text-muted">
-                    <span className="flex items-center gap-2">
-                      <CalendarCheck aria-hidden className="size-4 shrink-0 text-primary" />
-                      <Link
-                        to={`/admin/absensi?period=${period}`}
-                        className="text-text/90 after:absolute after:inset-0 after:rounded-[inherit] focus-visible:outline-none"
-                      >
-                        Total sesi bulan ini
-                      </Link>
-                    </span>
-                    <ChevronRight
-                      aria-hidden
-                      className="size-4 shrink-0 text-muted/70 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
-                    />
-                  </dt>
-                  <dd className="mt-2 sm:mt-3">
-                    <span className="block text-2xl font-semibold tracking-tight text-text tabular-nums sm:text-[1.75rem]">
-                      <CountUp value={data.total_sessions} />
-                    </span>
-                    <span className="mt-1.5 block text-meta text-muted sm:mt-2">
-                      Sesi tercatat pada {formatPeriod(period)}
-                    </span>
-                  </dd>
-                </div>
-              </dl>
+              <div className="group relative flex flex-col justify-between rounded-xl border border-border bg-surface p-4 shadow-xs transition-[border-color,box-shadow] duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus-ring hover:border-border-strong hover:shadow-sm sm:p-5 motion-reduce:transition-none">
+                <dt className="flex items-center justify-between gap-3 text-sm font-medium text-muted">
+                  <span className="flex items-center gap-2">
+                    <CalendarCheck aria-hidden className="size-4 shrink-0 text-primary" />
+                    <Link
+                      to={`/admin/absensi?period=${period}`}
+                      className="text-text/90 after:absolute after:inset-0 after:rounded-[inherit] focus-visible:outline-none"
+                    >
+                      Total sesi bulan ini
+                    </Link>
+                  </span>
+                  <ChevronRight
+                    aria-hidden
+                    className="size-4 shrink-0 text-muted/70 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
+                  />
+                </dt>
+                <dd className="mt-2 sm:mt-3">
+                  <span className="block text-2xl font-semibold tracking-tight text-text tabular-nums sm:text-[1.75rem]">
+                    <CountUp value={data.total_sessions} />
+                  </span>
+                  <span className="mt-1.5 block text-meta text-muted sm:mt-2">
+                    Sesi tercatat pada {formatPeriod(period)}
+                  </span>
+                </dd>
+              </div>
+            </dl>
 
-              {/* Baris Operasional: 2 metrik cepat sejajar (Tutor aktif & Siswa bersesi) */}
-              <dl className="grid grid-cols-1 gap-2.5 min-[400px]:grid-cols-2 sm:gap-3">
-                <OperationalMetricTile
-                  icon={UsersRound}
-                  iconTone="bg-info-subtle text-info"
-                  label="Total tutor aktif"
-                  value={data.active_tutors}
-                  to="/admin/master-data/tutor"
-                />
-                <OperationalMetricTile
-                  icon={GraduationCap}
-                  iconTone="bg-primary-subtle text-primary"
-                  label="Total siswa"
-                  value={data.students_with_sessions}
-                  hint="Yang punya sesi bulan ini"
-                  to={`/admin/absensi?period=${period}`}
-                />
-              </dl>
-            </div>
-
-            <DashboardCharts period={period} />
-          </>
+            {/* Baris Operasional: 2 metrik cepat sejajar (Tutor aktif & Siswa bersesi) */}
+            <dl className="grid grid-cols-1 gap-2.5 min-[400px]:grid-cols-2 sm:gap-3">
+              <OperationalMetricTile
+                icon={UsersRound}
+                iconTone="bg-info-subtle text-info"
+                label="Total tutor aktif"
+                value={data.active_tutors}
+                to="/admin/master-data/tutor"
+              />
+              <OperationalMetricTile
+                icon={GraduationCap}
+                iconTone="bg-primary-subtle text-primary"
+                label="Total siswa"
+                value={data.students_with_sessions}
+                hint="Yang punya sesi bulan ini"
+                to={`/admin/absensi?period=${period}`}
+              />
+            </dl>
+          </div>
         )}
       </QueryView>
+
+      {/* Dimuat paralel dengan ringkasan: tidak menunggu query summary selesai. */}
+      <DashboardCharts period={period} />
     </>
   );
 }

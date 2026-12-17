@@ -40,13 +40,13 @@ function renderSelector(periods: string[], initial = '2026-10', onChangeSpy?: (n
     );
   }
 
-  return render(
+  return { queryClient, ...render(
     <QueryClientProvider client={queryClient}>
       <CurrentUserProvider user={adminUser}>
         <Harness />
       </CurrentUserProvider>
     </QueryClientProvider>,
-  );
+  ) };
 }
 
 afterEach(() => {
@@ -109,6 +109,14 @@ describe('PeriodSelector (grid bulan 4x3 per tahun)', () => {
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('group', { name: 'Bulan tahun 2025' })).not.toBeInTheDocument());
     expect(trigger).toHaveFocus();
+  });
+
+  it('tidak idle polling: daftar periode segar 5 menit tanpa refetchInterval', async () => {
+    const { queryClient } = renderSelector(['2026-10'], '2026-10');
+    await waitFor(() => expect(queryClient.getQueryData(['admin', 'periods'])).toEqual(['2026-10']));
+    const query = queryClient.getQueryCache().find({ queryKey: ['admin', 'periods'] });
+    expect(query?.observers[0]?.options.staleTime).toBe(5 * 60_000);
+    expect(query?.observers[0]?.options.refetchInterval).toBeUndefined();
   });
 
   it('menampilkan state kosong dan state gagal memuat periode dengan pesan informatif', async () => {

@@ -35,6 +35,7 @@ import { parseInput } from '../lib/validation.js';
 import {
   adminCreateAttendance,
   adminUpdateAttendance,
+  countAdminAttendanceAnomalies,
   deleteAttendance,
   getAdminAttendanceDetail,
   listAdminAttendance,
@@ -177,6 +178,12 @@ export function adminRouter(ctx: ServiceContext, exportDeps: ExportDeps, anomaly
 
   router.get('/admin/attendance', async (req, res) => {
     res.json(await listAdminAttendance(ctx, parseInput(adminAttendanceListQuerySchema, req.query)));
+  });
+
+  /** Jumlah sesi dengan temuan anomali aktif pada periode (badge sidebar Admin; read-only ringan). */
+  router.get('/admin/attendance/anomaly-count', async (req, res) => {
+    const { period } = parseInput(periodQuerySchema, req.query);
+    res.json(await countAdminAttendanceAnomalies(ctx, period));
   });
 
   router.get('/admin/attendance/:id', async (req, res) => {
