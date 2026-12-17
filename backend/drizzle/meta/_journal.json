@@ -99,6 +99,20 @@
       "when": 1796127632986,
       "tag": "0013_billing_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797442000000,
+      "tag": "0014_session_payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797446735781,
+      "tag": "0015_payroll_payments",
+      "breakpoints": true
     }
   ]
 }
