@@ -121,4 +121,65 @@ describe('Penagihan Orang Tua', () => {
     await user.click(within(card).getByRole('button', { name: /Rincian sesi/ }));
     expect(await screen.findByRole('table', { name: 'Rincian tagihan Aisyah Oktober 2026' })).toBeInTheDocument();
   });
+
+  it('pelunasan sebagian per sesi langsung dari baris, PDF belum lunas vs lunas penuh, dan batalkan satu sesi', async () => {
+    useFakeBackend();
+    const downloads: string[] = [];
+    const createUrl = vi.fn(() => 'blob:invoice');
+    Object.assign(URL, { createObjectURL: createUrl, revokeObjectURL: vi.fn() });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      downloads.push(this.download);
+    });
+
+    const user = await openBilling('2026-10');
+    const sari = () => {
+      const section = screen.getByRole('heading', { name: 'Sari', level: 2 }).closest('section');
+      if (!section) throw new Error('kartu Sari tidak ada');
+      return section;
+    };
+
+    await screen.findByRole('heading', { name: 'Sari', level: 2 });
+    await user.click(within(sari()).getByRole('button', { name: /Rincian sesi/ }));
+    const table = await screen.findByRole('table', { name: 'Rincian tagihan Aisyah Oktober 2026' });
+    expect(within(table).queryByRole('checkbox')).not.toBeInTheDocument();
+
+    await user.click(within(table).getByRole('button', { name: /Tandai lunas sesi 1 Oktober 2026/ }));
+    const markDialog = await screen.findByRole('dialog', { name: 'Tandai lunas' });
+    await user.click(within(markDialog).getByRole('button', { name: 'Tandai lunas' }));
+
+    await waitFor(() => expect(within(sari()).getByText('1/2 lunas')).toBeInTheDocument());
+    expect(within(sari()).getByText(/Sisa/)).toHaveTextContent(/Sisa Rp\s?90\.000/);
+    expect(within(sari()).getByText(/Terbayar Rp\s?90\.000/)).toBeInTheDocument();
+    expect(within(sari()).getByRole('button', { name: 'Lunasi sisa Sari' })).toHaveTextContent('Lunasi sisa (1)');
+    expect(within(sari()).queryByRole('button', { name: /Unduh PDF semua sesi/ })).not.toBeInTheDocument();
+    const [, firstRow, secondRow] = within(table).getAllByRole('row');
+    if (!firstRow || !secondRow) throw new Error('baris sesi Sari tidak lengkap');
+    expect(within(firstRow).getByText(/^Lunas · /)).toBeInTheDocument();
+    expect(within(secondRow).getByText('Belum lunas')).toBeInTheDocument();
+
+    // Status partial tetap muncul di filter Belum lunas.
+    await user.click(screen.getByRole('radio', { name: 'Belum lunas' }));
+    expect(screen.getByRole('heading', { name: 'Sari', level: 2 })).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Semua' }));
+
+    await user.click(within(sari()).getByRole('button', { name: 'Unduh invoice PDF Sari' }));
+    await waitFor(() => expect(downloads).toContain('Tagihan Sari (Belum Lunas) - Oktober 2026.pdf'));
+
+    await user.click(within(sari()).getByRole('button', { name: 'Lunasi sisa Sari' }));
+    const payRestDialog = await screen.findByRole('dialog', { name: 'Tandai lunas' });
+    await user.click(within(payRestDialog).getByRole('button', { name: 'Tandai lunas' }));
+    await waitFor(() => expect(within(sari()).getByRole('button', { name: 'Batalkan lunas Sari' })).toBeInTheDocument());
+    expect(within(table).getAllByText(/^Lunas · /)).toHaveLength(2);
+
+    await user.click(within(sari()).getByRole('button', { name: 'Unduh invoice PDF Sari' }));
+    await waitFor(() => expect(downloads).toContain('Tagihan Sari - Oktober 2026.pdf'));
+    expect(click).toHaveBeenCalledTimes(2);
+    expect(createUrl).toHaveBeenCalledTimes(2);
+
+    await user.click(within(table).getByRole('button', { name: /Batalkan lunas sesi 1 Oktober 2026/ }));
+    const cancelOneDialog = await screen.findByRole('dialog', { name: 'Batalkan status lunas sesi?' });
+    await user.click(within(cancelOneDialog).getByRole('button', { name: 'Batalkan lunas' }));
+    await waitFor(() => expect(within(sari()).getByText('1/2 lunas')).toBeInTheDocument());
+    expect(within(sari()).getByText(/Sisa/)).toHaveTextContent(/Sisa Rp\s?90\.000/);
+  });
 });

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { STUDENT_IDS } from '@mumtaz/contracts/fixtures';
+import { SESSION_IDS, STUDENT_IDS } from '@mumtaz/contracts/fixtures';
 import { choosePeriod, renderApp, useFakeBackend } from '../render';
 
 async function openParentBilling(accessCode = 'MUMTAZ-DEMO-PARENT-ACCESS-ONLY') {
@@ -25,11 +25,15 @@ describe('Tagihan Orang Tua', () => {
     const table = await screen.findByRole('table', { name: 'Rincian tagihan Aisyah Oktober 2026' });
     expect(within(table).getAllByRole('row')).toHaveLength(4); // header + 2 sesi + total
     expect(within(table).getByText('2 sesi')).toBeInTheDocument();
-    expect(screen.getByText('Total tagihan').closest('div')).toHaveTextContent(/Rp\s?180\.000/);
+    const remainingCard = screen.getByText('Sisa tagihan').closest('div');
+    expect(remainingCard).toHaveTextContent(/Rp\s?180\.000/);
+    expect(remainingCard).toHaveTextContent('Belum lunas');
+    expect(remainingCard).toHaveTextContent(/Subtotal Rp\s?180\.000/);
+    const paidCard = screen.getByText('Sudah dibayar').closest('div');
+    expect(paidCard).toHaveTextContent(/Rp\s?0/);
+    expect(paidCard).toHaveTextContent('Belum ada pembayaran');
     // Bulan lalu tanpa sesi tertunda: tidak ada label sementara.
     expect(screen.queryByText(/masih sementara/)).not.toBeInTheDocument();
-    // Belum ditandai lunas oleh Admin.
-    expect(screen.getByText('Total tagihan').closest('div')).toHaveTextContent('Belum lunas');
     // Tanpa unduh invoice untuk orang tua.
     expect(screen.queryByRole('button', { name: /Unduh/ })).not.toBeInTheDocument();
   });
@@ -39,7 +43,7 @@ describe('Tagihan Orang Tua', () => {
     await openParentBilling('MUMTAZ-DEMO-PARENT-B-ACCESS-ONLY');
     await choosePeriod('2026-10');
     expect(await screen.findByText('2 sesi masih menunggu validasi dan belum masuk tagihan.')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByText('Total tagihan').closest('div')).toHaveTextContent(/Rp\s?80\.000/));
+    await waitFor(() => expect(screen.getByText('Sisa tagihan').closest('div')).toHaveTextContent(/Rp\s?80\.000/));
   });
 
   it('bulan berjalan: label tagihan sementara; tanpa sesi tampil keadaan kosong', async () => {
@@ -55,7 +59,13 @@ describe('Tagihan Orang Tua', () => {
     backend.markPaid(STUDENT_IDS.murid1, '2026-10', '2026-11-03');
     await openParentBilling();
     await choosePeriod('2026-10');
-    await waitFor(() => expect(screen.getByText('Total tagihan').closest('div')).toHaveTextContent('Lunas · 3 Nov 2026'));
+    const remainingCard = screen.getByText('Sisa tagihan').closest('div');
+    await waitFor(() => expect(remainingCard).toHaveTextContent('Lunas · 3 Nov 2026'));
+    expect(remainingCard).toHaveTextContent(/Rp\s?0/);
+    expect(remainingCard).toHaveTextContent(/Subtotal Rp\s?180\.000/);
+    const paidCard = screen.getByText('Sudah dibayar').closest('div');
+    expect(paidCard).toHaveTextContent(/Rp\s?180\.000/);
+    expect(paidCard).toHaveTextContent('Terakhir 3 Nov 2026');
   });
 
   it('bulan tanpa sesi ditagihkan tidak menampilkan status lunas', async () => {
@@ -63,5 +73,28 @@ describe('Tagihan Orang Tua', () => {
     await openParentBilling();
     await screen.findByText('Belum ada tagihan');
     expect(screen.queryByText('Belum lunas')).not.toBeInTheDocument();
+  });
+
+  it('sebagian sesi lunas menampilkan sisa tagihan, sudah dibayar, dan status per sesi', async () => {
+    const backend = useFakeBackend();
+    backend.markPaid(STUDENT_IDS.murid1, '2026-10', '2026-11-03', [SESSION_IDS.s01]);
+    await openParentBilling();
+    await choosePeriod('2026-10');
+
+    const remainingCard = screen.getByText('Sisa tagihan').closest('div');
+    await waitFor(() => expect(remainingCard).toHaveTextContent('1/2 lunas'));
+    expect(remainingCard).toHaveTextContent(/Rp\s?90\.000/);
+    expect(remainingCard).toHaveTextContent(/Subtotal Rp\s?180\.000/);
+
+    const paidCard = screen.getByText('Sudah dibayar').closest('div');
+    expect(paidCard).toHaveTextContent(/Rp\s?90\.000/);
+    expect(paidCard).toHaveTextContent('Terakhir 3 Nov 2026');
+
+    const sessionCard = screen.getByText('Sesi ditagihkan').closest('div');
+    expect(sessionCard).toHaveTextContent('1 lunas · 1 belum');
+
+    const table = screen.getByRole('table', { name: 'Rincian tagihan Aisyah Oktober 2026' });
+    expect(within(table).getByText('Lunas · 3 Nov 2026')).toBeInTheDocument();
+    expect(within(table).getByText('Belum lunas')).toBeInTheDocument();
   });
 });
