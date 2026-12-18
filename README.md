@@ -11,22 +11,6 @@ Aplikasi web untuk Bimbel Mumtaz Sampit yang menyatukan absensi tutor, validasi 
 | Tutor | https://app.mumtazbimbel.web.id/login/tutor |
 | Orang Tua | https://app.mumtazbimbel.web.id/login/orang-tua |
 
-## Tampilan Aplikasi
-
-Nama pada screenshot disamarkan atau berasal dari akun uji coba tim.
-
-**Admin: data absensi dan label AI**
-
-![Halaman Data Absensi Admin dengan label Valid dan Ditolak](.github/screenshots/admin-data-absensi.png)
-
-**Tutor: dashboard honor dan sesi mengajar**
-
-![Dashboard Tutor berisi pendapatan bersih, status sesi, dan sesi terbaru](.github/screenshots/tutor-dashboard.png)
-
-**Orang Tua: perkembangan belajar dan ringkasan AI**
-
-![Beranda Orang Tua berisi ringkasan bulanan, sesi terakhir, dan mata pelajaran](.github/screenshots/orang-tua-beranda.png)
-
 ## Masalah dan Solusi
 
 Bimbel Mumtaz Sampit adalah bimbel privat yang tutornya datang ke rumah murid. Sebelumnya, absensi tutor dari Google Form masuk ke satu Google Sheets yang tercampur. Admin menyortirnya per murid, menghitung pertemuan dan tarif, lalu mengekspornya satu per satu ke PDF.
@@ -155,25 +139,6 @@ Honor bersih  = tarif kotor − potongan         → diterima tutor
 
 Tarif dan potongan dikunci pada setiap sesi, sehingga perhitungan bulan lalu tidak berubah jika aturan tarif diperbarui.
 
-## Stack
-
-| Kebutuhan | Teknologi |
-|---|---|
-| Bahasa | TypeScript |
-| Frontend dan module bundler | React 19, Vite |
-| CSS framework dan komponen UI | Tailwind CSS v4, Headless UI, Lucide React |
-| Networking | Axios melalui satu client terpusat |
-| Data, form, dan grafik | TanStack Query, TanStack Table, React Hook Form, Recharts |
-| Backend | Node.js 22+, Express 5, REST API `/api/v1` |
-| Validasi skema | Zod, dipakai bersama melalui `@mumtaz/contracts` |
-| Database | Neon PostgreSQL, Drizzle ORM |
-| Layanan AI | FastAPI, diakses melalui backend |
-| Dokumen dan ekspor | PDFKit, Google Sheets API |
-| Testing | Vitest, Supertest, React Testing Library |
-| Deployment | Docker, GitHub Actions, GHCR, Azure Container Apps |
-
-Frontend tidak pernah memanggil layanan AI secara langsung. Hasil ringkasan belajar dan temuan anomali disimpan di database.
-
 ## Struktur Workspace
 
 ```text
@@ -209,21 +174,3 @@ Semua endpoint diawali `/api/v1`.
 | Tutor | `POST /tutor/attendance`, `GET /tutor/me/attendance`, `GET /tutor/me/payroll` |
 | Orang Tua | `GET /parent/me/students`, `GET /parent/students/:student_id/billing` |
 | Health | `GET /health`, `GET /health/ready` |
-
-## Menjalankan Secara Lokal
-
-Prasyarat: Node.js 22+ dan npm.
-
-```bash
-npm install
-cp backend/.env.example backend/.env   # isi nilainya, jangan di-commit
-npm run dev                            # http://localhost:5173
-```
-
-Pemeriksaan kode:
-
-```bash
-npm run typecheck
-npm run lint
-npm test
-```
