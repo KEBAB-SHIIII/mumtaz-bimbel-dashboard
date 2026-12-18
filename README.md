@@ -43,20 +43,6 @@ Aplikasi ini menggantikan proses tersebut:
 - Melihat tagihan bulanan dan status pelunasan setiap sesi.
 - Mengganti ID Akses.
 
-## Alur Kerja
-
-```mermaid
-flowchart TD
-    A[Tutor mengisi absensi] --> B[Backend memvalidasi dan menyimpan sesi]
-    B --> C{AI memeriksa sesi}
-    C -->|Valid| D[Masuk honor tutor dan tagihan]
-    C -->|Perlu revisi| E[Ditahan: tutor merevisi atau Admin memutuskan]
-    C -->|Ditolak| F[Tidak dihitung]
-    E -->|Direvisi tutor| C
-    E -->|Disetujui Admin| D
-    E -->|Ditolak Admin| F
-```
-
 ## Kriteria Label AI
 
 Setiap sesi diperiksa oleh layanan AI (model LightGBM dan aturan batas yang pasti), lalu mendapat label Valid, Perlu revisi, atau Ditolak.
