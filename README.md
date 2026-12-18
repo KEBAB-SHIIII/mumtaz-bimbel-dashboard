@@ -82,57 +82,31 @@ Admin tetap dapat mengoreksi label AI. Jika layanan AI gagal, sesi tetap tersimp
 
 ## Tarif dan Perhitungan Honor
 
-Contoh perhitungan untuk murid SD kelas 4–6 dengan durasi les 90 menit:
+Honor bersih tutor = tarif les − potongan admin. Orang tua membayar sebesar tarif les.
 
-```mermaid
-flowchart LR
-    A["Durasi les<br/><b>90 menit</b>"] --> B["Jam tertagih<br/><b>1,5 jam</b>"]
-    B --> C["Tarif kotor<br/>Rp80.000 × 1,5<br/><b>Rp120.000</b>"]
-    C -->|"Potongan admin<br/>Rp10.000 × 1,5 = Rp15.000"| D["Honor bersih tutor<br/><b>Rp105.000</b>"]
-    C -->|"Tanpa potongan"| E["Tagihan orang tua<br/><b>Rp120.000</b>"]
-    classDef langkah fill:#EAF1FE,stroke:#7FA8E8,color:#12213D
-    classDef honor fill:#E6F4E4,stroke:#7DB87A,color:#1E5128
-    classDef tagihan fill:#FDF3DC,stroke:#DDB662,color:#6B4A12
-    class A,B,C langkah
-    class D honor
-    class E tagihan
-```
+### Tarif per jenjang
 
-### 1. Tarif per jam
+| No | Jenjang & contoh | Tarif les per jam | Potongan admin per jam | Honor bersih per jam |
+|:---:|---|---:|---:|---:|
+| 01 | **PAUD–TK**<br>Les 90 menit: Rp60.000 − Rp15.000 = Rp45.000 | Rp40.000 | Rp10.000 | **Rp30.000** |
+| 02 | **SD kelas 1–3**<br>Les 90 menit: Rp90.000 − Rp15.000 = Rp75.000 | Rp60.000 | Rp10.000 | **Rp50.000** |
+| 03 | **SD kelas 4–6**<br>Les 90 menit: Rp120.000 − Rp15.000 = Rp105.000 | Rp80.000 | Rp10.000 | **Rp70.000** |
+| 04 | **SMP**<br>Les 90 menit: Rp150.000 − Rp15.000 = Rp135.000 | Rp100.000 | Rp10.000 | **Rp90.000** |
+| 05 | **SMA**<br>Les 90 menit: Rp180.000 − Rp15.000 = Rp165.000 | Rp120.000 | Rp10.000 | **Rp110.000** |
 
-| Jenjang | Tarif kotor | Potongan admin | Honor bersih tutor |
-|---|---:|---:|---:|
-| PAUD–TK | Rp40.000 | Rp10.000 | **Rp30.000** |
-| SD kelas 1–3 | Rp60.000 | Rp10.000 | **Rp50.000** |
-| SD kelas 4–6 | Rp80.000 | Rp10.000 | **Rp70.000** |
-| SMP | Rp100.000 | Rp10.000 | **Rp90.000** |
-| SMA | Rp120.000 | Rp10.000 | **Rp110.000** |
+### Pembulatan durasi dan potongan admin
 
-### 2. Durasi menjadi jam tertagih
+| No | Durasi les & contoh | Jam tertagih | Potongan admin |
+|:---:|---|:---:|---:|
+| 01 | **Sampai 79 menit**<br>Contoh: les 60 menit | 1 jam | **Rp10.000** |
+| 02 | **80–109 menit**<br>Contoh: les 90 menit | 1,5 jam | **Rp15.000** |
+| 03 | **110–139 menit**<br>Contoh: les 120 menit | 2 jam | **Rp20.000** |
+| 04 | **140–169 menit**<br>Contoh: les 150 menit | 2,5 jam | **Rp25.000** |
+| 05 | **170–199 menit**<br>Contoh: les 180 menit | 3 jam | **Rp30.000** |
 
-Minimal 1 jam tertagih. Setiap tambahan 0,5 jam menambah potongan admin Rp5.000.
-
-| Durasi les | Jam tertagih | Potongan admin |
-|---|---:|---:|
-| Sampai 79 menit | 1 jam | Rp10.000 |
-| 80–109 menit | 1,5 jam | Rp15.000 |
-| 110–139 menit | 2 jam | Rp20.000 |
-| 140–169 menit | 2,5 jam | Rp25.000 |
-| 170–199 menit | 3 jam | Rp30.000 |
-
-### 3. Honor bersih yang diterima tutor
-
-Nilai berikut sudah dikurangi potongan admin.
-
-| Jenjang | 1 jam | 1,5 jam | 2 jam | 2,5 jam | 3 jam |
-|---|---:|---:|---:|---:|---:|
-| **PAUD–TK** | Rp30.000 | Rp45.000 | Rp60.000 | Rp75.000 | Rp90.000 |
-| **SD kelas 1–3** | Rp50.000 | Rp75.000 | Rp100.000 | Rp125.000 | Rp150.000 |
-| **SD kelas 4–6** | Rp70.000 | Rp105.000 | Rp140.000 | Rp175.000 | Rp210.000 |
-| **SMP** | Rp90.000 | Rp135.000 | Rp180.000 | Rp225.000 | Rp270.000 |
-| **SMA** | Rp110.000 | Rp165.000 | Rp220.000 | Rp275.000 | Rp330.000 |
-
-Tarif dan potongan dikunci pada setiap sesi, sehingga perhitungan bulan lalu tidak berubah jika aturan tarif diperbarui.
+- Minimal 1 jam tertagih.
+- Potongan admin sama untuk semua jenjang: Rp10.000 per jam, ditambah Rp5.000 untuk setiap 0,5 jam.
+- Tarif dan potongan dikunci pada setiap sesi, sehingga perhitungan bulan lalu tidak berubah jika aturan tarif diperbarui.
 
 ## Struktur Workspace
 
@@ -157,15 +131,3 @@ mumtaz-bimbel-dashboard/
 ├── packages/contracts/    # Skema Zod dan tipe bersama
 └── .github/workflows/     # CI/CD
 ```
-
-## Endpoint
-
-Semua endpoint diawali `/api/v1`.
-
-| Kelompok | Contoh |
-|---|---|
-| Auth | `GET /auth/me`, `POST /auth/parent-access`, `POST /auth/logout` |
-| Admin | `GET /admin/attendance`, `GET /admin/billing`, `GET /admin/payroll/preview` |
-| Tutor | `POST /tutor/attendance`, `GET /tutor/me/attendance`, `GET /tutor/me/payroll` |
-| Orang Tua | `GET /parent/me/students`, `GET /parent/students/:student_id/billing` |
-| Health | `GET /health`, `GET /health/ready` |
