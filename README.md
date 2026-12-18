@@ -5,12 +5,6 @@ Aplikasi web untuk Bimbel Mumtaz Sampit yang menyatukan absensi tutor, validasi 
 - **Aplikasi:** https://app.mumtazbimbel.web.id
 - **Landing page:** https://www.mumtazbimbel.web.id
 
-| Peran | Halaman login |
-|---|---|
-| Admin | https://app.mumtazbimbel.web.id/login/admin |
-| Tutor | https://app.mumtazbimbel.web.id/login/tutor |
-| Orang Tua | https://app.mumtazbimbel.web.id/login/orang-tua |
-
 ## Masalah dan Solusi
 
 Bimbel Mumtaz Sampit adalah bimbel privat yang tutornya datang ke rumah murid. Sebelumnya, absensi tutor dari Google Form masuk ke satu Google Sheets yang tercampur. Admin menyortirnya per murid, menghitung pertemuan dan tarif, lalu mengekspornya satu per satu ke PDF.
@@ -28,7 +22,7 @@ Aplikasi ini menggantikan proses tersebut:
 
 ## Fitur per Peran
 
-### Admin
+### Admin ([app.mumtazbimbel.web.id/login/admin](https://app.mumtazbimbel.web.id/login/admin))
 - Melihat dashboard pendapatan, pertumbuhan siswa, komposisi jenjang, dan sumber pendaftaran.
 - Mengelola data absensi: menambah, mengubah, menghapus, dan mengoreksi label AI.
 - Mengelola penagihan per keluarga, mencatat pelunasan per sesi, dan mengunduh invoice PDF.
@@ -36,14 +30,14 @@ Aplikasi ini menggantikan proses tersebut:
 - Mengelola master data tutor, siswa, orang tua, dan mata pelajaran, termasuk kenaikan kelas.
 - Mengekspor absensi bulanan ke Google Sheets.
 
-### Tutor
+### Tutor ([app.mumtazbimbel.web.id/login/tutor](https://app.mumtazbimbel.web.id/login/tutor))
 - Mengisi form absensi. Durasi dihitung otomatis dari jam mulai dan jam selesai.
 - Merevisi sesi yang berlabel Perlu revisi.
 - Melihat riwayat mengajar dan rincian honor.
 - Mengunduh slip honor PDF setelah Admin mencatat pembayaran.
 - Mengganti password.
 
-### Orang Tua
+### Orang Tua ([app.mumtazbimbel.web.id/login/orang-tua](https://app.mumtazbimbel.web.id/login/orang-tua))
 - Melihat riwayat dan catatan belajar anak yang terhubung ke akunnya.
 - Membaca ringkasan belajar dari AI, per sesi dan per bulan.
 - Melihat tagihan bulanan dan status pelunasan setiap sesi.
