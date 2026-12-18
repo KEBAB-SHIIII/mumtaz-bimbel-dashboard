@@ -156,3 +156,26 @@ mumtaz-bimbel-dashboard/
 ├── packages/contracts/    # Skema Zod dan tipe bersama
 └── .github/workflows/     # CI/CD
 ```
+
+## Pengujian dan CI/CD
+
+| Jenis | Cakupan | Hasil |
+|---|---|---|
+| Tes otomatis | Contracts: aturan format data | 104/104 lulus |
+| Tes otomatis | Backend: API, database, dan logika bisnis | 389/389 lulus |
+| Tes otomatis | Frontend: tampilan dan interaksi halaman | 205/205 lulus |
+| Uji manual | Alur utama, validasi input, deteksi anomali, perhitungan honor, dan tampilan di HP | 11/11 skenario lulus |
+
+Hasil tes otomatis per 17 Desember 2026, dengan total 698 tes. Tes backend memakai database sementara, sehingga data asli tidak tersentuh.
+
+GitHub Actions memeriksa tipe, lint, tes, dan build pada setiap pull request ke `main`. Saat perubahan masuk ke `main`, pemeriksaan yang sama dijalankan lagi, lalu dilanjutkan dengan migrasi database dan deploy ke Azure Container Apps. Deploy dibatalkan jika ada pemeriksaan yang gagal.
+
+## Tautan Terkait
+
+| Tautan | Isi |
+|---|---|
+| [AI-MODEL-MUMTAZ](https://github.com/KEBAB-SHIIII/AI-MODEL-MUMTAZ) | Layanan AI untuk deteksi anomali absensi dan ringkasan belajar |
+| [data-science](https://github.com/KEBAB-SHIIII/data-science) | Pembersihan data, analisis, dan dashboard data |
+| [mumtaz-bimbel-landing-page](https://github.com/KEBAB-SHIIII/mumtaz-bimbel-landing-page) | Kode landing page |
+| [Dashboard Streamlit](https://mumtazbimbel.streamlit.app/) | Visualisasi data operasional bimbel |
+| [Panduan penggunaan](https://drive.google.com/drive/folders/1bW8VGFAEtY9-UxpFZPwyPr7dZivQObwq) | Panduan untuk Admin, Tutor, dan Orang Tua |
