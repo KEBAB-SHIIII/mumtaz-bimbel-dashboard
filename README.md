@@ -82,54 +82,55 @@ Admin tetap dapat mengoreksi label AI. Jika layanan AI gagal, sesi tetap tersimp
 
 ## Tarif dan Perhitungan Honor
 
-### 1. Tarif per jenjang
+Contoh perhitungan untuk murid SD kelas 4–6 dengan durasi les 90 menit:
 
-| Jenjang | Tarif per jam |
-|---|---:|
-| PAUD–TK | Rp40.000 |
-| SD kelas 1–3 | Rp60.000 |
-| SD kelas 4–6 | Rp80.000 |
-| SMP | Rp100.000 |
-| SMA | Rp120.000 |
+```mermaid
+flowchart LR
+    A["Durasi les<br/><b>90 menit</b>"] --> B["Jam tertagih<br/><b>1,5 jam</b>"]
+    B --> C["Tarif kotor<br/>Rp80.000 × 1,5<br/><b>Rp120.000</b>"]
+    C -->|"Potongan admin<br/>Rp10.000 × 1,5 = Rp15.000"| D["Honor bersih tutor<br/><b>Rp105.000</b>"]
+    C -->|"Tanpa potongan"| E["Tagihan orang tua<br/><b>Rp120.000</b>"]
+    classDef langkah fill:#EAF1FE,stroke:#7FA8E8,color:#12213D
+    classDef honor fill:#E6F4E4,stroke:#7DB87A,color:#1E5128
+    classDef tagihan fill:#FDF3DC,stroke:#DDB662,color:#6B4A12
+    class A,B,C langkah
+    class D honor
+    class E tagihan
+```
 
-### 2. Pembulatan jam tertagih
+### 1. Tarif per jam
 
-Durasi dibulatkan berdasarkan sisa menit setelah jam penuh. Minimal 1 jam tertagih.
+| Jenjang | Tarif kotor | Potongan admin | Honor bersih tutor |
+|---|---:|---:|---:|
+| PAUD–TK | Rp40.000 | Rp10.000 | **Rp30.000** |
+| SD kelas 1–3 | Rp60.000 | Rp10.000 | **Rp50.000** |
+| SD kelas 4–6 | Rp80.000 | Rp10.000 | **Rp70.000** |
+| SMP | Rp100.000 | Rp10.000 | **Rp90.000** |
+| SMA | Rp120.000 | Rp10.000 | **Rp110.000** |
 
-| Sisa menit | Pembulatan |
-|---|---|
-| Kurang dari 20 menit | Dibulatkan ke bawah |
-| 20–49 menit | Ditambah 0,5 jam |
-| 50 menit atau lebih | Ditambah 1 jam |
+### 2. Durasi menjadi jam tertagih
 
-### 3. Potongan admin
-
-Potongan admin sebesar **Rp10.000 untuk setiap jam tertagih**. Setiap tambahan 30 menit (0,5 jam) menambah potongan Rp5.000. Besarnya sama untuk semua jenjang.
+Minimal 1 jam tertagih. Setiap tambahan 0,5 jam menambah potongan admin Rp5.000.
 
 | Durasi les | Jam tertagih | Potongan admin |
 |---|---:|---:|
-| 1 jam | 1 | Rp10.000 |
-| 1 jam 30 menit | 1,5 | Rp15.000 |
-| 2 jam | 2 | Rp20.000 |
-| 2 jam 30 menit | 2,5 | Rp25.000 |
-| 3 jam | 3 | Rp30.000 |
+| Sampai 79 menit | 1 jam | Rp10.000 |
+| 80–109 menit | 1,5 jam | Rp15.000 |
+| 110–139 menit | 2 jam | Rp20.000 |
+| 140–169 menit | 2,5 jam | Rp25.000 |
+| 170–199 menit | 3 jam | Rp30.000 |
 
-### 4. Rumus
+### 3. Honor bersih yang diterima tutor
 
-```text
-Tarif kotor   = tarif per jam × jam tertagih   → ditagihkan ke orang tua
-Potongan      = Rp10.000 × jam tertagih
-Honor bersih  = tarif kotor − potongan         → diterima tutor
-```
+Nilai berikut sudah dikurangi potongan admin.
 
-### 5. Contoh
-
-| Jenjang | Durasi | Jam tertagih | Tarif kotor | Potongan | Honor bersih |
+| Jenjang | 1 jam | 1,5 jam | 2 jam | 2,5 jam | 3 jam |
 |---|---:|---:|---:|---:|---:|
-| PAUD–TK | 45 menit | 1 | Rp40.000 | Rp10.000 | Rp30.000 |
-| SD kelas 4–6 | 90 menit | 1,5 | Rp120.000 | Rp15.000 | Rp105.000 |
-| SMP | 110 menit | 2 | Rp200.000 | Rp20.000 | Rp180.000 |
-| SMA | 120 menit | 2 | Rp240.000 | Rp20.000 | Rp220.000 |
+| **PAUD–TK** | Rp30.000 | Rp45.000 | Rp60.000 | Rp75.000 | Rp90.000 |
+| **SD kelas 1–3** | Rp50.000 | Rp75.000 | Rp100.000 | Rp125.000 | Rp150.000 |
+| **SD kelas 4–6** | Rp70.000 | Rp105.000 | Rp140.000 | Rp175.000 | Rp210.000 |
+| **SMP** | Rp90.000 | Rp135.000 | Rp180.000 | Rp225.000 | Rp270.000 |
+| **SMA** | Rp110.000 | Rp165.000 | Rp220.000 | Rp275.000 | Rp330.000 |
 
 Tarif dan potongan dikunci pada setiap sesi, sehingga perhitungan bulan lalu tidak berubah jika aturan tarif diperbarui.
 
