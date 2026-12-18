@@ -59,24 +59,24 @@ flowchart TD
 
 ## Kriteria Label AI
 
-Setiap sesi diperiksa oleh layanan AI (model LightGBM dan aturan batas yang pasti), lalu mendapat satu dari tiga label:
+Setiap sesi diperiksa oleh layanan AI (model LightGBM dan aturan batas yang pasti), lalu mendapat label Valid, Perlu revisi, atau Ditolak.
 
-| Label | Kriteria | Dampak |
-|---|---|---|
-| **Valid** | Durasi 30–180 menit, mulai pukul 07.00–21.00, bukan duplikat, dan jadwal tidak bentrok | Langsung masuk honor dan tagihan |
-| **Perlu revisi** | Salah satu kondisi pada tabel di bawah terpenuhi | Ditahan sampai direvisi tutor atau diputuskan Admin |
-| **Ditolak** | Sama persis dengan sesi lain: tutor, murid, mata pelajaran, tanggal, jam mulai, dan durasi | Tidak dihitung dan tidak dapat diedit tutor |
+| No | Aturan & contoh | Status sesi |
+|:---:|---|---|
+| 01 | **Sesi normal**<br>Kirim satu sesi 10.00–11.00 (60 menit) pada jadwal yang kosong. | **Valid** |
+| 02 | **Durasi terlalu pendek (&lt; 30 menit)**<br>Kirim sesi 10.00–10.29 (29 menit). | **Perlu revisi** |
+| 03 | **Durasi terlalu panjang (&gt; 180 menit)**<br>Kirim sesi 10.00–13.01 (181 menit). | **Perlu revisi** |
+| 04 | **Mulai terlalu pagi (&lt; 07.00)**<br>Kirim sesi 06.59–07.59. | **Perlu revisi** |
+| 05 | **Mulai terlalu malam (&gt; 21.00)**<br>Kirim sesi 21.01–22.01. | **Perlu revisi** |
+| 06 | **Duplikat samar**<br>Sesi awal 10.00–11.00. Kirim lagi dengan jam 12.00–13.00. | **Perlu revisi** |
+| 07 | **Jadwal tutor bentrok**<br>Sesi awal 10.00–11.00. Kirim sesi 10.30–11.30 untuk siswa lain. | **Perlu revisi** |
+| 08 | **Jadwal siswa bentrok**<br>Tutor lain kirim 10.00–11.00. Anda kirim 10.30–11.30 untuk siswa yang sama. | **Perlu revisi** |
+| 09 | **Jadwal tutor dan siswa yang sama bentrok**<br>Sesi awal 10.00–11.00. Kirim lagi dengan jam 10.30–11.15. | **Perlu revisi** |
+| 10 | **Duplikat persis**<br>Sesi awal 10.00–11.00. Isi form baru dengan seluruh data yang sama. | **Ditolak** |
 
-Kondisi yang membuat sesi berlabel **Perlu revisi**:
-
-| Kondisi | Batas |
-|---|---|
-| Durasi terlalu singkat | Kurang dari 30 menit |
-| Durasi terlalu lama | Lebih dari 180 menit |
-| Mulai terlalu pagi | Sebelum pukul 07.00 |
-| Mulai terlalu malam | Setelah pukul 21.00 |
-| Mirip dengan sesi lain | Datanya serupa, tetapi jamnya berbeda |
-| Jadwal bentrok | Waktunya bertabrakan dengan sesi lain milik tutor atau murid yang sama |
+- **Valid:** langsung masuk honor dan tagihan.
+- **Perlu revisi:** ditahan sampai direvisi tutor atau diputuskan Admin.
+- **Ditolak:** tidak dihitung dan tidak dapat diedit tutor.
 
 Admin tetap dapat mengoreksi label AI. Jika layanan AI gagal, sesi tetap tersimpan dan menunggu pemeriksaan Admin.
 
