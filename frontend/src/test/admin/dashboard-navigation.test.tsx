@@ -1,10 +1,26 @@
 import userEvent from '@testing-library/user-event';
-import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TEST_ONLY_CREDENTIALS } from '@mumtaz/contracts/fixtures';
+import { SessionForecastChart } from '../../features/admin/dashboard/dashboard-charts';
 import { choosePeriod, loginStaff, renderApp, useFakeBackend } from '../render';
 
 describe('dashboard mengarahkan ke data di balik angka', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([360, 960])('Admin: sumbu forecast menampilkan bulan historis dan estimasi pada lebar %i px', (width) => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.startsWith('(max-width') && width <= 639,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    render(<SessionForecastChart />);
+    expect(screen.getByText('Feb 25')).toBeVisible();
+    expect(screen.getByText('Agu 26')).toBeVisible();
+    expect(screen.getByText('Des 26')).toBeVisible();
+    expect(Boolean(screen.queryByText('Mei 25'))).toBe(width > 639);
+  });
+
   it('Admin: empat kartu metrik (omzet kotor per jenjang); kartu sesi membuka Data Absensi periode itu', async () => {
     useFakeBackend();
     renderApp('/login/admin');
@@ -41,6 +57,12 @@ describe('dashboard mengarahkan ke data di balik angka', () => {
     if (!revenue) throw new Error('kartu pendapatan tidak ada');
     await waitFor(() => expect(revenue).toHaveTextContent('Januari–Desember 2026'));
     expect(within(revenue as HTMLElement).getByRole('button', { name: /Tahun/ })).toHaveTextContent('2026');
+
+    const forecast = screen.getByRole('heading', { name: 'Forecast jumlah sesi' }).closest('section');
+    if (!forecast) throw new Error('kartu forecast tidak ada');
+    expect(sources.compareDocumentPosition(forecast) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(forecast).getByRole('figure')).toHaveAccessibleName(/429 sesi untuk Desember 2026.*86 sesi parsial.*November 2026 belum tersedia/);
+    expect(within(forecast).getByRole('link', { name: 'Buka analisis terbaru' })).toHaveAttribute('href', 'https://mumtazbimbel.streamlit.app/');
 
     await user.click(screen.getByRole('link', { name: 'Total sesi bulan ini' }));
     await screen.findByRole('heading', { name: 'Data Absensi', level: 1 });

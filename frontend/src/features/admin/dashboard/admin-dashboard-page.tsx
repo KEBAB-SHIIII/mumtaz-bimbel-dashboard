@@ -11,7 +11,7 @@ import { cn } from '../../../lib/cn';
 import { formatPeriod, formatRupiah } from '../../../lib/format';
 import { queryKeys } from '../../../lib/query-keys';
 import { fetchAdminDashboard } from '../api';
-import { DashboardCharts } from './dashboard-charts';
+import { DashboardCharts, SessionForecastChart } from './dashboard-charts';
 
 /** Skeleton loading yang mengikuti hierarki 2-tingkat (2 kartu fokus utama + 2 kartu operasional ringkas). */
 function AdminMetricsSkeleton() {
@@ -201,6 +201,7 @@ export function AdminDashboardPage() {
 
       {/* Dimuat paralel dengan ringkasan: tidak menunggu query summary selesai. */}
       <DashboardCharts period={period} />
+      <SessionForecastChart />
     </>
   );
 }
