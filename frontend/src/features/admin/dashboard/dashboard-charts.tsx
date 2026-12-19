@@ -1,5 +1,6 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { ChartLine, ExternalLink } from 'lucide-react';
 import {
   Area,
   AreaChart,
@@ -11,6 +12,8 @@ import {
   Line,
   Pie,
   PieChart,
+  ReferenceArea,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -27,7 +30,9 @@ import { DashboardChartsSkeleton } from '../../../components/ui/feedback/skeleto
 import { FilterSelect } from '../../../components/ui/forms/filter-select';
 import { Card } from '../../../components/ui/surfaces/layout-primitives';
 import { useThemeColors, type ThemeColors } from '../../../hooks/use-theme-colors';
-import { formatPeriod, formatRupiah } from '../../../lib/format';
+import { cn } from '../../../lib/cn';
+import { formatLessonDate, formatPeriod, formatRupiah } from '../../../lib/format';
+import { STREAMLIT_DASHBOARD_URL } from '../../../lib/links';
 import { queryKeys } from '../../../lib/query-keys';
 import {
   fetchAdminDashboardCharts,
@@ -58,12 +63,16 @@ const GRADE_COLORS: Record<string, string> = {
 };
 
 /** Legenda ringkas di bawah grafik: titik kecil dan label pendek dalam satu-dua baris. */
-function ChartLegend({ items }: { items: { label: string; color: string }[] }) {
+function ChartLegend({ items }: { items: readonly { label: string; color: string; line?: 'solid' | 'dashed' }[] }) {
   return (
     <ul className="m-0 flex list-none flex-wrap justify-center gap-x-3.5 gap-y-1.5 p-0 text-meta text-muted">
       {items.map((item) => (
         <li key={item.label} className="flex items-center gap-1.5 whitespace-nowrap">
-          <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: item.color }} />
+          <span
+            aria-hidden
+            className={cn('shrink-0', item.line ? 'w-4 border-t-2' : 'size-2 rounded-full', item.line === 'dashed' && 'border-dashed')}
+            style={item.line ? { borderColor: item.color } : { background: item.color }}
+          />
           {item.label}
         </li>
       ))}
@@ -186,6 +195,169 @@ const formatMonth = (period: string) => {
   const [year, month] = period.split('-').map(Number) as [number, number];
   return monthLabel.format(new Date(Date.UTC(year, month - 1, 1)));
 };
+
+const SESSION_FORECAST = {
+  sourceDate: '2026-10-21',
+  partial: { period: '2026-10', sessions: 86 },
+  missingPeriod: '2026-11',
+  estimate: { period: '2026-12', sessions: 429 },
+  lastComplete: { period: '2026-09', sessions: 429 },
+  mae: 100.29,
+  recentMae: 72,
+} as const;
+
+const FORECAST_ACTUALS = [
+  ['2025-02', 2], ['2025-03', 1], ['2025-04', 4], ['2025-05', 262], ['2025-06', 217],
+  ['2025-07', 221], ['2025-08', 329], ['2025-09', 365], ['2025-10', 263], ['2025-11', 378],
+  ['2025-12', 261], ['2026-01', 351], ['2026-02', 295], ['2026-03', 180], ['2026-04', 418],
+  ['2026-05', 399], ['2026-06', 213], ['2026-07', 239], ['2026-08', 294],
+  [SESSION_FORECAST.lastComplete.period, SESSION_FORECAST.lastComplete.sessions],
+] as const;
+
+const FORECAST_DATA = [
+  ...FORECAST_ACTUALS.map(([period, actual]) => ({ title: formatPeriod(period), actual })),
+  { title: formatPeriod(SESSION_FORECAST.partial.period), partial: SESSION_FORECAST.partial.sessions },
+  { title: formatPeriod(SESSION_FORECAST.missingPeriod) },
+  { title: formatPeriod(SESSION_FORECAST.estimate.period), estimate: SESSION_FORECAST.estimate.sessions },
+];
+
+const FORECAST_COLORS = { actual: '#23805c', partial: '#a46118', estimate: '#7853a3', horizon: '#f2ebfa' };
+const FORECAST_LEGEND = [
+  { label: 'Aktual bulan lengkap', color: FORECAST_COLORS.actual, line: 'solid' },
+  { label: 'Aktual parsial', color: FORECAST_COLORS.partial },
+  { label: 'Forecast Naive', color: FORECAST_COLORS.estimate, line: 'dashed' },
+] as const;
+const forecastMaes = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const forecastAxisLabel = (label: string) => `${label.slice(0, 3)} ${label.slice(-2)}`;
+
+function forecastTicks(monthStep: number) {
+  const lastIndex = FORECAST_DATA.length - 1;
+  return FORECAST_DATA.flatMap(({ title }, index) => (
+    index === lastIndex || (index % monthStep === 0 && lastIndex - index >= Math.ceil(monthStep / 2))
+      ? [{ title, position: `${(index / lastIndex) * 100}%` }]
+      : []
+  ));
+}
+
+const FORECAST_DESKTOP_TICKS = forecastTicks(3);
+const FORECAST_MOBILE_TICKS = forecastTicks(6);
+
+export function SessionForecastChart() {
+  const compact = useIsCompactViewport();
+  const animate = !usePrefersReducedMotion();
+  const colors = useThemeColors();
+  const style = chartStyle(colors, animate, compact);
+  const { estimate, partial, lastComplete, missingPeriod, sourceDate, mae, recentMae } = SESSION_FORECAST;
+  const estimatePeriod = formatPeriod(estimate.period);
+  const historyEnd = formatPeriod(lastComplete.period);
+  const plotRight = compact ? 20 : 24;
+  const axisWidth = 36;
+  const metrics = [
+    { label: 'Seluruh bulan uji', value: mae },
+    { label: '3 bulan uji terbaru', value: recentMae },
+  ];
+
+  return (
+    <Card
+      title="Forecast jumlah sesi"
+      description={`Hasil analisis tim Data Science · Data hingga ${formatLessonDate(sourceDate)}`}
+      className="min-w-0 rounded-xl border-primary/20 shadow-xs"
+      leading={
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-subtle text-primary">
+          <ChartLine aria-hidden className="size-[1.125rem]" />
+        </span>
+      }
+      actions={
+        <a
+          href={STREAMLIT_DASHBOARD_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-9 items-center justify-center gap-2 rounded-md border border-primary/20 bg-primary-subtle/70 px-3 text-sm font-semibold text-primary transition-colors hover:bg-primary-subtle hover:border-primary/40 pointer-coarse:min-h-11 motion-reduce:transition-none"
+        >
+          Buka analisis terbaru
+          <ExternalLink aria-hidden className="size-3.5" />
+        </a>
+      }
+    >
+      <div className="@container px-4 pt-4 sm:px-5">
+        <div className="grid gap-3 @xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] @xl:items-center @xl:gap-6">
+          <dl className="rounded-lg bg-primary-subtle/75 px-3.5 py-3 sm:px-4">
+            <dt className="text-meta font-semibold text-primary">Estimasi {estimatePeriod}</dt>
+            <dd className="mt-1 flex flex-wrap items-baseline gap-x-1.5 font-semibold text-primary tabular-nums">
+              <span className="text-3xl leading-none tracking-tight">{estimate.sessions}</span>
+              <span className="text-sm">sesi</span>
+            </dd>
+          </dl>
+          <div className="px-0.5">
+            <p className="text-meta font-medium text-muted">Rata-rata meleset</p>
+            <dl className="mt-1.5 grid grid-cols-2 gap-2 sm:gap-3">
+              {metrics.map(({ label, value }) => (
+                <div key={label} className="min-w-0 border-s-2 border-warning/30 ps-2.5">
+                  <dt className="text-meta text-muted">{label}</dt>
+                  <dd className="mt-0.5 text-base font-semibold text-text tabular-nums sm:text-lg">{forecastMaes.format(value)} sesi</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
+      </div>
+      <figure
+        className="m-0 px-2.5 pt-3 pb-4 sm:px-4 sm:pt-4"
+        aria-label={`Forecast jumlah sesi: ${estimate.sessions} sesi untuk ${estimatePeriod}. ${formatPeriod(partial.period)} tercatat ${partial.sessions} sesi parsial. Data ${formatPeriod(missingPeriod)} belum tersedia.`}
+      >
+        <div className="h-60 w-full sm:h-72">
+          <ResponsiveContainer width="100%" height="100%">
+            <ComposedChart data={FORECAST_DATA} margin={{ top: 12, right: plotRight, bottom: 6, left: 0 }}>
+              <defs>
+                <linearGradient id="session-forecast-actual-fill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={FORECAST_COLORS.actual} stopOpacity={0.24} />
+                  <stop offset="100%" stopColor={FORECAST_COLORS.actual} stopOpacity={0.04} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid stroke={colors.border} strokeDasharray="3 3" vertical={false} />
+              <XAxis dataKey="title" type="category" scale="point" hide />
+              <YAxis {...style.axis} allowDecimals={false} tickCount={6} width={axisWidth} />
+              <Tooltip {...style.tooltip} />
+              <ReferenceArea x1={historyEnd} fill={FORECAST_COLORS.horizon} fillOpacity={0.8} stroke="none" />
+              <ReferenceLine
+                segment={[
+                  { x: historyEnd, y: lastComplete.sessions },
+                  { x: estimatePeriod, y: estimate.sessions },
+                ]}
+                stroke={FORECAST_COLORS.estimate}
+                strokeWidth={2}
+                strokeDasharray="6 4"
+              />
+              <Area
+                dataKey="actual"
+                name="Aktual bulan lengkap"
+                stroke={FORECAST_COLORS.actual}
+                strokeWidth={2.5}
+                fill="url(#session-forecast-actual-fill)"
+                dot={{ r: compact ? 0 : 2 }}
+                activeDot={style.activeDot(FORECAST_COLORS.actual)}
+                isAnimationActive={false}
+              />
+              <Line dataKey="partial" name="Aktual parsial" stroke={FORECAST_COLORS.partial} dot={{ r: 4, fill: FORECAST_COLORS.partial }} isAnimationActive={false} />
+              <Line dataKey="estimate" name="Forecast Naive" stroke={FORECAST_COLORS.estimate} dot={{ r: 4, fill: FORECAST_COLORS.estimate }} isAnimationActive={false} />
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+        <div aria-hidden className="relative h-6 text-meta text-muted" style={{ marginLeft: axisWidth, marginRight: plotRight }}>
+          {(compact ? FORECAST_MOBILE_TICKS : FORECAST_DESKTOP_TICKS).map(({ title, position }) => (
+            <span key={title} className="absolute top-0 -translate-x-1/2 whitespace-nowrap" style={{ left: position }}>
+              {forecastAxisLabel(title)}
+            </span>
+          ))}
+        </div>
+        <ChartLegend items={FORECAST_LEGEND} />
+        <figcaption className="mt-3 border-t border-border/70 px-1.5 pt-2.5 text-center text-meta text-muted">
+          Forecast Naive memakai {historyEnd}, bulan terakhir dengan data lengkap. Data aktual {formatPeriod(missingPeriod)} belum tersedia.
+        </figcaption>
+      </figure>
+    </Card>
+  );
+}
 
 /** Pendapatan Jan–Des dari API (data asli); nominal string desimal → angka hanya untuk sumbu grafik. */
 function toRevenueChart(months: AdminRevenue['months']) {
