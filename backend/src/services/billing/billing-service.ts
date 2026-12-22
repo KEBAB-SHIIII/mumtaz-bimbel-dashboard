@@ -127,7 +127,12 @@ async function groupByFamily(ctx: ServiceContext, students: BillingStudent[]): P
     students.length === 0
       ? []
       : await ctx.db
-          .select({ student_id: parentStudents.student_id, parent_id: users.id, full_name: users.full_name })
+          .select({
+            student_id: parentStudents.student_id,
+            parent_id: users.id,
+            full_name: users.full_name,
+            avatar_seed: users.avatar_seed,
+          })
           .from(parentStudents)
           .innerJoin(users, eq(users.id, parentStudents.parent_user_id))
           .where(and(inArray(parentStudents.student_id, students.map((student) => student.student_id)), eq(users.is_active, true)));
@@ -148,6 +153,7 @@ async function groupByFamily(ctx: ServiceContext, students: BillingStudent[]): P
   for (const link of links) union(`s:${link.student_id}`, `p:${link.parent_id}`);
 
   const parentNames = new Map(links.map((link) => [link.parent_id, link.full_name]));
+  const parentAvatars = new Map(links.map((link) => [link.parent_id, link.avatar_seed]));
   const groups = new Map<string, { students: BillingStudent[]; parentIds: Set<string> }>();
   for (const student of students) {
     const key = find(`s:${student.student_id}`);
@@ -161,8 +167,10 @@ async function groupByFamily(ctx: ServiceContext, students: BillingStudent[]): P
     const parentIds = [...group.parentIds].sort();
     const memberStudents = group.students.sort(byStudentName);
     const paymentSummary = aggregatePayments(memberStudents.flatMap((student) => student.lines.map((line) => line.payment)));
+    const familyId = parentIds[0] ?? (memberStudents[0] as BillingStudent).student_id;
     return {
-      family_id: parentIds[0] ?? (memberStudents[0] as BillingStudent).student_id,
+      family_id: familyId,
+      family_avatar_seed: parentAvatars.get(familyId) ?? familyId,
       parent_names: parentIds
         .map((id) => parentNames.get(id) ?? '')
         .filter(Boolean)

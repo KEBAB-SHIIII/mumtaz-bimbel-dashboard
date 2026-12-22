@@ -110,6 +110,7 @@ describe('login Admin/Tutor (username + password)', () => {
       role: 'tutor',
       username: 'farhan',
       phone: '080000000001',
+      avatar_seed: null,
     });
   });
 
@@ -119,6 +120,34 @@ describe('login Admin/Tutor (username + password)', () => {
     const me = await admin.get('/auth/me');
     expect(me.status).toBe(401);
     expect(errorCode(me.body)).toBe('UNAUTHENTICATED');
+  });
+});
+
+describe('PATCH /auth/me/avatar', () => {
+  it('Tutor menyimpan avatar pilihan, terbaca di /auth/me, lalu kembali ke default dengan null', async () => {
+    const tutor = await as.tutorA(t.app);
+    const saved = await tutor.patch('/auth/me/avatar', { avatar_seed: 'abc123xyz' }).expect(200);
+    expect(meResponseSchema.parse(saved.body).user.avatar_seed).toBe('abc123xyz');
+    expect(meResponseSchema.parse((await tutor.get('/auth/me')).body).user.avatar_seed).toBe('abc123xyz');
+
+    const reset = await tutor.patch('/auth/me/avatar', { avatar_seed: null }).expect(200);
+    expect(meResponseSchema.parse(reset.body).user.avatar_seed).toBeNull();
+  });
+
+  it('Orang Tua boleh; Admin ditolak 403', async () => {
+    const parent = await as.parentA(t.app);
+    await parent.patch('/auth/me/avatar', { avatar_seed: 'parent01' }).expect(200);
+    await parent.patch('/auth/me/avatar', { avatar_seed: null }).expect(200);
+
+    const admin = await as.admin(t.app);
+    expect((await admin.patch('/auth/me/avatar', { avatar_seed: 'admin001' })).status).toBe(403);
+  });
+
+  it('seed tidak valid atau field asing → 422', async () => {
+    const tutor = await as.tutorA(t.app);
+    for (const body of [{ avatar_seed: 'AB' }, { avatar_seed: '<script>' }, { avatar_seed: 'x'.repeat(33) }, { avatar_seed: 'abc123', role: 'admin' }]) {
+      expect((await tutor.patch('/auth/me/avatar', body)).status).toBe(422);
+    }
   });
 });
 
@@ -133,6 +162,7 @@ describe('login Orang Tua (satu ID Akses)', () => {
       must_change_password: false,
       full_name: 'Sari',
       role: 'parent',
+      avatar_seed: null,
     });
   });
 

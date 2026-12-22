@@ -11,7 +11,7 @@ import type {
   TutorPayrollResponse,
 } from '@mumtaz/contracts';
 import { approvalStatusOf } from '@mumtaz/contracts';
-import { lessonSessions, payrollPayments } from '../db/schema.js';
+import { lessonSessions, payrollPayments, tutors as tutorsTable, users } from '../db/schema.js';
 import { money } from '../lib/format.js';
 import { notFound } from '../lib/http-error.js';
 import type { ServiceContext } from './context.js';
@@ -80,6 +80,7 @@ function toSessionLine(row: SessionView): PayrollSessionLine {
 function summarizeTutor(
   tutorId: string,
   tutorName: string,
+  avatarSeed: string,
   rows: SessionView[],
   activePayment: ActivePayrollPayment | undefined,
 ): PayrollTutorSummary {
@@ -100,6 +101,7 @@ function summarizeTutor(
   return {
     tutor_id: tutorId,
     tutor_name: tutorName,
+    tutor_avatar_seed: avatarSeed,
     counted_sessions: counted,
     not_counted_sessions: rows.length - counted,
     gross_amount: money(gross),
@@ -123,7 +125,7 @@ export async function getPayrollPreview(
   period: Period,
   options: { tutorId?: string } = {},
 ): Promise<PayrollPreviewResponse> {
-  const [rows, paymentRows] = await Promise.all([
+  const [rows, paymentRows, avatarRows] = await Promise.all([
     sessionsInPeriod(
       ctx.db,
       period,
@@ -143,7 +145,15 @@ export async function getPayrollPreview(
           ...(options.tutorId ? [eq(payrollPayments.tutor_id, options.tutorId)] : []),
         ),
       ),
+    // Avatar sama dengan yang tampil di akun tutor: pilihan Profil, atau default dari `users.id`.
+    ctx.db
+      .select({ tutor_id: tutorsTable.id, user_id: users.id, avatar_seed: users.avatar_seed })
+      .from(tutorsTable)
+      .innerJoin(users, eq(users.id, tutorsTable.user_id))
+      .where(options.tutorId ? eq(tutorsTable.id, options.tutorId) : undefined),
   ]);
+
+  const avatarByTutor = new Map(avatarRows.map((row) => [row.tutor_id, row.avatar_seed ?? row.user_id] as const));
 
   const paymentByTutor = new Map(paymentRows.map((row) => [row.tutor_id, row] as const));
   const byTutor = new Map<string, { name: string; rows: SessionView[] }>();
@@ -154,7 +164,9 @@ export async function getPayrollPreview(
   }
 
   const tutors = [...byTutor.entries()]
-    .map(([tutorId, group]) => summarizeTutor(tutorId, group.name, group.rows, paymentByTutor.get(tutorId)))
+    .map(([tutorId, group]) =>
+      summarizeTutor(tutorId, group.name, avatarByTutor.get(tutorId) ?? tutorId, group.rows, paymentByTutor.get(tutorId)),
+    )
     .sort((a, b) => a.tutor_name.localeCompare(b.tutor_name) || a.tutor_id.localeCompare(b.tutor_id));
 
   const sum = (key: 'gross_amount' | 'admin_fee_amount' | 'net_amount' | 'paid_amount' | 'outstanding_amount') =>

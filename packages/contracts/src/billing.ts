@@ -82,6 +82,8 @@ export type BillingStudent = z.infer<typeof billingStudentSchema>;
  */
 export const billingFamilySchema = z.object({
   family_id: uuidSchema,
+  /** Seed avatar kartu: avatar pilihan orang tua `family_id` (Profil), atau `family_id` sebagai default. */
+  family_avatar_seed: z.string(),
   parent_names: z.array(z.string()),
   sessions: z.number().int().min(1),
   total_amount: moneyStringSchema,

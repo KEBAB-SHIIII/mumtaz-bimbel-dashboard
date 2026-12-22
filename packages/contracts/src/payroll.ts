@@ -41,6 +41,8 @@ export type PayrollSessionLine = z.infer<typeof payrollSessionLineSchema>;
 export const payrollTutorSummarySchema = z.object({
   tutor_id: uuidSchema,
   tutor_name: z.string(),
+  /** Seed avatar tutor: pilihan di Profil, atau `user_id` sebagai default. */
+  tutor_avatar_seed: z.string(),
   /** Sesi valid (dihitung) dan yang tidak dihitung (menunggu validasi, perlu revisi, ditolak). */
   counted_sessions: z.number().int().min(0),
   not_counted_sessions: z.number().int().min(0),

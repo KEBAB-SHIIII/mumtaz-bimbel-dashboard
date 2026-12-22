@@ -6,6 +6,7 @@ import {
   type CsrfResponse,
   type LoginResponse,
   type MeResponse,
+  updateAvatarRequestSchema,
 } from '@mumtaz/contracts';
 import { newCsrfToken } from '../auth/csrf.js';
 import { authOf, requireRole } from '../auth/middleware.js';
@@ -13,7 +14,7 @@ import type { AuthRateLimiters } from '../auth/rate-limit.js';
 import { destroySession, establishSession, saveSession } from '../auth/session-helpers.js';
 import type { SessionConfig } from '../config/session.js';
 import { parseInput } from '../lib/validation.js';
-import { authenticateParent, authenticateStaff, getAuthUser } from '../services/auth-service.js';
+import { authenticateParent, authenticateStaff, getAuthUser, updateAvatar } from '../services/auth-service.js';
 import type { ServiceContext } from '../services/context.js';
 
 export function authRouter(ctx: ServiceContext, limiters: AuthRateLimiters, sessionConfig: SessionConfig) {
@@ -57,6 +58,13 @@ export function authRouter(ctx: ServiceContext, limiters: AuthRateLimiters, sess
 
   router.get('/auth/me', requireRole('admin', 'tutor', 'parent'), async (req, res) => {
     const body: MeResponse = { user: await getAuthUser(ctx, authOf(req).userId) };
+    res.set('Cache-Control', 'no-store').json(body);
+  });
+
+  /** Ganti avatar dari tab Profil; Admin memakai avatar default. */
+  router.patch('/auth/me/avatar', requireRole('tutor', 'parent'), async (req, res) => {
+    const input = parseInput(updateAvatarRequestSchema, req.body);
+    const body: MeResponse = { user: await updateAvatar(ctx, authOf(req).userId, input) };
     res.set('Cache-Control', 'no-store').json(body);
   });
 

@@ -4,6 +4,7 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { ROLE_LABEL, ROLE_LOGIN, profilePathFor, useLogoutMutation, useSession } from '../../features/auth/session';
 import { cn } from '../../lib/cn';
+import { avatarSeedOf } from '../ui/data-display/avatar';
 import { PageSkeleton } from '../ui/feedback/skeleton';
 import { RouteSkeletonContent } from './route-skeleton';
 import { AccountMenu } from './header/account-menu';
@@ -70,7 +71,7 @@ export function AppShell() {
   const sidebarProps = {
     passwordRequired: credentialRequired,
     role: user.role,
-    userId: user.id,
+    userId: avatarSeedOf(user),
     fullName: user.full_name,
     roleLabel: ROLE_LABEL[user.role],
     onLogout: handleLogout,
@@ -133,7 +134,7 @@ export function AppShell() {
               <button type="button" disabled aria-label="Cari menu" title={searchLockHint} className="cursor-not-allowed rounded-md border border-border px-3 py-2 text-sm text-muted opacity-60">Cari menu…</button>
             ) : <NavSearch role={user.role} />}
             <RefreshButton role={user.role} disabled={credentialRequired} />
-            <AccountMenu userId={user.id} fullName={user.full_name} role={user.role} roleLabel={ROLE_LABEL[user.role]} onLogout={handleLogout} />
+            <AccountMenu userId={avatarSeedOf(user)} fullName={user.full_name} role={user.role} roleLabel={ROLE_LABEL[user.role]} onLogout={handleLogout} />
           </header>
 
           <main

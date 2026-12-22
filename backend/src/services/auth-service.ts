@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type {
   AuthUser,
   ChangeParentAccessCodeRequest,
@@ -6,6 +6,7 @@ import type {
   LoginRequest,
   Role,
   StaffPortal,
+  UpdateAvatarRequest,
 } from '@mumtaz/contracts';
 import { digestParentAccessCode, verifyParentAccessCode } from '../auth/parent-access-code.js';
 import {
@@ -34,6 +35,7 @@ async function toAuthUser(ctx: ServiceContext, userId: string): Promise<AuthUser
       username: users.username,
       phone: tutors.phone,
       must_change_password: users.must_change_password,
+      avatar_seed: users.avatar_seed,
     })
     .from(users)
     .leftJoin(tutors, eq(tutors.user_id, users.id))
@@ -47,6 +49,7 @@ async function toAuthUser(ctx: ServiceContext, userId: string): Promise<AuthUser
     full_name: row.full_name,
     role,
     must_change_password: row.must_change_password,
+    avatar_seed: row.avatar_seed,
     ...(row.username ? { username: row.username } : {}),
     ...(role === 'tutor' ? { phone: row.phone } : {}),
   };
@@ -109,6 +112,17 @@ export async function authenticateParent(ctx: ServiceContext, accessCode: string
 }
 
 export function getAuthUser(ctx: ServiceContext, userId: string): Promise<AuthUser> {
+  return toAuthUser(ctx, userId);
+}
+
+/** `PATCH /auth/me/avatar`: simpan seed avatar pilihan (Tutor/Orang Tua); `null` = kembali ke default. */
+export async function updateAvatar(ctx: ServiceContext, userId: string, input: UpdateAvatarRequest): Promise<AuthUser> {
+  const [updated] = await ctx.db
+    .update(users)
+    .set({ avatar_seed: input.avatar_seed, updated_at: ctx.now() })
+    .where(and(eq(users.id, userId), inArray(users.role, ['tutor', 'parent'])))
+    .returning({ id: users.id });
+  if (!updated) throw notFound('Pengguna');
   return toAuthUser(ctx, userId);
 }
 

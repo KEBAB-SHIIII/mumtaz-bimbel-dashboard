@@ -9,7 +9,6 @@ import {
   type AuthUser,
 } from '@mumtaz/contracts';
 import { Button } from '../../components/ui/actions/button';
-import { Avatar } from '../../components/ui/data-display/avatar';
 import { useNotification } from '../../components/ui/feedback/notification-provider';
 import { InlineAlert } from '../../components/ui/feedback/states';
 import { FormField, describedBy } from '../../components/ui/forms/field';
@@ -21,6 +20,7 @@ import { applyServerErrors, validateWith } from '../../lib/form';
 import { queryKeys } from '../../lib/query-keys';
 import { changePassword } from '../auth/api';
 import { useSession } from '../auth/session';
+import { AvatarPicker } from '../shared/avatar-picker';
 import { CredentialRulesList } from '../shared/credential-rules-list';
 import { SectionIconBadge } from '../shared/subject-icon';
 
@@ -60,7 +60,7 @@ function TutorIdentityCard({ user, required }: { user: AuthUser; required: boole
     >
       <div className="flex flex-col gap-4 p-4 sm:p-5 lg:gap-5">
         <div className="flex items-center gap-3.5 text-start lg:flex-col lg:items-center lg:gap-0 lg:text-center">
-          <Avatar seed={user.id} name={user.full_name} size={72} decorative className="size-14 lg:size-18" />
+          <AvatarPicker user={user} className="size-14 lg:size-18" />
           <div className="min-w-0 lg:mt-3">
             <p className="text-base font-semibold break-words text-text">{user.full_name}</p>
             <span className="mt-1 inline-flex items-center rounded-full bg-primary-subtle px-2.5 py-0.5 text-meta font-medium text-primary">

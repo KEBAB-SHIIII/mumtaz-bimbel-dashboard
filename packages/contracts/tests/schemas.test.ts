@@ -673,6 +673,7 @@ describe('skema pembayaran honor tutor bulanan dan slip gaji (Opsi A)', () => {
     const tutorSummary = {
       tutor_id: tutorId,
       tutor_name: 'Farhan',
+      tutor_avatar_seed: tutorId,
       counted_sessions: 1,
       not_counted_sessions: 0,
       gross_amount: '90000',

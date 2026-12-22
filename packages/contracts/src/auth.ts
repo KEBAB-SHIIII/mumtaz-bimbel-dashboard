@@ -115,6 +115,8 @@ export const authUserSchema = z.strictObject({
   username: z.string().optional(),
   phone: z.string().nullable().optional(),
   must_change_password: z.boolean().optional(),
+  /** Seed avatar pilihan pengguna; `null`/tidak ada = default dari `id`. */
+  avatar_seed: z.string().nullable().optional(),
 });
 export type AuthUser = z.infer<typeof authUserSchema>;
 
@@ -126,6 +128,13 @@ export type LoginResponse = z.infer<typeof loginResponseSchema>;
 
 export const meResponseSchema = z.object({ user: authUserSchema });
 export type MeResponse = z.infer<typeof meResponseSchema>;
+
+/** Seed avatar acak dari browser: huruf kecil + angka saja (bukan data pribadi). */
+export const avatarSeedSchema = z.string().regex(/^[a-z0-9]{6,32}$/, 'Pilihan avatar tidak valid');
+
+/** `PATCH /auth/me/avatar` (Tutor/Orang Tua). `null` mengembalikan avatar default. */
+export const updateAvatarRequestSchema = z.strictObject({ avatar_seed: avatarSeedSchema.nullable() });
+export type UpdateAvatarRequest = z.infer<typeof updateAvatarRequestSchema>;
 
 /** `PATCH /tutor/me/password` — tab Profil Tutor. */
 export const changePasswordRequestSchema = z

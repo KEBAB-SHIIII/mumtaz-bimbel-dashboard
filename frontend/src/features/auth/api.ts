@@ -9,6 +9,7 @@ import {
   type LoginRequest,
   type ParentAccessRequest,
   type StaffPortal,
+  type UpdateAvatarRequest,
 } from '@mumtaz/contracts';
 import { apiClient, refreshCsrfToken, setCsrfToken } from '../../lib/api-client';
 
@@ -57,4 +58,10 @@ export async function changePassword(input: ChangePasswordRequest): Promise<void
 export async function changeParentAccessCode(input: ChangeParentAccessCodeRequest): Promise<void> {
   const { data } = await apiClient.patch<unknown>('/parent/me/access-code', input);
   setCsrfToken(csrfResponseSchema.parse(data).csrf_token);
+}
+
+/** Simpan avatar pilihan Tutor/Orang Tua; mengembalikan identitas terbaru untuk cache sesi. */
+export async function updateAvatar(input: UpdateAvatarRequest): Promise<AuthUser> {
+  const { data } = await apiClient.patch<unknown>('/auth/me/avatar', input);
+  return meResponseSchema.parse(data).user;
 }

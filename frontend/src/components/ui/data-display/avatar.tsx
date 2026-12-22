@@ -25,6 +25,17 @@ export function backgroundFor(seed: string) {
   return BACKGROUNDS[hash % BACKGROUNDS.length] ?? BACKGROUNDS[0];
 }
 
+/** Seed avatar akun: pilihan di tab Profil (`avatar_seed`) atau default dari `id`. */
+export function avatarSeedOf(user: { id: string; avatar_seed?: string | null | undefined }): string {
+  return user.avatar_seed ?? user.id;
+}
+
+/** Seed acak untuk opsi pilihan avatar (huruf kecil + angka, sesuai `avatarSeedSchema`). */
+export function randomAvatarSeed(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  return Array.from(bytes, (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 12);
+}
+
 type Renderer = (seed: string) => string;
 let rendererPromise: Promise<Renderer> | null = null;
 const cache = new Map<string, string>();
@@ -70,7 +81,7 @@ interface AvatarProps {
   size?: AvatarSize;
   /** `true` bila nama sudah tampil di sebelahnya (alt kosong, disembunyikan dari pembaca layar). */
   decorative?: boolean;
-  className?: string;
+  className?: string | undefined;
 }
 
 export function Avatar({ seed, name, size = 32, decorative = false, className }: AvatarProps) {

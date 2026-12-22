@@ -46,6 +46,8 @@ export const users = pgTable(
     parent_access_code_hash: char('parent_access_code_hash', { length: 64 }),
     role: varchar('role', { length: 16 }).notNull(),
     is_active: boolean('is_active').notNull().default(true),
+    /** Seed avatar DiceBear pilihan Tutor/Orang Tua di tab Profil; `null` = default (seed `id`). */
+    avatar_seed: varchar('avatar_seed', { length: 32 }),
     /**
      * Dinaikkan saat password diganti, kode akses dirotasi, atau login dinonaktifkan.
      * Session yang menyimpan versi lama otomatis tidak berlaku (revocation).

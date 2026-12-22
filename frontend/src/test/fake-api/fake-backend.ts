@@ -320,6 +320,7 @@ export function createFakeBackend(options: { now?: () => Date; passwordRequired?
       return {
         tutor_id: id,
         tutor_name: tutorName(id),
+        tutor_avatar_seed: id,
         counted_sessions: priced.length,
         not_counted_sessions: own.length - priced.length,
         gross_amount: String(gross),
@@ -476,6 +477,7 @@ export function createFakeBackend(options: { now?: () => Date; passwordRequired?
       const summary = aggregatePaymentList(g.students.flatMap((s) => s.lines.map((l) => l.payment)));
       return {
         family_id: parentIds[0] ?? (g.students[0] as BillingStudent).student_id,
+        family_avatar_seed: parentIds[0] ?? (g.students[0] as BillingStudent).student_id,
         parent_names: parentIds.map((id) => users.find((u) => u.id === id)?.full_name ?? '').filter(Boolean).sort((a, b) => a.localeCompare(b, 'id')),
         sessions: g.students.reduce((sum, s) => sum + s.sessions, 0),
         total_amount: String(g.students.reduce((sum, s) => sum + Number(s.total_amount), 0)),
