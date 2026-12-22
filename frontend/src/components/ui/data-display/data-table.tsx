@@ -16,6 +16,8 @@ declare module '@tanstack/react-table' {
     cardTitle?: boolean;
     /** Sembunyikan kolom di tampilan kartu HP (kolom `no` selalu disembunyikan). */
     cardHidden?: boolean;
+    /** Kartu HP: tampilkan isi sel (mis. badge status) tanpa label, sebaris di bawah judul. */
+    cardBadge?: boolean;
     /**
      * Kolom ini menampung sisa lebar tabel (mis. teks panjang). Bila ada, kolom lain dibuat
      * selebar isinya tanpa terpotong per kata, sehingga jarak antarkolom tetap rapat.
@@ -262,7 +264,7 @@ function CardList<T>({ table, caption, footer }: { table: TableInstance<T>; capt
     columns.find((column) => column.columnDef.meta?.cardTitle)?.id ??
     columns.find((column) => column.id !== 'no' && !column.columnDef.meta?.stickyRight)?.id;
   const isDetail = (id: string, meta: (typeof columns)[number]['columnDef']['meta']) =>
-    id !== 'no' && id !== titleId && !meta?.stickyRight && !meta?.cardHidden;
+    id !== 'no' && id !== titleId && !meta?.stickyRight && !meta?.cardHidden && !meta?.cardBadge;
   const headerOf = (id: string) => headers.find((header) => header.column.id === id);
 
   return (
@@ -277,6 +279,7 @@ function CardList<T>({ table, caption, footer }: { table: TableInstance<T>; capt
           const title = cells.find((cell) => cell.column.id === titleId);
           const actions = cells.filter((cell) => cell.column.columnDef.meta?.stickyRight);
           const details = cells.filter((cell) => isDetail(cell.column.id, cell.column.columnDef.meta));
+          const badges = cells.filter((cell) => cell.column.columnDef.meta?.cardBadge && !cell.column.columnDef.meta.cardHidden);
           return (
             <article className="px-4 py-3">
               <div className="flex items-start justify-between gap-2">
@@ -289,12 +292,23 @@ function CardList<T>({ table, caption, footer }: { table: TableInstance<T>; capt
                   </div>
                 ))}
               </div>
+              {badges.length > 0 && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  {badges.map((cell) => (
+                    <span key={cell.id}>
+                      <span className="sr-only">{headerLabel(headerOf(cell.column.id))}: </span>
+                      {renderSlot(cell.column.columnDef.cell, cell.getContext())}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {/* Label–nilai rapat satu baris per kolom: label kecil di kiri, nilai di kanan. */}
               {details.length > 0 && (
-                <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2.5">
+                <dl className="mt-2 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1 text-meta">
                   {details.map((cell) => (
-                    <div key={cell.id} className="min-w-0">
-                      <dt className="text-meta text-muted">{headerLabel(headerOf(cell.column.id))}</dt>
-                      <dd className="mt-0.5 text-sm break-words text-text">{renderSlot(cell.column.columnDef.cell, cell.getContext())}</dd>
+                    <div key={cell.id} className="contents">
+                      <dt className="text-muted">{headerLabel(headerOf(cell.column.id))}</dt>
+                      <dd className="min-w-0 break-words text-text">{renderSlot(cell.column.columnDef.cell, cell.getContext())}</dd>
                     </div>
                   ))}
                 </dl>

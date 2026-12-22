@@ -147,7 +147,7 @@ export function StudentsPage() {
         return source ? REGISTRATION_SOURCE_LABELS[source] : <span className="text-muted">Belum diisi</span>;
       },
     },
-    { id: 'is_active', header: 'Status', cell: ({ row }) => <ActiveBadge active={row.original.is_active} /> },
+    { id: 'is_active', header: 'Status', meta: { cardBadge: true }, cell: ({ row }) => <ActiveBadge active={row.original.is_active} /> },
     {
       id: 'actions',
       meta: { stickyRight: true },

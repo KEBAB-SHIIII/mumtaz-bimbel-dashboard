@@ -78,7 +78,33 @@ export function useSheetsExport() {
 
 type SheetsExport = ReturnType<typeof useSheetsExport>;
 
-export function SheetsExportButton({ exporter, period, className }: { exporter: SheetsExport; period: string; className?: string }) {
+export function SheetsExportButton({
+  exporter,
+  period,
+  className,
+  iconOnly = false,
+}: {
+  exporter: SheetsExport;
+  period: string;
+  className?: string;
+  /** HP: tombol ikon saja (nama aksesibel tetap lengkap). */
+  iconOnly?: boolean;
+}) {
+  if (iconOnly) {
+    return (
+      <Button
+        variant="secondary"
+        size="icon"
+        loading={exporter.mutation.isPending}
+        aria-label="Ekspor Absensi Bulanan ke Google Sheets"
+        title="Ekspor absensi bulanan ke Google Sheets"
+        className={cn('shrink-0', className)}
+        onClick={() => exporter.open(period)}
+      >
+        <FileSpreadsheet aria-hidden className="size-4 text-primary" />
+      </Button>
+    );
+  }
   return (
     // Ringkas di toolbar: teks terlihat "Ekspor", nama aksesibel lengkap (diawali teks yang terlihat).
     <Button
@@ -159,6 +185,54 @@ export function SheetsExportDialog({ exporter, totalSessions }: { exporter: Shee
   );
 }
 
+/** Status ekspor sebagai chip berikon (tabel & baris mobile). */
+function RunStatusChip({ status, compact = false }: { status: ExportRunStatus; compact?: boolean }) {
+  const config = RUN_STATUS[status];
+  return (
+    <Chip color={TONE_COLOR[config.tone]} variant={compact ? 'caption' : 'bold'}>
+      <config.icon aria-hidden className={cn('size-3.5 shrink-0', status === 'running' && 'animate-spin motion-reduce:animate-none')} />
+      {config.label}
+    </Chip>
+  );
+}
+
+/**
+ * Baris riwayat ekspor ringkas khusus mobile: periode · jumlah baris + status di atas,
+ * waktu ekspor + tautan Buka (atau pesan gagal + Coba lagi) di bawah. Nama tab mengikuti periode.
+ */
+function ExportRunMobileRow({ run, exporter }: { run: SheetExportRun; exporter: SheetsExport }) {
+  return (
+    <article className="flex flex-col gap-1 rounded-lg border border-border/70 px-3 py-2.5">
+      <div className="flex items-center justify-between gap-3">
+        <p className="min-w-0 text-sm font-semibold text-text">
+          {formatPeriod(run.period)}
+          <span className="font-normal text-muted"> · {run.records_exported} baris</span>
+        </p>
+        <RunStatusChip status={run.status} compact />
+      </div>
+      <div className="flex items-center justify-between gap-3 text-meta text-muted">
+        <span className="min-w-0">{formatTimestamp(run.started_at)}</span>
+        {run.status === 'succeeded' && <SpreadsheetLink href={run.spreadsheet_url}>Buka</SpreadsheetLink>}
+        {run.status === 'running' && <span>Sedang diproses…</span>}
+      </div>
+      {run.status !== 'succeeded' && run.status !== 'running' && (
+        <div className="flex items-center justify-between gap-2 text-meta">
+          <span className="min-w-0 text-danger">{run.safe_error_message ?? 'Ekspor gagal.'}</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<RotateCcw aria-hidden className="size-3.5" />}
+            disabled={exporter.mutation.isPending}
+            onClick={() => exporter.open(run.period)}
+          >
+            Coba lagi
+          </Button>
+        </div>
+      )}
+    </article>
+  );
+}
+
 export function SheetsExportHistory({ exporter }: { exporter: SheetsExport }) {
   const history = useQuery({
     queryKey: queryKeys.admin.exportHistory,
@@ -172,15 +246,7 @@ export function SheetsExportHistory({ exporter }: { exporter: SheetsExport }) {
     {
       id: 'status',
       header: 'Status',
-      cell: ({ row }) => {
-        const config = RUN_STATUS[row.original.status];
-        return (
-          <Chip color={TONE_COLOR[config.tone]}>
-            <config.icon aria-hidden className={cn('size-3.5 shrink-0', row.original.status === 'running' && 'animate-spin motion-reduce:animate-none')} />
-            {config.label}
-          </Chip>
-        );
-      },
+      cell: ({ row }) => <RunStatusChip status={row.original.status} />,
     },
     { accessorKey: 'records_exported', header: 'Baris' },
     {
@@ -222,6 +288,8 @@ export function SheetsExportHistory({ exporter }: { exporter: SheetsExport }) {
           getRowId={(row) => row.id}
           isFetching={history.isFetching}
           empty={<EmptyState title="Belum ada ekspor" description="Ekspor pertama akan tercatat di sini." />}
+          mobileContainerClassName="px-4 py-3"
+          renderMobileCard={(run) => <ExportRunMobileRow run={run} exporter={exporter} />}
         />
       )}
     </Card>

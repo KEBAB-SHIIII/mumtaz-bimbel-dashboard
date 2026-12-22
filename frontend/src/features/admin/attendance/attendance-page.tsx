@@ -21,6 +21,7 @@ import { SearchInput } from '../../../components/ui/forms/search-input';
 import { LoadingSwitch, SkeletonDataTable } from '../../../components/ui/feedback/skeleton';
 import { toApiError } from '../../../lib/api-error';
 import { cn } from '../../../lib/cn';
+import { MOBILE_QUERY, useMediaQuery } from '../../../hooks/use-media-query';
 import { formatDuration, formatLessonDate, formatLessonTime, formatPeriod, formatShortDate } from '../../../lib/format';
 import { usePeriodParam } from '../../../hooks/use-period-param';
 import { queryKeys } from '../../../lib/query-keys';
@@ -33,7 +34,7 @@ import { FINDING_LABEL } from './finding-list';
 import { SessionFormDialog } from './session-form-dialog';
 import { SheetsExportButton, SheetsExportDialog, SheetsExportHistory, useSheetsExport } from './sheets-export';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 15;
 const FILTER_KEYS = ['validity', 'tutor_id', 'student_id', 'subject_id', 'search'] as const;
 const VALIDITY_FILTERS = [...sessionValiditySchema.options, 'unvalidated'] as const;
 const TABLE_HEADERS = ['No', 'Tanggal & jam', 'Nama tutor', 'Nama murid', 'Mata pelajaran', 'Durasi', 'Validitas data', 'Temuan', ''];
@@ -122,6 +123,10 @@ export function AttendancePage() {
   };
 
   const hasFilters = FILTER_KEYS.some((key) => values[key]);
+  const activeFilterCount = (['validity', 'tutor_id', 'student_id', 'subject_id'] as const).filter((key) => values[key]).length;
+  const isMobile = useMediaQuery(MOBILE_QUERY);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterPanelId = useId();
   const resetFilters = () => update({ validity: '', tutor_id: '', student_id: '', subject_id: '', search: '' });
   const sessionLabel = (row: { student_name: string; lesson_date: string }) => `${row.student_name} ${formatLessonDate(row.lesson_date)}`;
 
@@ -214,6 +219,53 @@ export function AttendancePage() {
     },
   ];
 
+  const filterControls = (
+    <>
+      <FilterSelect
+        label="Validitas"
+        allLabel="Semua validitas"
+        value={values.validity}
+        onChange={(next) => update({ validity: next })}
+        options={VALIDITY_FILTERS.map((option) => ({ value: option, label: VALIDITY_LABELS[option] }))}
+        className="w-full justify-between @lg:w-auto @lg:justify-start"
+      />
+      <FilterSelect
+        label="Tutor"
+        allLabel="Semua tutor"
+        value={values.tutor_id}
+        onChange={(next) => update({ tutor_id: next })}
+        options={(options.data?.tutors ?? []).map((o) => ({ value: o.id, label: o.full_name }))}
+        className="w-full justify-between @lg:w-auto @lg:justify-start"
+      />
+      <FilterSelect
+        label="Siswa"
+        allLabel="Semua siswa"
+        value={values.student_id}
+        onChange={(next) => update({ student_id: next })}
+        options={(options.data?.students ?? []).map((o) => ({ value: o.id, label: o.full_name }))}
+        className="w-full justify-between @lg:w-auto @lg:justify-start"
+      />
+      <FilterSelect
+        label="Mapel"
+        allLabel="Semua mapel"
+        value={values.subject_id}
+        onChange={(next) => update({ subject_id: next })}
+        options={(options.data?.subjects ?? []).map((o) => ({ value: o.id, label: o.name }))}
+        className="w-full justify-between @lg:w-auto @lg:justify-start"
+      />
+      {hasFilters && (
+        <button
+          type="button"
+          onClick={resetFilters}
+          className="col-span-2 inline-flex min-h-8 items-center justify-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-primary transition-colors duration-150 animate-pop-in hover:bg-primary-subtle @lg:col-span-1 @lg:justify-start pointer-coarse:min-h-11 motion-reduce:animate-none motion-reduce:transition-none"
+        >
+          <RotateCcw aria-hidden className="size-3.5" />
+          Reset filter
+        </button>
+      )}
+    </>
+  );
+
   return (
     <>
       <PageHeader
@@ -226,80 +278,96 @@ export function AttendancePage() {
       />
 
       {/* Toolbar adaptif berbasis @container: tidak pernah bertabrakan baik di mobile, tablet, maupun desktop saat panel detail terbuka. */}
-      <div
-        role="search"
-        aria-label="Filter data absensi"
-        className="@container flex flex-col gap-2.5 rounded-xl border border-border bg-surface p-3 shadow-xs sm:gap-3 sm:p-4"
-      >
-        <div className="flex flex-col gap-2.5 @3xl:flex-row @3xl:items-center">
-          <div className="min-w-0 flex-1">
-            <label htmlFor="filter-search" className="sr-only">Cari sesi</label>
-            <SearchInput
-              id="filter-search"
-              value={values.search}
-              onChange={(search) => update({ search })}
-              placeholder="Cari tutor, siswa, mapel, materi"
-              className="w-full sm:w-full"
-            />
+      {isMobile ? (
+        // HP: dua baris ringkas (cari + tombol filter; bulan + ekspor + tambah) dan panel filter yang bisa dilipat.
+        <div role="search" aria-label="Filter data absensi" className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-2.5 shadow-xs">
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <label htmlFor="filter-search" className="sr-only">Cari sesi</label>
+              <SearchInput
+                id="filter-search"
+                value={values.search}
+                onChange={(search) => update({ search })}
+                placeholder="Cari tutor, siswa, mapel…"
+                className="w-full sm:w-full"
+              />
+            </div>
+            <Button
+              variant="secondary"
+              size="icon"
+              aria-label={activeFilterCount > 0 ? `Filter (${activeFilterCount} aktif)` : 'Filter'}
+              aria-expanded={filtersOpen}
+              aria-controls={filterPanelId}
+              onClick={() => setFiltersOpen((open) => !open)}
+              className={cn('relative shrink-0', filtersOpen && 'border-primary/50 bg-primary-subtle/40')}
+            >
+              <SlidersHorizontal aria-hidden className="size-4" />
+              {activeFilterCount > 0 && (
+                <span aria-hidden className="absolute -end-1.5 -top-1.5 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-primary-foreground tabular-nums">
+                  {activeFilterCount}
+                </span>
+              )}
+            </Button>
           </div>
-          <div className="flex flex-col gap-2 @lg:flex-row @lg:items-center @lg:justify-between @3xl:shrink-0 @3xl:gap-2.5">
-            <div className="w-full shrink-0 @lg:w-auto">
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
               <PeriodSelector value={period} onChange={setPeriod} hideLabel fullWidthOnMobile />
             </div>
-            <div className="grid grid-cols-2 gap-2 @lg:flex @lg:shrink-0 @lg:items-center">
-              <SheetsExportButton exporter={exporter} period={period} className="w-full @lg:w-auto" />
-              <Button icon={<Plus aria-hidden className="size-4" />} onClick={() => setForm({ session: null })} className="w-full @lg:w-auto">
-                Tambah sesi
-              </Button>
+            <SheetsExportButton exporter={exporter} period={period} iconOnly />
+            <Button size="icon" aria-label="Tambah sesi" title="Tambah sesi" onClick={() => setForm({ session: null })} className="shrink-0">
+              <Plus aria-hidden className="size-4" />
+            </Button>
+          </div>
+          <div
+            id={filterPanelId}
+            inert={!filtersOpen}
+            className={cn(
+              'grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none',
+              filtersOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
+            )}
+          >
+            <div className="overflow-hidden">
+              <div role="group" aria-label="Filter sesi" className="grid grid-cols-2 gap-2 border-t border-border/70 pt-2">
+                {filterControls}
+              </div>
             </div>
           </div>
         </div>
-        <div role="group" aria-label="Filter sesi" className="grid grid-cols-2 gap-2 border-t border-border/70 pt-2.5 @lg:flex @lg:flex-wrap @lg:items-center sm:pt-3">
-          <SlidersHorizontal aria-hidden className="me-0.5 hidden size-4 shrink-0 text-muted @lg:block" />
-          <FilterSelect
-            label="Validitas"
-            allLabel="Semua validitas"
-            value={values.validity}
-            onChange={(next) => update({ validity: next })}
-            options={VALIDITY_FILTERS.map((option) => ({ value: option, label: VALIDITY_LABELS[option] }))}
-            className="w-full justify-between @lg:w-auto @lg:justify-start"
-          />
-          <FilterSelect
-            label="Tutor"
-            allLabel="Semua tutor"
-            value={values.tutor_id}
-            onChange={(next) => update({ tutor_id: next })}
-            options={(options.data?.tutors ?? []).map((o) => ({ value: o.id, label: o.full_name }))}
-            className="w-full justify-between @lg:w-auto @lg:justify-start"
-          />
-          <FilterSelect
-            label="Siswa"
-            allLabel="Semua siswa"
-            value={values.student_id}
-            onChange={(next) => update({ student_id: next })}
-            options={(options.data?.students ?? []).map((o) => ({ value: o.id, label: o.full_name }))}
-            className="w-full justify-between @lg:w-auto @lg:justify-start"
-          />
-          <FilterSelect
-            label="Mapel"
-            allLabel="Semua mapel"
-            value={values.subject_id}
-            onChange={(next) => update({ subject_id: next })}
-            options={(options.data?.subjects ?? []).map((o) => ({ value: o.id, label: o.name }))}
-            className="w-full justify-between @lg:w-auto @lg:justify-start"
-          />
-          {hasFilters && (
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="col-span-2 inline-flex min-h-8 items-center justify-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-primary transition-colors duration-150 animate-pop-in hover:bg-primary-subtle @lg:col-span-1 @lg:justify-start pointer-coarse:min-h-11 motion-reduce:animate-none motion-reduce:transition-none"
-            >
-              <RotateCcw aria-hidden className="size-3.5" />
-              Reset filter
-            </button>
-          )}
+      ) : (
+        <div
+          role="search"
+          aria-label="Filter data absensi"
+          className="@container flex flex-col gap-2.5 rounded-xl border border-border bg-surface p-3 shadow-xs sm:gap-3 sm:p-4"
+        >
+          <div className="flex flex-col gap-2.5 @3xl:flex-row @3xl:items-center">
+            <div className="min-w-0 flex-1">
+              <label htmlFor="filter-search" className="sr-only">Cari sesi</label>
+              <SearchInput
+                id="filter-search"
+                value={values.search}
+                onChange={(search) => update({ search })}
+                placeholder="Cari tutor, siswa, mapel, materi"
+                className="w-full sm:w-full"
+              />
+            </div>
+            <div className="flex flex-col gap-2 @lg:flex-row @lg:items-center @lg:justify-between @3xl:shrink-0 @3xl:gap-2.5">
+              <div className="w-full shrink-0 @lg:w-auto">
+                <PeriodSelector value={period} onChange={setPeriod} hideLabel fullWidthOnMobile />
+              </div>
+              <div className="grid grid-cols-2 gap-2 @lg:flex @lg:shrink-0 @lg:items-center">
+                <SheetsExportButton exporter={exporter} period={period} className="w-full @lg:w-auto" />
+                <Button icon={<Plus aria-hidden className="size-4" />} onClick={() => setForm({ session: null })} className="w-full @lg:w-auto">
+                  Tambah sesi
+                </Button>
+              </div>
+            </div>
+          </div>
+          <div role="group" aria-label="Filter sesi" className="grid grid-cols-2 gap-2 border-t border-border/70 pt-2.5 @lg:flex @lg:flex-wrap @lg:items-center sm:pt-3">
+            <SlidersHorizontal aria-hidden className="me-0.5 hidden size-4 shrink-0 text-muted @lg:block" />
+            {filterControls}
+          </div>
         </div>
-      </div>
+      )}
 
       <Card
         className={cn(
@@ -320,10 +388,9 @@ export function AttendancePage() {
                   getRowId={(row) => row.id}
                   isFetching={list.isFetching}
                   pagination={{ page, pageSize: PAGE_SIZE, total: list.data.total, onPageChange: (next) => update({ page: String(next) }, { resetPage: false }) }}
-                  renderMobileCard={(row, index) => (
+                  renderMobileCard={(row) => (
                     <AttendanceMobileCard
                       item={row}
-                      number={rowNumber(index, page, PAGE_SIZE)}
                       isActive={detailId === row.id}
                       panelId={detailId === row.id && canDock ? detailPanelId : undefined}
                       onOpenDetail={(trigger) => openDetail(row.id, trigger)}

@@ -133,7 +133,7 @@ export function SubjectsPage() {
   const columns: ColumnDef<Subject, unknown>[] = [
     { accessorKey: 'name', header: 'Mata pelajaran' },
     { id: 'category', header: 'Kategori', cell: ({ row }) => SUBJECT_CATEGORY_LABELS[row.original.category] },
-    { id: 'is_active', header: 'Status', cell: ({ row }) => <ActiveBadge active={row.original.is_active} /> },
+    { id: 'is_active', header: 'Status', meta: { cardBadge: true }, cell: ({ row }) => <ActiveBadge active={row.original.is_active} /> },
     {
       id: 'actions',
       meta: { stickyRight: true },

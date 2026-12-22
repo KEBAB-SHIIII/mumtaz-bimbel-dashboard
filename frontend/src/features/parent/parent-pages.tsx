@@ -62,7 +62,7 @@ function StudentSelector({ items, selected, onSelect }: { items: ParentStudent[]
     <FilterSelect
       label="Anak"
       hideLabelOnMobile
-      className="min-w-0 max-sm:w-full max-sm:justify-between"
+      className="min-w-0 max-sm:h-9 max-sm:w-full max-sm:justify-between max-sm:rounded-md"
       value={selected.id}
       onChange={onSelect}
       options={items.map((student) => ({ value: student.id, label: student.full_name }))}
@@ -392,10 +392,10 @@ export function ParentPageFrame({ title, children }: { title: string; children: 
   }
 
   const controls = (
-    // HP: anak & periode sebaris (anak mengisi sisa lebar, nama terpotong bila panjang); sm+: seperti semula.
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:flex-wrap sm:items-end">
+    // HP: anak & periode sebaris dengan lebar & tinggi sama (masing-masing setengah); sm+: seperti semula.
+    <div className={cn('grid w-full items-center gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-end', items.length > 1 && 'grid-cols-2')}>
       <StudentSelector items={items} selected={selected} onSelect={select} />
-      <PeriodSelector value={period} onChange={setPeriod} hideLabel compactOnMobile />
+      <PeriodSelector value={period} onChange={setPeriod} hideLabel compactOnMobile fullWidthOnMobile />
     </div>
   );
   return <>{children({ student: selected, period, controls })}</>;

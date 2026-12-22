@@ -18,6 +18,7 @@ import { QueryView } from '../../../components/ui/feedback/query-view';
 import { Skeleton, SkeletonDataTable, SkeletonRegion } from '../../../components/ui/feedback/skeleton';
 import { CountUp } from '../../../components/ui/motion/count-up';
 import { toApiError } from '../../../lib/api-error';
+import { MOBILE_QUERY, useMediaQuery } from '../../../hooks/use-media-query';
 import { cn } from '../../../lib/cn';
 import { formatLessonDate, formatPeriod, formatRupiah } from '../../../lib/format';
 import { usePeriodParam } from '../../../hooks/use-period-param';
@@ -104,7 +105,7 @@ function StudentLines({
 
   return (
     <section aria-label={`Tagihan ${student.student_name}`} className="border-t border-border/75 first:border-t-0">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-border/60 bg-surface-muted/25 px-4 py-2.5 sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border/60 bg-surface-muted/25 px-3.5 py-2 sm:px-5 sm:py-2.5">
         <div className="min-w-0">
           <h3 className="break-words text-sm font-semibold text-text">{student.student_name}</h3>
           <p className="text-meta text-pretty text-muted">{student.grade} · {student.school_name}</p>
@@ -140,10 +141,9 @@ function StudentLines({
           '',
         ]}
         mobileContainerClassName="bg-surface-muted/50 p-3"
-        renderMobileCard={(line, index) => (
+        renderMobileCard={(line) => (
           <BillingMobileCard
             line={line}
-            number={index + 1}
             actions={{
               onMark: () => onMarkLine(line),
               onCancel: () => onCancelLine(line),
@@ -341,6 +341,8 @@ function FamilyInvoice({ family, period }: { family: BillingFamily; period: stri
   const hasPayablePdfLines = useMemo(() => allLines.some(isPayableForPdf), [allLines]);
   const headerPdfScope: InvoiceScope = hasPayablePdfLines ? 'unpaid' : 'all';
 
+  // HP: nominal pindah ke baris nama (satu elemen saja yang dirender, tanpa duplikasi teks).
+  const isMobile = useMediaQuery(MOBILE_QUERY);
   const download = useMutation({
     mutationFn: (scope: InvoiceScope) => downloadInvoice(family.family_id, period, scope),
     onSuccess: ({ blob, fileName }) => saveBlob(blob, fileName),
@@ -362,10 +364,10 @@ function FamilyInvoice({ family, period }: { family: BillingFamily; period: stri
 
   return (
     <section aria-labelledby={headingId} className="@container overflow-hidden rounded-xl border border-border bg-surface shadow-xs">
-      <div className="flex flex-col gap-3 border-b border-border/75 bg-surface-muted/45 px-4 py-3.5 @2xl:flex-row @2xl:items-center @2xl:justify-between sm:px-5">
+      <div className="flex flex-col gap-2.5 border-b border-border/75 bg-surface-muted/45 px-3.5 py-3 @2xl:flex-row @2xl:items-center @2xl:justify-between @2xl:gap-3 @2xl:px-5 @2xl:py-3.5">
         <div className="flex min-w-0 items-center gap-3">
-          <Avatar seed={family.family_id} name={name} size={40} decorative />
-          <div className="min-w-0">
+          <Avatar seed={family.family_avatar_seed} name={name} size={40} decorative className="size-9 @2xl:size-10" />
+          <div className="min-w-0 flex-1">
             <h2 id={headingId} className="break-words text-card-title text-text">{name}</h2>
             {linked ? (
               <p className="text-meta text-pretty text-muted">
@@ -379,15 +381,26 @@ function FamilyInvoice({ family, period }: { family: BillingFamily; period: stri
               </p>
             )}
           </div>
+          {/* HP: nominal di baris nama agar kartu lebih pendek; desktop memakai blok nominal di kanan. */}
+          {isMobile && (
+            <span className="shrink-0 self-start text-sm font-semibold tabular-nums text-text">
+              {family.payment_status === 'partial'
+                ? `Sisa ${formatRupiah(family.outstanding_amount)}`
+                : formatRupiah(family.total_amount)}
+            </span>
+          )}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-border/60 pt-3 @2xl:flex-nowrap @2xl:justify-end @2xl:border-t-0 @2xl:pt-0">
-          <div className="min-w-0 text-start @2xl:text-end">
+        {/* HP: status & tombol di bawah profil, rata kiri mulai dari bawah avatar. */}
+        <div className="flex flex-col items-start gap-2 @2xl:flex-row @2xl:flex-nowrap @2xl:items-center @2xl:justify-end @2xl:gap-x-4">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-start @2xl:block @2xl:text-end">
             <div className="flex flex-wrap items-center gap-2 @2xl:justify-end">
-              <span className="order-1 text-base font-semibold tabular-nums text-text @2xl:order-2">
-                {family.payment_status === 'partial'
-                  ? `Sisa ${formatRupiah(family.outstanding_amount)}`
-                  : formatRupiah(family.total_amount)}
-              </span>
+              {!isMobile && (
+                <span className="order-1 text-base font-semibold tabular-nums text-text @2xl:order-2">
+                  {family.payment_status === 'partial'
+                    ? `Sisa ${formatRupiah(family.outstanding_amount)}`
+                    : formatRupiah(family.total_amount)}
+                </span>
+              )}
               <span className="order-2 inline-flex @2xl:order-1">
                 <PaymentBadge
                   status={family.payment_status}
@@ -399,7 +412,7 @@ function FamilyInvoice({ family, period }: { family: BillingFamily; period: stri
                 />
               </span>
             </div>
-            <p className="mt-1 text-meta text-muted tabular-nums">
+            <p className="text-meta text-muted tabular-nums @2xl:mt-1">
               {family.payment_status === 'partial' ? (
                 <>Terbayar {formatRupiah(family.paid_amount)}</>
               ) : family.payment_status === 'mismatch' ? (

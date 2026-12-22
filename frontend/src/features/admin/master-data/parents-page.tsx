@@ -270,7 +270,7 @@ export function ParentsPage() {
       header: 'Anak terhubung',
       cell: ({ row }) => row.original.students.map((s) => `${s.full_name}${s.relationship ? ` (${s.relationship})` : ''}`).join(', ') || '—',
     },
-    { id: 'is_active', header: 'Akses login', cell: ({ row }) => <ActiveBadge active={row.original.is_active} /> },
+    { id: 'is_active', header: 'Akses login', meta: { cardBadge: true }, cell: ({ row }) => <ActiveBadge active={row.original.is_active} /> },
     {
       id: 'actions',
       meta: { stickyRight: true },

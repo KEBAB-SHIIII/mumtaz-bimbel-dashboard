@@ -1,6 +1,6 @@
 import { PaginatedReportList } from './paginated-report-list';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Calendar, CircleCheck, Clock, Download, HandCoins, Landmark, Undo2, UserRound, Wallet } from 'lucide-react';
+import { CircleCheck, Download, HandCoins, Landmark, Undo2, Wallet } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { SessionDisclosure } from './session-disclosure';
 import { SubjectBadge } from './subject-icon';
@@ -16,9 +16,10 @@ import { SegmentedControl } from '../../components/ui/navigation/segmented-tabs'
 import { ConfirmDialog, Modal } from '../../components/ui/overlay/dialog';
 import { Card } from '../../components/ui/surfaces/layout-primitives';
 import { toApiError } from '../../lib/api-error';
+import { MOBILE_QUERY, useMediaQuery } from '../../hooks/use-media-query';
 import { cn } from '../../lib/cn';
 import { saveBlob } from '../../lib/download';
-import { formatDuration, formatLessonDate, formatPeriod, formatRupiah } from '../../lib/format';
+import { formatDuration, formatLessonDate, formatPeriod, formatRupiah, formatShortDate } from '../../lib/format';
 import { currentPeriod } from '../../lib/period';
 import { cancelTutorPayrollPayment, downloadPayrollSlip, markTutorPayrollPaid } from '../admin/api';
 import { BILLING_CANCEL_BUTTON_CLASS } from './billing-lines';
@@ -45,87 +46,41 @@ export interface PayrollSessionRow {
 }
 
 /**
- * Kartu rincian sesi khusus tampilan mobile (`< 768px`) pada Honor Saya (Tutor) dan Honor Tutor (Admin).
- * Memakai struktur 3 bagian yang sama dengan kartu Rincian sesi Orang Tua agar konsisten dan terbaca tanpa geser samping.
+ * Baris rincian sesi khusus mobile (`< 768px`) pada Honor Saya (Tutor) dan Honor Tutor (Admin).
+ * Dua tingkat saja agar cepat dipindai: mapel + nominal di atas, lalu tanggal · durasi · siswa + status di bawah.
  */
-function PayrollMobileCard({
-  line,
-  number,
-  amountLabel,
-}: {
-  line: PayrollSessionRow;
-  number: number;
-  amountLabel: string;
-}) {
+function PayrollMobileCard({ line }: { line: PayrollSessionRow }) {
   return (
     <article
       className={cn(
-        'overflow-hidden rounded-xl border bg-surface shadow-xs',
-        line.counted ? 'border-border/90' : 'border-border/75 bg-surface/85',
+        'flex items-start gap-3 rounded-xl border border-border/80 bg-surface px-3.5 py-3 shadow-xs',
+        !line.counted && 'bg-surface/70',
       )}
     >
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-surface-muted/45 px-3.5 py-2.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="inline-flex items-center rounded-md bg-primary-subtle px-1.5 py-0.5 text-meta font-semibold text-primary tabular-nums">
-            #{number}
-          </span>
-          <h3 className="flex min-w-0 items-center gap-1.5 text-sm font-semibold leading-snug text-balance break-words text-text">
-            <Calendar aria-hidden="true" className="size-3.5 shrink-0 text-primary/80" />
-            <time dateTime={line.lesson_date}>{formatLessonDate(line.lesson_date)}</time>
+      <SubjectBadge name={line.subject_name} size="sm" />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-3">
+          <h3 className={cn('min-w-0 text-sm font-semibold leading-snug break-words', line.counted ? 'text-text' : 'text-muted')}>
+            {line.subject_name}
           </h3>
-        </div>
-        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface px-2.5 py-0.5 text-meta font-medium text-text tabular-nums ring-1 ring-inset ring-border/75">
-          <Clock aria-hidden="true" className="size-3 shrink-0 text-muted" />
-          {formatDuration(line.duration_minutes)}
-        </span>
-      </header>
-
-      <div className="flex flex-col gap-2.5 px-3.5 py-3">
-        <div className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-surface-muted/50 px-3 py-2">
-          <div className="min-w-0">
-            <p className="flex items-center gap-1.5 text-meta font-medium text-muted">
-              <UserRound aria-hidden="true" className="size-3.5 shrink-0 text-primary/80" />
-              Siswa
-            </p>
-            <p className="mt-0.5 text-sm font-medium leading-snug break-words text-text">{line.student_name}</p>
-          </div>
-          <span className="inline-flex shrink-0 items-center rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-medium text-muted ring-1 ring-inset ring-border/70">
-            {line.student_grade}
-          </span>
-        </div>
-
-        <div className="rounded-lg border border-primary/15 bg-primary-subtle/30 px-3 py-2.5">
-          <div className="flex items-stretch gap-2.5">
-            <span aria-hidden="true" className="my-0.5 w-0.5 shrink-0 rounded-full bg-primary/55" />
-            <div className="min-w-0 flex-1">
-              <p className="text-meta font-semibold text-primary">Mata pelajaran</p>
-              <div className="mt-1 flex items-center gap-2">
-                <SubjectBadge name={line.subject_name} size="sm" />
-                <p className="min-w-0 text-sm font-medium leading-snug text-pretty break-words text-text">
-                  {line.subject_name}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <footer className="border-t border-border/75 bg-surface-muted/30 px-3.5 py-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <div>
-              <p className="text-meta font-medium text-muted">{amountLabel}</p>
-              {line.hourly_rate && (
-                <p className="text-meta text-muted/90 tabular-nums">{formatRupiah(line.hourly_rate)}/jam</p>
-              )}
-            </div>
-            <ValidityBadge validity={line.validity} variant="caption" />
-          </div>
-          <p className={cn('text-[15px] font-semibold tracking-tight tabular-nums', line.amount ? 'text-text' : 'text-muted')}>
+          <p className={cn('shrink-0 text-sm font-semibold tabular-nums', line.amount ? 'text-text' : 'text-muted')}>
             <AmountCell amount={line.amount} counted={line.counted} />
           </p>
         </div>
-      </footer>
+        <div className="mt-1 flex items-center justify-between gap-3">
+          <p className="min-w-0 text-meta leading-snug text-muted">
+            <time dateTime={line.lesson_date}>{formatShortDate(line.lesson_date)}</time>
+            {' · '}
+            <span className="tabular-nums">{formatDuration(line.duration_minutes)}</span>
+            {' · '}
+            {line.student_name} ({line.student_grade})
+            {line.hourly_rate && <span className="tabular-nums">{` · ${formatRupiah(line.hourly_rate)}/jam`}</span>}
+          </p>
+          <span className="shrink-0">
+            <ValidityBadge validity={line.validity} variant="caption" />
+          </span>
+        </div>
+      </div>
     </article>
   );
 }
@@ -134,13 +89,19 @@ function PayrollMobileCard({
 export function PayrollSessionLines({ caption, rows, amountLabel }: { caption: string; rows: PayrollSessionRow[]; amountLabel: string }) {
   return (
     <>
-      <ul aria-label={caption} className="flex flex-col gap-3 bg-surface-muted/50 p-3 md:hidden">
-        {rows.map((line, index) => (
-          <li key={line.session_id}>
-            <PayrollMobileCard line={line} number={index + 1} amountLabel={amountLabel} />
-          </li>
-        ))}
-      </ul>
+      <div className="bg-surface-muted/50 p-3 md:hidden">
+        <p className="mb-2 flex justify-between gap-3 px-1 text-meta text-muted">
+          <span>{rows.length} sesi</span>
+          <span>{amountLabel} per sesi</span>
+        </p>
+        <ul aria-label={caption} className="flex flex-col gap-2">
+          {rows.map((line) => (
+            <li key={line.session_id}>
+              <PayrollMobileCard line={line} />
+            </li>
+          ))}
+        </ul>
+      </div>
 
       <div tabIndex={0} role="region" aria-label={caption} className="hidden overflow-x-auto focus-visible:-outline-offset-2 md:block">
         <table className="w-full text-sm">
@@ -189,17 +150,16 @@ type BreakdownTone = 'default' | 'muted' | 'highlight';
 
 /** Ringkasan metrik 4 kolom Honor Tutor dengan garis pemisah bersih di dalam kartu. */
 function Breakdown({ items }: { items: { label: string; value: ReactNode; tone?: BreakdownTone }[] }) {
+  // HP (kartu < @xl): daftar label–nilai rapat satu kolom; lebar: 4 sel bergaris seperti semula.
   return (
-    <dl className="grid grid-cols-2 bg-surface @xl:grid-cols-4">
+    <dl className="flex flex-col bg-surface py-2 @xl:grid @xl:grid-cols-4 @xl:py-0">
       {items.map((item, index) => (
         <div
           key={item.label}
           className={cn(
-            'min-w-0 border-border/70 px-4 py-3 sm:px-5 sm:py-3.5',
-            index < 2 && 'border-b @xl:border-b-0',
-            index % 2 === 0 && 'border-e',
-            index === 1 && '@xl:border-e',
-            item.tone === 'highlight' && 'bg-primary-subtle/25',
+            'flex min-w-0 items-baseline justify-between gap-3 px-3.5 py-1 @xl:block @xl:border-border/70 @xl:px-5 @xl:py-3.5',
+            index < 3 && '@xl:border-e',
+            item.tone === 'highlight' && 'mt-1 border-t border-border/60 pt-2 @xl:mt-0 @xl:border-t-0 @xl:bg-primary-subtle/25 @xl:pt-3.5',
           )}
         >
           <dt className={cn('text-xs font-medium', item.tone === 'highlight' ? 'text-text/80' : 'text-muted')}>
@@ -207,7 +167,7 @@ function Breakdown({ items }: { items: { label: string; value: ReactNode; tone?:
           </dt>
           <dd
             className={cn(
-              'mt-1 text-sm font-semibold tabular-nums sm:text-base',
+              'text-sm font-semibold tabular-nums @xl:mt-1 @xl:text-base',
               item.tone === 'highlight' ? 'text-primary' : item.tone === 'muted' ? 'text-muted' : 'text-text',
             )}
           >
@@ -336,6 +296,8 @@ function TutorPayrollCard({ tutor, period }: { tutor: PayrollTutorSummary; perio
   const isPaid = tutor.payment_status === 'paid';
   const isMismatch = tutor.payment_status === 'mismatch';
   const canPay = !isPaid && tutor.counted_sessions > 0;
+  // HP: badge status pindah ke baris nama (satu elemen saja yang dirender, tanpa duplikasi teks).
+  const isMobile = useMediaQuery(MOBILE_QUERY);
 
   const download = useMutation({
     mutationFn: () => downloadPayrollSlip(tutor.tutor_id, period),
@@ -357,15 +319,23 @@ function TutorPayrollCard({ tutor, period }: { tutor: PayrollTutorSummary; perio
 
   return (
     <section aria-labelledby={headingId} className="@container overflow-hidden rounded-xl border border-border bg-surface shadow-xs">
-      <div className="flex flex-col gap-3 border-b border-border/75 bg-surface-muted/45 px-4 py-3.5 @2xl:flex-row @2xl:items-center @2xl:justify-between sm:px-5">
+      <div className="flex flex-col gap-2.5 border-b border-border/75 bg-surface-muted/45 px-3.5 py-3 @2xl:flex-row @2xl:items-center @2xl:justify-between @2xl:gap-3 @2xl:px-5 @2xl:py-3.5">
         <div className="flex min-w-0 items-center gap-3">
-          <Avatar seed={tutor.tutor_id} name={tutor.tutor_name} size={40} decorative />
-          <div className="min-w-0">
+          <Avatar seed={tutor.tutor_avatar_seed} name={tutor.tutor_name} size={40} decorative className="size-9 @2xl:size-10" />
+          <div className="min-w-0 flex-1">
             <h2 id={headingId} className="break-words text-card-title leading-tight text-text">{tutor.tutor_name}</h2>
             <p className="mt-0.5 text-meta text-muted">{tutor.counted_sessions} sesi dihitung</p>
           </div>
+          {/* HP: badge status di baris nama; nominal bersih sudah ada di rincian di bawah. */}
+          {isMobile && (
+            <span className="shrink-0 self-start">
+              <PayrollPaymentBadge status={tutor.payment_status} paidOn={tutor.paid_on} outstanding={tutor.outstanding_amount} variant="caption" />
+            </span>
+          )}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-border/60 pt-3 @2xl:flex-nowrap @2xl:justify-end @2xl:border-t-0 @2xl:pt-0">
+        {/* HP: tombol di bawah profil, rata kiri mulai dari bawah avatar. */}
+        <div className="flex flex-wrap items-center justify-start gap-x-3 gap-y-2 @2xl:flex-nowrap @2xl:justify-end @2xl:gap-x-4">
+          {!isMobile && (
           <div className="min-w-0 text-start @2xl:text-end">
             <div className="flex flex-wrap items-center gap-2 @2xl:justify-end">
               <span className="order-1 text-base font-semibold leading-tight tabular-nums text-text @2xl:order-2">
@@ -384,6 +354,7 @@ function TutorPayrollCard({ tutor, period }: { tutor: PayrollTutorSummary; perio
               Total pendapatan bersih tutor{isMismatch ? ` · Dibayarkan ${formatRupiah(tutor.paid_amount)}` : ''}
             </p>
           </div>
+          )}
           <div className="flex shrink-0 flex-wrap items-center gap-2 @2xl:border-s @2xl:border-border/75 @2xl:ps-4">
             {canPay && (
               <Button

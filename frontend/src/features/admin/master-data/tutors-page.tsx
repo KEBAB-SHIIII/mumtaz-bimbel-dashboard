@@ -184,8 +184,8 @@ export function TutorsPage() {
     { accessorKey: 'full_name', header: 'Nama' },
     { accessorKey: 'username', header: 'Username' },
     { id: 'phone', header: 'Kontak', cell: ({ row }) => row.original.phone ?? '—' },
-    { id: 'is_active', header: 'Status operasional', cell: ({ row }) => <ActiveBadge active={row.original.is_active} /> },
-    { id: 'login_active', header: 'Akses login', cell: ({ row }) => <ActiveBadge active={row.original.login_active} activeLabel="Bisa login" inactiveLabel="Diblokir" /> },
+    { id: 'is_active', header: 'Status operasional', meta: { cardBadge: true }, cell: ({ row }) => <ActiveBadge active={row.original.is_active} /> },
+    { id: 'login_active', header: 'Akses login', meta: { cardBadge: true }, cell: ({ row }) => <ActiveBadge active={row.original.login_active} activeLabel="Bisa login" inactiveLabel="Diblokir" /> },
     {
       id: 'actions',
       meta: { stickyRight: true },

@@ -1,9 +1,9 @@
 import type { ColumnDef } from '@tanstack/react-table';
-import { Calendar, Clock, UserRound } from 'lucide-react';
 import type { ParentBillingLine } from '@mumtaz/contracts';
 import { Button } from '../../components/ui/actions/button';
-import { formatDuration, formatLessonDate, formatLessonTime, formatRupiah } from '../../lib/format';
+import { formatDuration, formatLessonDate, formatLessonTime, formatRupiah, formatShortDate } from '../../lib/format';
 import { SessionPaymentBadge } from './payment-badge';
+import { SubjectBadge } from './subject-icon';
 
 /**
  * Rincian tagihan per sesi yang dipakai bersama Penagihan Admin dan Tagihan Orang Tua.
@@ -98,100 +98,47 @@ export const BILLING_LINE_HEADERS = ['No', 'Tanggal les', 'Jam', 'Mata pelajaran
 
 interface BillingMobileCardProps<T extends BillingLineView = BillingLineView> {
   line: T;
-  number: number;
   actions?: BillingLineActions<T>;
 }
 
 /**
- * Kartu rincian sesi khusus tampilan mobile (`< 640px`) pada Penagihan Admin & Tagihan Orang Tua.
- * Disusun menjadi 3 section ringan agar tiap sesi terpisah jelas dan nominal tarif cepat dipindai:
- * 1. Pita header (nomor sesi, tanggal les, dan pil durasi).
- * 2. Bagian isi terstruktur (strip jam + tutor dan blok mata pelajaran beraksen sage dengan badge kelas).
- * 3. Footer tarif per sesi, badge status bayar, dan aksi sesi opsional.
+ * Baris rincian sesi khusus mobile (`< 640px`) pada Penagihan Admin & Tagihan Orang Tua.
+ * Dua tingkat agar cepat dipindai: mapel + tarif di atas, lalu tanggal · jam · tutor + status bayar di bawah.
+ * Tarif per jam hanya ditampilkan bila durasi bukan 60 menit (selain itu sama dengan tarif sesi).
  */
-export function BillingMobileCard<T extends BillingLineView>({ line, number, actions }: BillingMobileCardProps<T>) {
+export function BillingMobileCard<T extends BillingLineView>({ line, actions }: BillingMobileCardProps<T>) {
+  const showHourly = Boolean(line.hourly_rate) && line.duration_minutes !== 60;
   return (
-    <article className="overflow-hidden rounded-xl border border-border/90 bg-surface shadow-xs">
-      {/* Section 1: Header tanggal & durasi */}
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-surface-muted/45 px-3.5 py-2.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="inline-flex items-center rounded-md bg-primary-subtle px-1.5 py-0.5 text-meta font-semibold text-primary tabular-nums">
-            #{number}
-          </span>
-          <h3 className="flex min-w-0 items-center gap-1.5 text-sm font-semibold leading-snug text-balance break-words text-text">
-            <Calendar aria-hidden className="size-3.5 shrink-0 text-primary/80" />
-            <time dateTime={line.lesson_date}>{formatLessonDate(line.lesson_date)}</time>
-          </h3>
-        </div>
-        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface px-2.5 py-0.5 text-meta font-medium text-text tabular-nums ring-1 ring-inset ring-border/75">
-          <Clock aria-hidden className="size-3 shrink-0 text-muted" />
-          {formatDuration(line.duration_minutes)}
-        </span>
-      </header>
-
-      {/* Section 2: Detail jam, tutor, & mata pelajaran */}
-      <div className="flex flex-col gap-2.5 px-3.5 py-3">
-        <dl className="grid grid-cols-1 gap-2 rounded-lg border border-border/70 bg-surface-muted/50 px-3 py-2 min-[340px]:grid-cols-2 min-[340px]:gap-x-3">
-          <div className="min-w-0">
-            <dt className="flex items-center gap-1.5 text-meta font-medium text-muted">
-              <Clock aria-hidden className="size-3.5 shrink-0 text-primary/80" />
-              Jam
-            </dt>
-            <dd className="mt-0.5 text-sm font-medium text-text tabular-nums">
-              {formatLessonTime(line.start_time, line.end_time)}
-            </dd>
+    <article className="rounded-xl border border-border/80 bg-surface px-3.5 py-3 shadow-xs">
+      <div className="flex items-start gap-3">
+        <SubjectBadge name={line.subject_name} size="sm" />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline justify-between gap-3">
+            <h3 className="min-w-0 text-sm font-semibold leading-snug break-words text-text">{line.subject_name}</h3>
+            <p className="shrink-0 text-sm font-semibold text-text tabular-nums">{formatRupiah(line.amount)}</p>
           </div>
-          <div className="min-w-0 min-[340px]:border-s min-[340px]:border-border/70 min-[340px]:ps-3">
-            <dt className="flex items-center gap-1.5 text-meta font-medium text-muted">
-              <UserRound aria-hidden className="size-3.5 shrink-0 text-primary/80" />
-              Tutor
-            </dt>
-            <dd className="mt-0.5 text-sm font-medium leading-snug break-words text-text">
-              {line.tutor_name}
-            </dd>
-          </div>
-        </dl>
-
-        <div className="rounded-lg border border-primary/15 bg-primary-subtle/30 px-3 py-2.5">
-          <div className="flex items-stretch gap-2.5">
-            <span aria-hidden className="my-0.5 w-0.5 shrink-0 rounded-full bg-primary/55" />
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <p className="text-meta font-semibold text-primary">Mata pelajaran</p>
-                <span className="inline-flex items-center rounded-full bg-surface/90 px-2 py-0.5 text-[11px] font-medium text-muted ring-1 ring-inset ring-border/70">
-                  {line.grade}
-                </span>
-              </div>
-              <p className="mt-1 text-sm font-medium leading-snug text-pretty break-words text-text">
-                {line.subject_name}
-              </p>
-            </div>
+          <div className="mt-1 flex items-center justify-between gap-3">
+            <p className="min-w-0 text-meta leading-snug text-muted">
+              <time dateTime={line.lesson_date}>{formatShortDate(line.lesson_date)}</time>
+              {' · '}
+              <span className="tabular-nums">{formatLessonTime(line.start_time, line.end_time)}</span>
+              {' · '}
+              <span className="whitespace-nowrap">Tutor {line.tutor_name}</span>
+              {showHourly && line.hourly_rate && (
+                <span className="tabular-nums">{` · ${formatDuration(line.duration_minutes)} × ${formatRupiah(line.hourly_rate)}/jam`}</span>
+              )}
+            </p>
+            <span className="shrink-0">
+              <SessionPaymentBadge payment={line.payment} variant="caption" />
+            </span>
           </div>
         </div>
       </div>
-
-      {/* Section 3: Footer tarif, status bayar, & aksi sesi opsional */}
-      <footer className="border-t border-border/75 bg-surface-muted/30 px-3.5 py-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <div>
-              <p className="text-meta font-medium text-muted">Tarif per sesi</p>
-              {line.hourly_rate && (
-                <p className="text-meta text-muted/90 tabular-nums">{formatRupiah(line.hourly_rate)}/jam</p>
-              )}
-            </div>
-            <SessionPaymentBadge payment={line.payment} variant="caption" />
-          </div>
-          <p className="text-[15px] font-semibold tracking-tight text-text tabular-nums">
-            {formatRupiah(line.amount)}
-          </p>
+      {actions && (
+        <div className="mt-2.5 flex flex-wrap items-center justify-end gap-2 border-t border-border/60 pt-2.5">
+          <SessionActionButtons line={line} actions={actions} />
         </div>
-        {actions && (
-          <div className="mt-2.5 flex flex-wrap items-center justify-end gap-2 border-t border-border/60 pt-2.5">
-            <SessionActionButtons line={line} actions={actions} />
-          </div>
-        )}
-      </footer>
+      )}
     </article>
   );
 }

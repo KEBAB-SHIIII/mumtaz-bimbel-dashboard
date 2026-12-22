@@ -162,7 +162,7 @@ function BillingContent({ studentId, studentName, period }: { studentId: string;
                 getRowId={(row) => row.session_id}
                 footer={['', 'Total', '', '', '', `${data.sessions} sesi`, <span key="total" className="block text-right tabular-nums">{formatRupiah(data.total_amount)}</span>, '']}
                 mobileContainerClassName="bg-surface-muted/50 p-3"
-                renderMobileCard={(line, index) => <BillingMobileCard line={line} number={index + 1} />}
+                renderMobileCard={(line) => <BillingMobileCard line={line} />}
                 renderMobileFooter={() => <BillingMobileSummary sessions={data.sessions} totalAmount={data.total_amount} />}
               />
             </section>
