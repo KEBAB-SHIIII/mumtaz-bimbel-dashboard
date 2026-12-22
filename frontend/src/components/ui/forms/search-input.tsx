@@ -71,7 +71,7 @@ export function SearchInput({ value, onChange, className, placeholder = 'Cari…
         className={cn(
           'h-9 w-full rounded-md border border-border-strong bg-surface ps-9 pe-9 text-sm text-text shadow-xs placeholder:text-muted',
           'transition-[border-color] duration-150 hover:border-text/50 focus-visible:border-primary motion-reduce:transition-none',
-          'max-sm:text-base pointer-coarse:h-11 pointer-coarse:text-base',
+          'max-sm:text-base sm:pointer-coarse:h-11 pointer-coarse:text-base',
           '[&::-webkit-search-cancel-button]:appearance-none',
         )}
         {...props}

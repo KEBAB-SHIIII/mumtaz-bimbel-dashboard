@@ -20,9 +20,19 @@
    * layar, jadi elemen tidak terlihat membesar/sesak. Breakpoint media query tidak terpengaruh.
    * Batas bawah = skala pada lebar 320px.
    */
+  /*
+   * Mode HP (< 640px): skala dasar sedikit lebih kecil dari desktop (15px, ±6%) agar tombol, teks,
+   * dan jarak tidak terasa sesak. Desktop/tablet tetap 16px.
+   */
+  @media (max-width: 639.98px) {
+    html {
+      font-size: 15px;
+    }
+  }
+
   @media (max-width: 411.98px) {
     html {
-      font-size: max(calc(100vw / 25.75), 12.43px);
+      font-size: max(calc(100vw / 27.47), 11.65px);
     }
   }
 

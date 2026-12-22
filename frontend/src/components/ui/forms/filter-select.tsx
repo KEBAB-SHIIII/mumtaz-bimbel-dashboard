@@ -41,7 +41,7 @@ export function FilterSelect({ label, value, onChange, options, allLabel, classN
         className={cn(
           'group inline-flex h-8 max-w-full shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm whitespace-nowrap shadow-xs',
           'transition-[background-color,border-color,color,scale] duration-150 ease-out enabled:active:scale-[0.96] motion-reduce:transition-none',
-          'pointer-coarse:h-11 pointer-coarse:px-4 data-open:border-primary',
+          'sm:pointer-coarse:h-11 sm:pointer-coarse:px-4 data-open:border-primary',
           active ? 'border-primary/40 bg-primary-subtle text-text' : 'border-border-strong bg-surface text-muted hover:border-text/50 hover:text-text',
           className,
         )}

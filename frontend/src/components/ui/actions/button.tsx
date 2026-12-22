@@ -25,14 +25,17 @@ const GLARE =
   'before:bg-linear-to-r before:from-transparent before:via-primary-foreground/30 before:to-transparent ' +
   'pointer-fine:enabled:hover:before:animate-glare motion-reduce:before:hidden';
 
-/** 36px desktop (`sm` 32px); minimal 44px di perangkat sentuh (docs/design/02-tokens.md). */
+/**
+ * 36px desktop (`sm` 32px); minimal 44px di perangkat sentuh ≥ 640px (docs/design/02-tokens.md).
+ * HP (< 640px) memakai tinggi sentuh lebih ringkas (`sm` 32px, `md` 36px) agar tombol tidak terasa besar.
+ */
 const SIZES: Record<Size, string> = {
-  sm: 'h-8 gap-1.5 px-3 text-sm pointer-coarse:h-11',
-  md: 'h-9 gap-2 px-3.5 text-sm pointer-coarse:h-11',
+  sm: 'h-8 gap-1.5 px-3 text-sm max-sm:px-2.5 sm:pointer-coarse:h-11',
+  md: 'h-9 gap-2 px-3.5 text-sm max-sm:px-3 sm:pointer-coarse:h-11',
   /** 48px: CTA tunggal halaman login. */
   lg: 'h-12 gap-2 rounded-lg px-5 text-base font-semibold',
-  icon: 'size-9 pointer-coarse:size-11',
-  'icon-sm': 'size-8 pointer-coarse:size-11',
+  icon: 'size-9 sm:pointer-coarse:size-11',
+  'icon-sm': 'size-8 sm:pointer-coarse:size-11',
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {

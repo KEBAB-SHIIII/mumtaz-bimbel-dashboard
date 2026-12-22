@@ -55,7 +55,7 @@ export function PeriodSelector({
   const nextYearRef = useRef<HTMLButtonElement | null>(null);
 
   const stepClass =
-    'grid w-9 shrink-0 cursor-pointer place-items-center text-muted transition-[background-color,color] duration-150 hover:bg-surface-muted hover:text-text active:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40 pointer-coarse:w-11 focus-visible:-outline-offset-2 motion-reduce:transition-none';
+    'grid w-9 shrink-0 cursor-pointer place-items-center text-muted transition-[background-color,color] duration-150 hover:bg-surface-muted hover:text-text active:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40 sm:pointer-coarse:w-11 focus-visible:-outline-offset-2 motion-reduce:transition-none';
 
   const user = useCurrentUser();
   const { data: options = [], isError, isPending } = useQuery({
@@ -103,7 +103,7 @@ export function PeriodSelector({
       </span>
       <div
         className={cn(
-          'flex h-9 items-stretch overflow-hidden rounded-md border border-border-strong bg-surface shadow-xs pointer-coarse:h-[2.875rem]',
+          'flex h-9 items-stretch overflow-hidden rounded-md border border-border-strong bg-surface shadow-xs sm:pointer-coarse:h-[2.875rem]',
           fullWidthOnMobile ? 'w-full sm:w-fit' : 'w-fit',
         )}
       >
