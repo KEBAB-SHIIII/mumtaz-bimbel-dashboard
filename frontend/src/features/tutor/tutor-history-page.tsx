@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Eye, PencilLine, RotateCcw } from 'lucide-react';
+import { ChevronRight, Eye, PencilLine, RotateCcw } from 'lucide-react';
 import { Link } from 'react-router';
 import { sessionStatusSchema, type TutorSession } from '@mumtaz/contracts';
 import { Button } from '../../components/ui/actions/button';
@@ -47,6 +47,66 @@ function SubjectCell({ name }: { name: string }) {
         {name}
       </span>
     </div>
+  );
+}
+
+/**
+ * Kartu mobile ringkas: mapel + status di atas, siswa · tanggal · durasi, lalu materi satu baris.
+ * Seluruh kartu bisa diketuk untuk membuka detail (atau form revisi bila status perlu revisi).
+ */
+function HistoryMobileCard({
+  session,
+  active,
+  panelId,
+  onOpen,
+}: {
+  session: TutorSession;
+  active: boolean;
+  panelId: string | undefined;
+  onOpen: (target: HTMLElement) => void;
+}) {
+  const needsRevision = session.status === 'revision_requested';
+  return (
+    <button
+      type="button"
+      onClick={(event) => onOpen(event.currentTarget)}
+      aria-label={`${needsRevision ? 'Revisi' : 'Detail'} sesi ${session.student_name} ${formatLessonDate(session.lesson_date)}`}
+      aria-expanded={active}
+      aria-controls={active ? panelId : undefined}
+      className="flex w-full items-start gap-3 rounded-xl border border-border/80 bg-surface px-3.5 py-3 text-start shadow-xs transition-colors duration-150 hover:bg-surface-muted/50 motion-reduce:transition-none"
+    >
+      <SubjectBadge name={session.subject_name} size="sm" />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-start justify-between gap-3">
+          <h3 className="min-w-0 text-sm font-semibold leading-snug break-words text-text">{session.subject_name}</h3>
+          <span className="shrink-0">
+            <ValidityBadge validity={session.validity} variant="caption" />
+          </span>
+        </div>
+        {/* Tiap potongan tidak terputus di tengah; tahun tidak ditulis karena sudah ada di pemilih periode. */}
+        <p className="mt-0.5 text-meta leading-relaxed text-muted">
+          <span className="whitespace-nowrap">
+            {session.student_name} · {session.grade}
+          </span>
+          {' · '}
+          <time dateTime={session.lesson_date} className="whitespace-nowrap">
+            {formatShortDate(session.lesson_date).replace(/ \d{4}$/, '')}
+          </time>
+          {' · '}
+          <span className="whitespace-nowrap tabular-nums">{formatDuration(session.duration_minutes)}</span>
+        </p>
+        <p className="mt-1.5 line-clamp-1 text-sm text-text/80" title={session.learning_material}>
+          {session.learning_material}
+        </p>
+        {needsRevision && (
+          <span className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-primary-subtle px-3 py-1 text-meta font-semibold text-primary">
+            <PencilLine aria-hidden="true" strokeWidth={1.85} className="size-3.5" />
+            Revisi sesi
+          </span>
+        )}
+      </div>
+      {!needsRevision && <ChevronRight aria-hidden="true" className="size-4 shrink-0 self-center text-muted/70" />}
+    </button>
   );
 }
 
@@ -245,6 +305,15 @@ export function TutorHistoryPage() {
                   getRowId={(row) => row.id}
                   isFetching={list.isFetching}
                   tableClassName="table-fixed min-w-[60rem]"
+                  mobileContainerClassName="bg-surface-muted/50 p-3"
+                  renderMobileCard={(session) => (
+                    <HistoryMobileCard
+                      session={session}
+                      active={panel.selected?.id === session.id}
+                      panelId={panel.panelId}
+                      onOpen={(target) => panel.openSession(session, target)}
+                    />
+                  )}
                   pagination={{
                     page,
                     pageSize: PAGE_SIZE,

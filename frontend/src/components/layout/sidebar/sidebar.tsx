@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { fetchAdminAttendanceAnomalyCount } from '../../../features/admin/api';
+import { fetchTutorDashboard } from '../../../features/tutor/api';
 import { profilePathFor } from '../../../features/auth/session';
 import { usePeriodParam } from '../../../hooks/use-period-param';
 import { queryKeys } from '../../../lib/query-keys';
@@ -69,6 +70,23 @@ function AttendanceAnomalyBadge({ collapsed }: { collapsed: boolean }) {
   )}>{count > 99 ? '99+' : count}</Chip>;
 }
 
+/** Jumlah sesi tutor berstatus perlu revisi pada periode aktif (cache sama dengan Dashboard Tutor). */
+function TutorRevisionBadge({ collapsed }: { collapsed: boolean }) {
+  const [period] = usePeriodParam();
+  const query = useQuery({
+    queryKey: queryKeys.tutor.dashboard(period),
+    queryFn: () => fetchTutorDashboard(period),
+    refetchInterval: 60_000,
+  });
+  const count = query.data?.status_counts.revision_requested ?? 0;
+  if (count === 0) return null;
+  const label = `${count} sesi perlu direvisi · ${formatPeriod(period)}`;
+  return <Chip variant="caption" color="yellow" title={label} aria-label={label} className={cn(
+    'min-w-5',
+    collapsed ? 'absolute -end-2 -top-2' : 'ms-auto',
+  )}>{count > 99 ? '99+' : count}</Chip>;
+}
+
 function LeafItem({ item, collapsed, onNavigate }: ItemProps) {
   const [period] = usePeriodParam();
   const { search } = useLocation();
@@ -86,6 +104,7 @@ function LeafItem({ item, collapsed, onNavigate }: ItemProps) {
       <item.icon aria-hidden className="size-4.5 shrink-0" />
       <ItemLabel label={item.label} collapsed={collapsed} />
       {item.to === '/admin/absensi' && <AttendanceAnomalyBadge collapsed={collapsed} />}
+      {item.to === '/tutor/riwayat' && <TutorRevisionBadge collapsed={collapsed} />}
     </NavLink>
   );
 }

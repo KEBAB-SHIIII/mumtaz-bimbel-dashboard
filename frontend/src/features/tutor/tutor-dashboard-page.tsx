@@ -233,18 +233,9 @@ export function TutorDashboardPage() {
       <QueryView query={summary} skeleton={<DashboardMetricsSkeleton />}>
         {(data) => {
           const totalSessions = Object.values(data.status_counts).reduce((a, b) => a + b, 0);
-          const hasRevisions = data.status_counts.revision_requested > 0;
 
           return (
             <>
-              {hasRevisions && (
-                <InlineAlert tone="warning" title={`${data.status_counts.revision_requested} sesi perlu direvisi`}>
-                  <Link to={`/tutor/riwayat?period=${period}&status=revision_requested`} className={LINK_CLASS}>
-                    Lihat sesi <ArrowRight aria-hidden="true" className="size-4" />
-                  </Link>
-                </InlineAlert>
-              )}
-
               <div className="@container flex flex-col gap-2.5 sm:gap-4">
                 {/* Blok Utama: 2 kartu fokus setara (Pendapatan bersih & Total sesi) */}
                 <dl className="grid grid-cols-1 gap-2.5 @xl:grid-cols-2 sm:gap-4">

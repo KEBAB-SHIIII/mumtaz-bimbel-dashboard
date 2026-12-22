@@ -215,8 +215,9 @@ describe('Tutor: Form Absensi', () => {
     const user = await loginStaff('farhan', TEST_ONLY_CREDENTIALS.tutorPassword);
     await user.click(await screen.findByRole('link', { name: 'Form Absensi' }));
 
-    // Nama tutor wajib (bukan opsional), terisi dari akun. Fokus berikutnya sudah dihapus, materi & catatan wajib dengan placeholder contoh.
-    expect(await screen.findByLabelText(/^Nama tutor \(wajib\)/)).toHaveValue('Farhan');
+    // Tutor diambil dari akun (tanpa field nama tutor). Fokus berikutnya sudah dihapus, materi & catatan wajib dengan placeholder contoh.
+    expect(await screen.findByLabelText(/^Nama murid/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Nama tutor/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Fokus berikutnya/)).not.toBeInTheDocument();
     expect(screen.getByLabelText(/^Materi pembelajaran \(wajib\)/)).toHaveAttribute('placeholder', expect.stringMatching(/^Contoh:/));
     expect(screen.getByLabelText(/^Catatan pembelajaran \(wajib\)/)).toHaveAttribute('placeholder', expect.stringMatching(/^Contoh:/));

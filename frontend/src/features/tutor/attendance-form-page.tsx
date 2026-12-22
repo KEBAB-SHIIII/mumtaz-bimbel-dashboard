@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpenCheck, Send } from 'lucide-react';
+import { BookOpenCheck, ChevronDown, Send } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
@@ -11,15 +11,15 @@ import { EmptyState, ErrorState, InlineAlert } from '../../components/ui/feedbac
 import { HelpPopover } from '../../components/ui/overlay/help-popover';
 import { Card, PageHeader } from '../../components/ui/surfaces/layout-primitives';
 import { toApiError } from '../../lib/api-error';
+import { cn } from '../../lib/cn';
 import { formatLessonDate } from '../../lib/format';
 import { applyServerErrors, hasFieldErrors, validateWith } from '../../lib/form';
 import { queryKeys } from '../../lib/query-keys';
-import { useCurrentUser } from '../auth/session';
+import { useMediaQuery } from '../../hooks/use-media-query';
 import {
   ATTENDANCE_SERVER_FIELDS,
   AttendanceFields,
   EMPTY_ATTENDANCE_VALUES,
-  TutorNameField,
   toEditablePayload,
   type AttendanceFormValues,
 } from '../shared/attendance-fields';
@@ -41,7 +41,94 @@ const CHECKLIST_ITEMS = [
   },
 ] as const;
 
-/** Panduan statis di kolom kanan desktop (atau ringkas di bawah form pada mobile) untuk membantu mencegah revisi. */
+/** Daftar poin panduan (dipakai kartu desktop dan lipatan mobile). */
+function GuideList({ className }: { className?: string }) {
+  return (
+    <ol className={className}>
+      {CHECKLIST_ITEMS.map((item, index) => (
+        <li key={item.title} className="flex items-start gap-2.5">
+          <span
+            aria-hidden="true"
+            className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-primary-subtle text-xs font-semibold text-primary tabular-nums"
+          >
+            {index + 1}
+          </span>
+          <div className="min-w-0">
+            <p className="font-medium text-text">{item.title}</p>
+            <p className="mt-0.5 text-meta leading-relaxed text-pretty text-muted">{item.detail}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Bantuan alur validasi; tombol `?` di kartu desktop maupun lipatan mobile. */
+function GuideHelp() {
+  return (
+    <HelpPopover label="Panduan absensi" title="Alur validasi absensi" align="end">
+      <p>
+        Absensi akan dicek otomatis setelah dikirim. Bila sesuai, sesi menjadi Valid dan masuk ke hitungan honor serta catatan belajar orang tua.
+      </p>
+      <p>
+        Jika ada data yang perlu diperbaiki, statusnya menjadi Perlu revisi dan dapat Anda ubah di Riwayat Mengajar.
+      </p>
+    </HelpPopover>
+  );
+}
+
+/**
+ * Mobile/tablet: panduan dilipat jadi satu baris di atas form agar tidak menumpuk.
+ * Buka/tutup beranimasi tinggi (grid-rows 0fr → 1fr) + putaran chevron; diam saat reduced motion.
+ */
+function AttendanceGuideDisclosure() {
+  const [open, setOpen] = useState(false);
+  const contentId = useId();
+  return (
+    <aside aria-label="Panduan singkat" className="rounded-xl border border-border/80 bg-surface shadow-xs">
+      {/* Tombol toggle menutupi seluruh baris judul; tombol bantuan `?` berada di atasnya (z-10) di samping judul. */}
+      <div className="relative flex items-center gap-2 px-3.5 py-2.5 text-sm">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={contentId}
+          aria-label="Panduan singkat"
+          onClick={() => setOpen((value) => !value)}
+          className="absolute inset-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+        />
+        <BookOpenCheck aria-hidden="true" strokeWidth={1.85} className="pointer-events-none size-4 shrink-0 text-primary" />
+        <span aria-hidden="true" className="pointer-events-none font-semibold text-text">Panduan singkat</span>
+        <span className="relative z-10">
+          <GuideHelp />
+        </span>
+        <span aria-hidden="true" className="pointer-events-none ms-auto text-meta text-muted">{CHECKLIST_ITEMS.length} poin</span>
+        <ChevronDown
+          aria-hidden="true"
+          className={cn(
+            'pointer-events-none size-4 shrink-0 text-muted transition-transform duration-300 ease-out motion-reduce:transition-none',
+            open && 'rotate-180',
+          )}
+        />
+      </div>
+      <div
+        id={contentId}
+        inert={!open}
+        className={cn(
+          'grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none',
+          open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
+        )}
+      >
+        <div className="overflow-hidden">
+          <div className="border-t border-border/70 px-3.5 py-3">
+            <GuideList className="space-y-2.5 text-sm" />
+          </div>
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+/** Panduan statis di kolom kanan desktop untuk membantu mencegah revisi. */
 function AttendanceGuideCard() {
   const titleId = useId();
   return (
@@ -53,31 +140,9 @@ function AttendanceGuideCard() {
             Panduan singkat
           </h2>
         </div>
-        <HelpPopover label="Panduan absensi" title="Alur validasi absensi" align="end">
-          <p>
-            Absensi akan dicek otomatis setelah dikirim. Bila sesuai, sesi menjadi Valid dan masuk ke hitungan honor serta catatan belajar orang tua.
-          </p>
-          <p>
-            Jika ada data yang perlu diperbaiki, statusnya menjadi Perlu revisi dan dapat Anda ubah di Riwayat Mengajar.
-          </p>
-        </HelpPopover>
+        <GuideHelp />
       </div>
-      <ol className="mt-3 space-y-2.5 text-sm sm:mt-4 sm:space-y-3.5">
-        {CHECKLIST_ITEMS.map((item, index) => (
-          <li key={item.title} className="flex items-start gap-2.5">
-            <span
-              aria-hidden="true"
-              className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-primary-subtle text-xs font-semibold text-primary tabular-nums"
-            >
-              {index + 1}
-            </span>
-            <div className="min-w-0">
-              <p className="font-medium text-text">{item.title}</p>
-              <p className="mt-0.5 text-meta leading-relaxed text-pretty text-muted">{item.detail}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
+      <GuideList className="mt-3 space-y-2.5 text-sm sm:mt-4 sm:space-y-3.5" />
     </aside>
   );
 }
@@ -87,7 +152,7 @@ function AttendanceGuideCard() {
  * pengisian dan dipakai ulang saat retry, sehingga tidak terjadi sesi ganda.
  */
 export function AttendanceFormPage() {
-  const user = useCurrentUser();
+  const isDesktop = useMediaQuery('(min-width: 64rem)');
   const queryClient = useQueryClient();
   const [submissionId, setSubmissionId] = useState(() => crypto.randomUUID());
   const notify = useNotification();
@@ -179,7 +244,8 @@ export function AttendanceFormPage() {
           />
         </Card>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="grid grid-cols-1 items-start gap-3 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_20rem]">
+          {!isDesktop && <AttendanceGuideDisclosure />}
           <Card className="min-w-0">
             <form noValidate className="flex flex-col gap-5 p-4 sm:gap-6 sm:p-6" onSubmit={(event) => void onSubmit(event)}>
               {mutation.isError && !hasFieldErrors(mutation.error, ATTENDANCE_SERVER_FIELDS) && (
@@ -191,7 +257,8 @@ export function AttendanceFormPage() {
               <AttendanceFields
                 form={form}
                 options={options.data}
-                tutorField={<TutorNameField idPrefix="attendance" tutorName={user.full_name} />}
+                // Tutor diambil server dari akun login; nama sudah tampil di header, jadi tidak dirender ulang di form.
+                tutorField={null}
                 idPrefix="attendance"
                 grouped
               />
@@ -210,7 +277,7 @@ export function AttendanceFormPage() {
             </form>
           </Card>
 
-          <AttendanceGuideCard />
+          {isDesktop && <AttendanceGuideCard />}
         </div>
       )}
     </>
