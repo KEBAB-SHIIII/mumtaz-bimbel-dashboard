@@ -191,10 +191,7 @@ export function AttendanceFormPage() {
   });
 
   const header = (
-    <PageHeader
-      title="Form Absensi"
-      description="Catat sesi les yang sudah berlangsung untuk validasi dan pencatatan honor."
-    />
+    <PageHeader title="Form Absensi" />
   );
 
   if (options.isError && !options.data) {

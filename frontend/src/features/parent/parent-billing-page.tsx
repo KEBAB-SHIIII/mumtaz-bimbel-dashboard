@@ -16,7 +16,6 @@ import { fetchParentBilling } from './api';
 import { ChildCard, ParentPageFrame } from './parent-pages';
 
 const columns = billingLineColumns();
-const DESCRIPTION = 'Tagihan les per bulan berdasarkan tanggal les. Hanya sesi yang sudah divalidasi yang ditagihkan.';
 
 function BillingContent({ studentId, studentName, period }: { studentId: string; studentName: string; period: string }) {
   const billing = useQuery({ queryKey: queryKeys.parent.billing(studentId, period), queryFn: () => fetchParentBilling(studentId, period) });
@@ -180,7 +179,7 @@ export function ParentBillingPage() {
     <ParentPageFrame title="Tagihan">
       {({ student, period, controls }) => (
         <>
-          <PageHeader title="Tagihan" description={DESCRIPTION} />
+          <PageHeader title="Tagihan" />
           <ChildCard student={student}>{controls}</ChildCard>
           <BillingContent key={`${student.id}:${period}`} studentId={student.id} studentName={student.full_name} period={period} />
         </>

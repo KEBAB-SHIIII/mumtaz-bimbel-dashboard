@@ -226,7 +226,7 @@ export function TutorHistoryPage() {
 
   return (
     <>
-      <PageHeader title="Riwayat Mengajar" description={`Sesi Anda pada ${formatPeriod(period)} (berdasarkan tanggal les).`} />
+      <PageHeader title="Riwayat Mengajar" />
 
       <Card>
         <search

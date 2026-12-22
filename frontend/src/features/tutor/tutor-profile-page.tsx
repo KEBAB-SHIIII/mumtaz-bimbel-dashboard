@@ -238,7 +238,7 @@ function TutorProfileForm({ user }: { user: AuthUser }) {
 
   return (
     <>
-      <PageHeader title="Profil" description="Kelola password pribadi dan lihat ringkasan akun Anda." />
+      <PageHeader title="Profil" />
 
       {required ? (
         <div className="flex flex-col gap-4 sm:gap-5">

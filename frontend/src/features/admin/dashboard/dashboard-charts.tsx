@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ChartLine, ExternalLink } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import {
   Area,
   AreaChart,
@@ -262,11 +262,6 @@ export function SessionForecastChart() {
       title="Forecast jumlah sesi"
       description={`Hasil analisis tim Data Science · Data hingga ${formatLessonDate(sourceDate)}`}
       className="min-w-0 rounded-xl border-primary/20 shadow-xs"
-      leading={
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-subtle text-primary">
-          <ChartLine aria-hidden className="size-[1.125rem]" />
-        </span>
-      }
       actions={
         <a
           href={STREAMLIT_DASHBOARD_URL}

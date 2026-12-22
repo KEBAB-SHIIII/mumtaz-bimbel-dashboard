@@ -333,7 +333,6 @@ describe('Tutor: Form Absensi (sectioned form & panduan statis)', () => {
     await openAt('/tutor/absensi', 'farhan', tutorPassword);
 
     await screen.findByRole('heading', { name: 'Form Absensi', level: 1 });
-    expect(screen.getByText('Catat sesi les yang sudah berlangsung untuk validasi dan pencatatan honor.')).toBeInTheDocument();
 
     const firstGroup = await screen.findByRole('group', { name: '1. Siswa & jadwal' });
     const secondGroup = screen.getByRole('group', { name: '2. Materi & catatan belajar' });

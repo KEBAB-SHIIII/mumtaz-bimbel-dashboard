@@ -4,7 +4,6 @@ import { Skeleton, SkeletonDataTable, SkeletonRegion } from '../../components/ui
 import { PeriodSelector } from '../../components/ui/forms/period-selector';
 import { PageHeader } from '../../components/ui/surfaces/layout-primitives';
 import { usePeriodParam } from '../../hooks/use-period-param';
-import { formatPeriod } from '../../lib/format';
 import { queryKeys } from '../../lib/query-keys';
 import { fetchTutorPayroll } from './api';
 import { TutorPayrollView } from './tutor-payroll-view';
@@ -47,7 +46,6 @@ export function TutorPayrollPage() {
     <>
       <PageHeader
         title="Honor Saya"
-        description={`Pendapatan bersih ${formatPeriod(period)} dari sesi yang valid, setelah potongan admin.`}
         actions={
           <div className="w-full sm:w-auto">
             <PeriodSelector value={period} onChange={setPeriod} hideLabel fullWidthOnMobile />
